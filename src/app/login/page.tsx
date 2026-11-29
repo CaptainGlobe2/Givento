@@ -59,8 +59,12 @@ export default function CustomerLoginPage() {
         setErrorMsg('Please enter your full name.');
         return;
       }
-      if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-        setErrorMsg('Please enter a valid 10-digit Indian WhatsApp/mobile number.');
+      if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        setErrorMsg('Please enter a valid email address.');
+        return;
+      }
+      if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) {
+        setErrorMsg('Please enter a valid 10-digit Indian mobile number, or leave it blank.');
         return;
       }
       if (password.length < 6) {
@@ -264,7 +268,7 @@ export default function CustomerLoginPage() {
 
                 <div className="space-y-1">
                   <label htmlFor="cust-phone" className="block text-xs font-semibold text-[#1C1917]">
-                    WhatsApp Phone Number <span className="text-[#B3261E]">*</span>
+                    Phone Number <span className="text-[#8C827A] font-normal">(Optional)</span>
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-[#8C827A] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -273,10 +277,9 @@ export default function CustomerLoginPage() {
                       type="tel"
                       inputMode="numeric"
                       maxLength={10}
-                      required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                      placeholder="10-digit mobile number"
+                      placeholder="10-digit mobile number (optional)"
                       className="w-full pl-10 pr-3.5 py-2.5 bg-[#FAF7F2] border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] focus:outline-none focus:bg-white focus:border-[#7A1C3B]"
                     />
                   </div>

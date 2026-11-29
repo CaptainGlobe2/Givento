@@ -238,12 +238,13 @@ export default function HamperBuilder() {
       ...(recipientName.trim() ? { 'Recipient Name': recipientName.trim() } : {}),
     };
 
-    addToBasket(
+    const added = addToBasket(
       customHamperProduct,
       1,
       { 'Box': currentBox?.name || '', 'Ribbon': currentRibbon?.name || '' },
       personalisationData
     );
+    if (!added) return;
 
     router.push('/cart');
   };

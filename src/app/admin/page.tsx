@@ -10,6 +10,7 @@ import {
   AdminOrder,
   Coupon,
   CustomRequest,
+  CustomerUser,
   SiteSettings,
   OrderChannel,
   OrderStatus,
@@ -77,6 +78,7 @@ import {
   Calendar,
   MapPin,
   Phone,
+  Mail,
   User,
   Eye,
   ArrowRight,
@@ -99,6 +101,7 @@ export default function AdminDashboard() {
     | 'products'
     | 'realms'
     | 'requests'
+    | 'users'
     | 'coupons'
     | 'sheets'
     | 'settings'
@@ -112,6 +115,8 @@ export default function AdminDashboard() {
   const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
   const [inventoryTx, setInventoryTx] = useState<InventoryTransaction[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [customerUsers, setCustomerUsers] = useState<CustomerUser[]>([]);
+  const [userSearch, setUserSearch] = useState('');
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [requests, setRequests] = useState<CustomRequest[]>([]);
   const [sheets, setSheets] = useState<WrappingSheet[]>([]);
@@ -358,7 +363,7 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async () => {
-    const [p, r, o, c, req, sh, bi, s, an, sub, tx, bSizes, decs, aiConvs, exps, prof, cOpts] = await Promise.all([
+    const [p, r, o, c, req, sh, bi, s, an, sub, tx, bSizes, decs, aiConvs, exps, prof, cOpts, localUsersList, apiUsersRes] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
@@ -376,7 +381,25 @@ export default function AdminDashboard() {
       db.getExpenses(),
       db.getProfitSummary(),
       db.getCustomizationOptions(),
+      db.getCustomerUsers(),
+      fetch('/api/users', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : { users: [] }))
+        .catch(() => ({ users: [] })),
     ]);
+    const mergedUsersMap = new Map<string, CustomerUser>();
+    for (const u of localUsersList) {
+      if (u.email) mergedUsersMap.set(u.email.toLowerCase(), u);
+    }
+    if (Array.isArray(apiUsersRes?.users)) {
+      for (const u of apiUsersRes.users as CustomerUser[]) {
+        if (u.email) mergedUsersMap.set(u.email.toLowerCase(), u);
+      }
+    }
+    setCustomerUsers(
+      Array.from(mergedUsersMap.values()).sort(
+        (a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime()
+      )
+    );
     setProducts(p);
     setRealms(r);
     setOrders(o);
@@ -1462,6 +1485,23 @@ export default function AdminDashboard() {
                 }`}
             >
               {requests.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('users')}
+            className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'users'
+              ? 'bg-[#7A1C3B] text-white shadow-xs'
+              : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
+              }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Users</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'users' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+                }`}
+            >
+              {customerUsers.length}
             </span>
           </button>
 
@@ -3487,6 +3527,174 @@ export default function AdminDashboard() {
                 </div>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* TAB: REGISTERED / LOGGED-IN USERS */}
+        {/* ==================================================== */}
+        {activeTab === 'users' && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-[#EFE8E1] rounded-2xl p-5 shadow-xs">
+              <div>
+                <h2 className="font-display font-normal text-2xl text-[#1C1917] tracking-tight flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#7A1C3B]" />
+                  <span>Registered Users</span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-xs font-bold">
+                    {customerUsers.length}
+                  </span>
+                </h2>
+                <p className="font-sans text-xs text-[#78716C] mt-0.5">
+                  Customers who signed in or registered with their email (phone number optional).
+                </p>
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-[#8C827A] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search by name, email, or phone..."
+                  className="w-full pl-9 pr-3.5 py-2 bg-[#FAF7F2] border border-[#EFE8E1] rounded-xl text-xs text-[#1C1917] focus:outline-none focus:bg-white focus:border-[#7A1C3B]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-white border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8C827A]">
+                  Total Users
+                </div>
+                <div className="font-display text-2xl text-[#1C1917] mt-1">{customerUsers.length}</div>
+              </div>
+              <div className="bg-white border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8C827A]">
+                  With Phone Number
+                </div>
+                <div className="font-display text-2xl text-[#1C1917] mt-1">
+                  {customerUsers.filter((u) => Boolean(u.phone?.trim())).length}
+                </div>
+              </div>
+              <div className="bg-white border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8C827A]">
+                  Email-Only Accounts
+                </div>
+                <div className="font-display text-2xl text-[#1C1917] mt-1">
+                  {customerUsers.filter((u) => !u.phone?.trim()).length}
+                </div>
+              </div>
+            </div>
+
+            {(() => {
+              const q = userSearch.trim().toLowerCase();
+              const filteredUsers = customerUsers.filter((u) => {
+                if (!q) return true;
+                return (
+                  u.fullName.toLowerCase().includes(q) ||
+                  u.email.toLowerCase().includes(q) ||
+                  (u.phone || '').toLowerCase().includes(q)
+                );
+              });
+
+              if (filteredUsers.length === 0) {
+                return (
+                  <div className="bg-white border border-[#EFE8E1] rounded-2xl p-10 text-center space-y-2 shadow-2xs">
+                    <Users className="w-8 h-8 text-[#8C827A] mx-auto" />
+                    <h3 className="font-display text-lg text-[#1C1917]">
+                      {customerUsers.length === 0 ? 'No logged-in users yet' : 'No matching users'}
+                    </h3>
+                    <p className="text-xs text-[#78716C] max-w-md mx-auto">
+                      {customerUsers.length === 0
+                        ? 'When guests sign in or create an account to wishlist, add to cart, or buy, they will appear here.'
+                        : 'Try clearing your search filter.'}
+                    </p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="bg-white border border-[#EFE8E1] rounded-2xl overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#FAF7F2] border-b border-[#EFE8E1] text-[11px] font-bold uppercase tracking-wider text-[#6A5B60]">
+                          <th className="py-3.5 px-4">Customer</th>
+                          <th className="py-3.5 px-4">Email</th>
+                          <th className="py-3.5 px-4">Phone</th>
+                          <th className="py-3.5 px-4">Orders</th>
+                          <th className="py-3.5 px-4">Last Login</th>
+                          <th className="py-3.5 px-4">Joined</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F3ECE2]">
+                        {filteredUsers.map((u) => {
+                          const userOrders = orders.filter(
+                            (o) =>
+                              (o.customerEmail && o.customerEmail.toLowerCase() === u.email.toLowerCase()) ||
+                              (u.phone && o.customerPhone && o.customerPhone.includes(u.phone))
+                          );
+                          const totalSpent = userOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+
+                          return (
+                            <tr key={u.id || u.email} className="hover:bg-[#FAF7F2]/60 transition-colors">
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="w-8 h-8 rounded-xl bg-[#F6E9EE] text-[#7A1C3B] font-bold flex items-center justify-center shrink-0">
+                                    {u.fullName.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div>
+                                    <div className="font-semibold text-[#1C1917]">{u.fullName}</div>
+                                    <div className="text-[10px] text-[#8C827A] uppercase tracking-wider">
+                                      {u.role}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-4 text-[#1C1917]">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Mail className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                                  <span>{u.email}</span>
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4">
+                                {u.phone ? (
+                                  <span className="inline-flex items-center gap-1.5 text-[#1C1917] font-medium">
+                                    <Phone className="w-3.5 h-3.5 text-emerald-700" />
+                                    <span>+91 {u.phone}</span>
+                                  </span>
+                                ) : (
+                                  <span className="text-[#8C827A] italic">Not provided</span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <span className="font-semibold text-[#1C1917]">{userOrders.length}</span>
+                                {totalSpent > 0 && (
+                                  <span className="text-[#78716C] ml-1.5">
+                                    (₹{totalSpent.toLocaleString('en-IN')})
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-4 text-[#78716C]">
+                                {new Date(u.lastLoginAt).toLocaleString('en-IN', {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                })}
+                              </td>
+                              <td className="py-3.5 px-4 text-[#78716C]">
+                                {new Date(u.createdAt).toLocaleDateString('en-IN', {
+                                  dateStyle: 'medium',
+                                })}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 

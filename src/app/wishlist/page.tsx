@@ -4,16 +4,19 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useWishlist } from '../../context/WishlistContext';
 import { useBasket } from '../../context/BasketContext';
+import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
-import { Heart, ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Heart, ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 
 export default function WishlistPage() {
+  const { user, requireAuth } = useAuth();
   const { wishlist, removeFromWishlist } = useWishlist();
   const { addToBasket } = useBasket();
   const [movedProductName, setMovedProductName] = useState<string | null>(null);
 
   const handleMoveToBag = (product: (typeof wishlist)[number]) => {
-    addToBasket(product);
+    const added = addToBasket(product);
+    if (!added) return;
     removeFromWishlist(product.id);
     setMovedProductName(product.name);
     setTimeout(() => {
@@ -70,8 +73,32 @@ export default function WishlistPage() {
           </div>
         )}
 
-        {/* Empty State */}
-        {wishlist.length === 0 ? (
+        {/* Guest Gate or Empty State */}
+        {!user ? (
+          <div className="bg-white border border-[#EFE8E1] rounded-3xl p-10 sm:p-14 text-center max-w-md mx-auto my-12 space-y-4 shadow-2xs">
+            <div className="w-16 h-16 bg-[#FDF0F3] rounded-2xl border border-[#F3D5DE] flex items-center justify-center mx-auto text-2xl text-[#7A1C3B]">
+              <Lock className="w-7 h-7 stroke-[1.8]" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-heading font-normal text-2xl text-[#1C1917]">
+                Sign in to view your wishlist
+              </h2>
+              <p className="font-sans text-xs sm:text-sm text-[#78716C] leading-relaxed">
+                You&apos;re currently browsing as a guest. Sign in with your email to save and manage your favourite handcrafted gifts.
+              </p>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => requireAuth('Sign in with your email to access your wishlist.')}
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#7A1C3B] hover:bg-[#5A1230] text-white rounded-full font-bold text-xs uppercase tracking-wider active:scale-95 transition-all shadow-xs cursor-pointer"
+              >
+                <span>Sign In / Create Account</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        ) : wishlist.length === 0 ? (
           <div className="bg-white border border-[#EFE8E1] rounded-3xl p-10 sm:p-14 text-center max-w-md mx-auto my-12 space-y-4 shadow-2xs">
             <div className="w-16 h-16 bg-[#FDF0F3] rounded-2xl border border-[#F3D5DE] flex items-center justify-center mx-auto text-2xl text-[#7A1C3B]">
               <Heart className="w-7 h-7 stroke-[1.8]" />

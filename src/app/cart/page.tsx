@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useBasket } from '../../context/BasketContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
 import { db, Coupon } from '../../lib/database';
 import Navbar from '../../components/Navbar';
@@ -88,6 +89,7 @@ export default function CartPage() {
   } = useBasket();
 
   const { addToWishlist } = useWishlist();
+  const { requireAuth } = useAuth();
 
   // Order modal state
   const [orderModalOpen, setOrderModalOpen] = useState(false);
@@ -812,7 +814,11 @@ export default function CartPage() {
             {/* PRIMARY UNMISSABLE RAZORPAY PAYMENT CTA */}
             <button
               type="button"
-              onClick={() => setOrderModalOpen(true)}
+              onClick={() =>
+                requireAuth('Sign in with your email to complete your purchase.', () => {
+                  setOrderModalOpen(true);
+                })
+              }
               className="w-full mt-2 py-4 px-6 rounded-2xl bg-[#7A1C3B] hover:bg-[#5A1230] text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-[#7A1C3B]/20 hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer"
             >
               <CreditCard className="w-5 h-5 text-white" />

@@ -149,12 +149,13 @@ export default function FrameBuilder() {
       ...(artisanNotes.trim() ? { 'Special Instructions': artisanNotes.trim() } : {}),
     };
 
-    addToBasket(
+    const added = addToBasket(
       customFrameProduct,
       1,
       { 'Finish': currentFinish?.name || '', 'Size': currentSize?.name || '' },
       personalisationData
     );
+    if (!added) return;
 
     router.push('/cart');
   };

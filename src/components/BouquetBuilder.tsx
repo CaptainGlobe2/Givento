@@ -350,7 +350,7 @@ export default function BouquetBuilder() {
     }
     const desc = descParts.join(', ');
 
-    addCustomBouquetToBasket({
+    const added = addCustomBouquetToBasket({
       key,
       sheetId: sheetObj.id,
       sheetName: sheetObj.name,
@@ -366,6 +366,7 @@ export default function BouquetBuilder() {
       hasPhotos: bouquetDetails.hasPhoto,
       photoUploadNote: recipientName ? `Recipient / Instructions: ${recipientName}` : undefined,
     });
+    if (!added) return;
 
     router.push('/cart');
   };

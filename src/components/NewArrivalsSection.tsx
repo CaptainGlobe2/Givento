@@ -34,7 +34,8 @@ export default function NewArrivalsSection() {
     e.preventDefault();
     e.stopPropagation();
 
-    addToBasket(product, 1);
+    const added = addToBasket(product, 1);
+    if (!added) return;
     setAddedIds((prev) => ({ ...prev, [product.id]: true }));
 
     setTimeout(() => {

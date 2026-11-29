@@ -163,12 +163,13 @@ export default function ResinBuilder() {
       ...(specialNotes.trim() ? { 'Artisan Instructions': specialNotes.trim() } : {}),
     };
 
-    addToBasket(
+    const added = addToBasket(
       customResinProduct,
       1,
       { 'Shape': currentShape?.name || '', 'Tint': currentTint?.name || '' },
       personalisationData
     );
+    if (!added) return;
 
     router.push('/cart');
   };
