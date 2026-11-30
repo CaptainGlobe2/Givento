@@ -9,8 +9,14 @@ import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
 import { db, getAvailableStock, isProductOutOfStock } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 
-export default function NewArrivalsSection() {
-  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
+interface NewArrivalsSectionProps {
+  initialProducts?: Product[];
+}
+
+export default function NewArrivalsSection({ initialProducts }: NewArrivalsSectionProps) {
+  const [products, setProducts] = useState<Product[]>(
+    initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS
+  );
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 

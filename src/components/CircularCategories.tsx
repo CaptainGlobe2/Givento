@@ -21,6 +21,7 @@ interface CircularCategoriesProps {
   selectedGroup: string;
   onSelectGroup?: (groupKey: string) => void;
   headline?: string;
+  initialCategories?: Category[];
 }
 
 export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
@@ -118,11 +119,34 @@ const CURATED_IMAGE_BY_KEY = new Map(
   CIRCULAR_CATEGORIES.map((c) => [c.id.toLowerCase(), { image: c.image, fallbackSvg: c.fallbackSvg }])
 );
 
+function mapCategoriesToCircularItems(cats?: Category[]): CircularCategoryItem[] {
+  if (!cats || cats.length === 0) return CIRCULAR_CATEGORIES;
+  const activeCats = cats.filter((c) => c.isActive !== false);
+  if (activeCats.length === 0) return CIRCULAR_CATEGORIES;
+  return activeCats.map((c) => {
+    const curated =
+      CURATED_IMAGE_BY_KEY.get(c.slug.toLowerCase()) ||
+      CURATED_IMAGE_BY_KEY.get(c.id.toLowerCase());
+    return {
+      id: c.id,
+      name: c.plainName || c.name,
+      subtext: c.description,
+      image: curated?.image,
+      fallbackSvg: curated?.fallbackSvg,
+      icon: c.icon || '✨',
+      groupKey: c.slug || c.id,
+    };
+  });
+}
+
 export default function CircularCategories({
   selectedGroup,
   headline,
+  initialCategories,
 }: CircularCategoriesProps) {
-  const [items, setItems] = useState<CircularCategoryItem[]>(CIRCULAR_CATEGORIES);
+  const [items, setItems] = useState<CircularCategoryItem[]>(() =>
+    mapCategoriesToCircularItems(initialCategories)
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
   const userInteractedRef = useRef(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -139,24 +163,7 @@ export default function CircularCategories({
     let active = true;
     db.getCategories().then((cats: Category[]) => {
       if (!active || !cats || cats.length === 0) return;
-      const activeCats = cats.filter((c) => c.isActive !== false);
-      if (activeCats.length === 0) return;
-
-      const mapped: CircularCategoryItem[] = activeCats.map((c) => {
-        const curated =
-          CURATED_IMAGE_BY_KEY.get(c.slug.toLowerCase()) ||
-          CURATED_IMAGE_BY_KEY.get(c.id.toLowerCase());
-        return {
-          id: c.id,
-          name: c.plainName || c.name,
-          subtext: c.description,
-          image: curated?.image,
-          fallbackSvg: curated?.fallbackSvg,
-          icon: c.icon || '✨',
-          groupKey: c.slug || c.id,
-        };
-      });
-      setItems(mapped);
+      setItems(mapCategoriesToCircularItems(cats));
       if (!userInteractedRef.current && scrollRef.current) {
         scrollRef.current.scrollLeft = 0;
       }

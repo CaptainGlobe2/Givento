@@ -41,6 +41,7 @@ export async function GET() {
       users: [...snap.users].sort(
         (a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime()
       ),
+      syncStatus: serverStore.getSyncStatus(),
     },
     {
       headers: {

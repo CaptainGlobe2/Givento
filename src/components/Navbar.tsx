@@ -35,6 +35,8 @@ interface NavbarProps {
   onSelectGroup?: (groupKey: string) => void;
   onOpenProfile?: () => void;
   showSearch?: boolean;
+  initialCategories?: Category[];
+  initialFestivalBanner?: { enabled: boolean; text: string } | null;
 }
 
 export default function Navbar({
@@ -44,6 +46,8 @@ export default function Navbar({
   onSelectGroup,
   onOpenProfile,
   showSearch,
+  initialCategories,
+  initialFestivalBanner = null,
 }: NavbarProps) {
   const { user } = useAuth();
   const { itemCount } = useBasket();
@@ -58,8 +62,12 @@ export default function Navbar({
 
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [prevSearchProp, setPrevSearchProp] = useState(searchQuery);
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [festivalBanner, setFestivalBanner] = useState<{ enabled: boolean; text: string } | null>(null);
+  const [categories, setCategories] = useState<Category[]>(
+    initialCategories && initialCategories.length > 0 ? initialCategories : DEFAULT_CATEGORIES
+  );
+  const [festivalBanner, setFestivalBanner] = useState<{ enabled: boolean; text: string } | null>(
+    initialFestivalBanner
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
