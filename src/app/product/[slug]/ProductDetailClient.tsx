@@ -173,7 +173,8 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
 
   // Add to bag → add to cart and navigate to cart page
   const handleAddToBasket = () => {
-    addToBasket(product, quantity, selectedVariants, personalisationData, photoUrl || undefined);
+    const added = addToBasket(product, quantity, selectedVariants, personalisationData, photoUrl || undefined);
+    if (!added) return;
     setAddedNotice(true);
     router.push('/cart');
   };

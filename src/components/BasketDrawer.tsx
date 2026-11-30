@@ -4,10 +4,12 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useBasket } from '../context/BasketContext';
+import { useAuth } from '../context/AuthContext';
 import { Heart, Trash2, ShoppingBag, X } from 'lucide-react';
 
 export default function BasketDrawer() {
   const pathname = usePathname();
+  const { user, requireAuth } = useAuth();
   const {
     items,
     isOpen,
@@ -91,6 +93,11 @@ export default function BasketDrawer() {
   const submitOrderToServer = async (targetAction: 'whatsapp' | 'instagram' | 'copy') => {
     setServerError('');
     setCopyStatus('');
+
+    if (!user) {
+      requireAuth('Sign in with your email to place your order.');
+      return null;
+    }
 
     if (!cName.trim() || !cPhone.trim()) {
       setServerError('Please enter your name and WhatsApp phone number.');

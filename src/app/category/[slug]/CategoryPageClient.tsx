@@ -181,7 +181,8 @@ export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
   const handleAddToCart = (product: Product, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToBasket(product, 1);
+    const added = addToBasket(product, 1);
+    if (!added) return;
     setAddedProductId(product.id);
     setTimeout(() => {
       setAddedProductId((prev) => (prev === product.id ? null : prev));

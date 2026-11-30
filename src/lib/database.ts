@@ -115,6 +115,16 @@ export interface CustomRequest {
   createdAt: string;
 }
 
+export interface CustomerUser {
+  id: string;
+  email: string;
+  fullName: string;
+  phone?: string;
+  role: 'customer' | 'admin';
+  lastLoginAt: string;
+  createdAt: string;
+}
+
 export interface SiteSettings {
   festivalBanner: {
     enabled: boolean;
@@ -529,6 +539,8 @@ let localSettings: SiteSettings = {
   },
 };
 
+let localUsers: CustomerUser[] = [];
+
 // Initialize from localStorage if on client
 if (typeof window !== 'undefined') {
   try {
@@ -586,6 +598,12 @@ if (typeof window !== 'undefined') {
     const savedCustOpts = localStorage.getItem('givento_db_cust_opts');
     if (savedCustOpts) localCustomizationOptions = JSON.parse(savedCustOpts);
 
+    const savedUsers = localStorage.getItem('givento_db_users');
+    if (savedUsers) {
+      const parsed = JSON.parse(savedUsers);
+      if (Array.isArray(parsed)) localUsers = parsed;
+    }
+
     const savedSettings = localStorage.getItem('givento_db_settings');
     if (savedSettings) {
       const parsed = JSON.parse(savedSettings);
@@ -622,6 +640,7 @@ function persistAll() {
       localStorage.setItem('givento_db_tx', JSON.stringify(localInventoryTx));
       localStorage.setItem('givento_db_cust_types', JSON.stringify(localCustomizationTypes));
       localStorage.setItem('givento_db_cust_opts', JSON.stringify(localCustomizationOptions));
+      localStorage.setItem('givento_db_users', JSON.stringify(localUsers));
       localStorage.setItem('givento_db_settings', JSON.stringify(localSettings));
     } catch {
       // ignore
@@ -2060,5 +2079,111 @@ export const db = {
     localCustomizationOptions.splice(idx, 1);
     persistAll();
     return true;
+  },
+
+  // CUSTOMER USERS (LOGGED-IN / REGISTERED STOREFRONT USERS)
+  async getCustomerUsers(): Promise<CustomerUser[]> {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('givento_db_users');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) localUsers = parsed;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    const byEmail = new Map<string, CustomerUser>();
+    for (const u of localUsers) {
+      if (u.email) byEmail.set(u.email.toLowerCase(), u);
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('customer_users')
+          .select('*')
+          .order('last_login_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          for (const row of data) {
+            const email = String(row.email || '').trim();
+            if (!email) continue;
+            byEmail.set(email.toLowerCase(), {
+              id: String(row.id || ''),
+              email,
+              fullName: String(row.full_name || email.split('@')[0] || 'Customer'),
+              phone: row.phone ? String(row.phone) : undefined,
+              role: row.role === 'admin' ? 'admin' : 'customer',
+              lastLoginAt: String(row.last_login_at || row.created_at || new Date().toISOString()),
+              createdAt: String(row.created_at || new Date().toISOString()),
+            });
+          }
+        }
+      } catch {
+        // fallback to localUsers
+      }
+    }
+
+    return Array.from(byEmail.values()).sort(
+      (a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime()
+    );
+  },
+
+  async upsertCustomerUser(input: {
+    id: string;
+    email: string;
+    fullName?: string;
+    phone?: string;
+    role?: 'customer' | 'admin';
+  }): Promise<CustomerUser | null> {
+    const email = input.email.trim().toLowerCase();
+    if (!email) return null;
+
+    const now = new Date().toISOString();
+    const existingIdx = localUsers.findIndex(
+      (u) => u.id === input.id || u.email.toLowerCase() === email
+    );
+    const existing = existingIdx >= 0 ? localUsers[existingIdx] : null;
+
+    const record: CustomerUser = {
+      id: input.id || existing?.id || `usr-${Date.now()}`,
+      email,
+      fullName: (input.fullName || existing?.fullName || email.split('@')[0] || 'Customer').trim(),
+      phone: input.phone !== undefined ? (input.phone.trim() || undefined) : existing?.phone,
+      role: input.role || existing?.role || 'customer',
+      lastLoginAt: now,
+      createdAt: existing?.createdAt || now,
+    };
+
+    if (existingIdx >= 0) {
+      localUsers[existingIdx] = record;
+    } else {
+      localUsers.unshift(record);
+    }
+    persistAll();
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.from('customer_users').upsert(
+          {
+            id: record.id,
+            email: record.email,
+            full_name: record.fullName,
+            phone: record.phone || null,
+            role: record.role,
+            last_login_at: record.lastLoginAt,
+            created_at: record.createdAt,
+            updated_at: now,
+          },
+          { onConflict: 'email' }
+        );
+      } catch {
+        // ignore if table not yet migrated
+      }
+    }
+
+    return record;
   },
 };

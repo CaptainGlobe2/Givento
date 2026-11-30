@@ -85,7 +85,8 @@ export default function FeaturedSection({
   const handleAdd = (e: React.MouseEvent, p: Product) => {
     e.preventDefault();
     e.stopPropagation();
-    addToBasket(p, 1);
+    const added = addToBasket(p, 1);
+    if (!added) return;
     setAddedIds((prev) => ({ ...prev, [p.id]: true }));
     setTimeout(() => {
       setAddedIds((prev) => ({ ...prev, [p.id]: false }));

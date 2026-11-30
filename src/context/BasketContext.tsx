@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BasketItem, Product } from '../types';
 import { CustomBouquetLine } from '../types/bouquet';
+import { useAuth } from './AuthContext';
 
 interface BasketContextType {
   items: BasketItem[];
@@ -23,8 +24,8 @@ interface BasketContextType {
     selectedVariants?: Record<string, string>,
     personalisationData?: Record<string, string>,
     photoUrl?: string
-  ) => void;
-  addCustomBouquetToBasket: (bouquet: CustomBouquetLine) => void;
+  ) => boolean;
+  addCustomBouquetToBasket: (bouquet: CustomBouquetLine) => boolean;
   removeFromBasket: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearBasket: () => void;
@@ -36,6 +37,7 @@ interface BasketContextType {
 const BasketContext = createContext<BasketContextType | undefined>(undefined);
 
 export function BasketProvider({ children }: { children: React.ReactNode }) {
+  const { user, requireAuth } = useAuth();
   const [items, setItems] = useState<BasketItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [giftWrap, setGiftWrap] = useState(false);
@@ -43,27 +45,38 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const [sendAsGift, setSendAsGift] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  const basketStorageKey = user ? `givento_basket_${user.id}` : 'givento_basket';
+
   const persistBasketItems = (nextItems: BasketItem[]) => {
     if (typeof window === 'undefined') return;
     try {
-      localStorage.setItem('givento_basket', JSON.stringify(nextItems));
+      localStorage.setItem(basketStorageKey, JSON.stringify(nextItems));
     } catch {
       // ignore storage error
     }
   };
 
-  // Load saved basket from localStorage asynchronously on client mount
+  // Load saved basket from localStorage asynchronously on client mount / auth change
   useEffect(() => {
     let active = true;
     Promise.resolve().then(() => {
       if (!active) return;
+      if (!user) {
+        setItems([]);
+        setIsLoaded(true);
+        return;
+      }
       try {
-        const saved = localStorage.getItem('givento_basket');
+        const saved =
+          localStorage.getItem(`givento_basket_${user.id}`) ||
+          localStorage.getItem('givento_basket');
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
             setItems(parsed);
           }
+        } else {
+          setItems([]);
         }
         const savedGift = localStorage.getItem('givento_gift_prefs');
         if (savedGift) {
@@ -81,7 +94,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
   // Sync gift prefs after initial client load
   useEffect(() => {
@@ -96,7 +109,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     }
   }, [giftWrap, giftNote, sendAsGift, isLoaded]);
 
-  const addToBasket = (
+  const performAddToBasket = (
     product: Product,
     quantity = 1,
     selectedVariants?: Record<string, string>,
@@ -134,7 +147,19 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addCustomBouquetToBasket = (bouquet: CustomBouquetLine) => {
+  const addToBasket = (
+    product: Product,
+    quantity = 1,
+    selectedVariants?: Record<string, string>,
+    personalisationData?: Record<string, string>,
+    photoUrl?: string
+  ): boolean => {
+    return requireAuth('Sign in with your email to add items to your cart.', () => {
+      performAddToBasket(product, quantity, selectedVariants, personalisationData, photoUrl);
+    });
+  };
+
+  const performAddCustomBouquetToBasket = (bouquet: CustomBouquetLine) => {
     setItems((prev) => {
       const existingIndex = prev.findIndex(
         (i) => i.isCustomBouquet && i.customBouquet?.key === bouquet.key
@@ -172,6 +197,12 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
 
       persistBasketItems(next);
       return next;
+    });
+  };
+
+  const addCustomBouquetToBasket = (bouquet: CustomBouquetLine): boolean => {
+    return requireAuth('Sign in with your email to add your custom bouquet to cart.', () => {
+      performAddCustomBouquetToBasket(bouquet);
     });
   };
 
