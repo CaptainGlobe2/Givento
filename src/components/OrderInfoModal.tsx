@@ -19,7 +19,7 @@ import {
   AlertCircle,
   Lock,
 } from 'lucide-react';
-import { AdminOrder } from '../lib/database';
+import { AdminOrder, notifyStoreUpdated } from '../lib/database';
 import { type CheckoutItemInput } from '../lib/storeTypes';
 import { loadRazorpayCheckoutScript } from '../lib/razorpayClient';
 import { useAuth } from '../context/AuthContext';
@@ -235,6 +235,7 @@ export default function OrderInfoModal({
 
             setPaymentId(createData.razorpayPaymentId || rzpResponse.razorpay_payment_id);
             setCreatedOrder(createData.order);
+            notifyStoreUpdated('all');
             onOrderConfirmed(createData.order);
             setSubmitted(true);
             setIsSubmitting(false);

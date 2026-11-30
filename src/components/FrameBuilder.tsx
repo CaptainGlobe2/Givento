@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBasket } from '../context/BasketContext';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import { CustomizationOption } from '../types/master';
 import { Product } from '../types';
 import { Check, Sparkles, Image as ImageIcon } from 'lucide-react';
@@ -42,17 +42,23 @@ export default function FrameBuilder() {
   const [btnText, setBtnText] = useState('Add to bag');
 
   useEffect(() => {
+    let active = true;
     async function loadOptions() {
       try {
         const opts = await db.getCustomizationOptions('frame');
-        setOptions(opts);
+        if (active) setOptions(opts);
       } catch (err) {
         console.error('Failed to load frame customization options:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadOptions();
+    const unsub = subscribeStoreUpdates(loadOptions, { pollMs: 12000 });
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Grouped options

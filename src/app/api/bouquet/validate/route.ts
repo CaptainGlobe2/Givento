@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { db } from '../../../../lib/database';
+import { serverStore } from '../../../../lib/serverStore';
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
@@ -20,11 +22,11 @@ export async function POST(request: Request) {
 
     // 1. Fetch live sheets, bouquet items, sizes, decorations and settings
     const [sheets, bItems, bouquetSizes, dbDecorations, settings] = await Promise.all([
-      db.getWrappingSheets(),
-      db.getBouquetItems(),
-      db.getBouquetSizes(),
-      db.getDecorations(),
-      db.getSettings(),
+      serverStore.getWrappingSheets(),
+      serverStore.getBouquetItems(),
+      serverStore.getBouquetSizes(),
+      serverStore.getDecorations(),
+      serverStore.getSettings(),
     ]);
 
     // Check if feature is enabled

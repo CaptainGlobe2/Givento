@@ -14,7 +14,7 @@ import {
 } from '../data/prototypeData';
 import { BouquetShapeArt } from './PrototypeArt';
 import RealisticBouquetPreview from './RealisticBouquetPreview';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import { Decoration } from '../types/master';
 
 export default function BouquetBuilder() {
@@ -91,9 +91,7 @@ export default function BouquetBuilder() {
             }));
           if (activeSheets.length > 0) {
             setSheets(activeSheets);
-            if (!activeSheets.some((s) => s.id === bsheet)) {
-              setBsheet(activeSheets[0].id);
-            }
+            setBsheet((prev) => (activeSheets.some((s) => s.id === prev) ? prev : activeSheets[0].id));
           }
         }
 
@@ -128,8 +126,10 @@ export default function BouquetBuilder() {
       }
     }
     loadDbData();
+    const unsub = subscribeStoreUpdates(loadDbData, { pollMs: 12000 });
     return () => {
       isMounted = false;
+      unsub();
     };
   }, []);
 

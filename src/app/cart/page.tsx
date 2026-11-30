@@ -6,7 +6,7 @@ import { useBasket } from '../../context/BasketContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
-import { db, Coupon, getAvailableStock, isProductOutOfStock } from '../../lib/database';
+import { db, Coupon, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../lib/database';
 import Navbar from '../../components/Navbar';
 import OrderInfoModal from '../../components/OrderInfoModal';
 import {
@@ -95,20 +95,25 @@ export default function CartPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([db.getProducts(), db.getSettings()]).then(([prods, settings]) => {
-      if (!active) return;
-      if (Array.isArray(prods)) {
-        setLiveProducts(prods);
-      }
-      if (settings?.deliveryFeeRules) {
-        setDeliveryRules({
-          freeThreshold: settings.deliveryFeeRules.freeDeliveryThreshold || 899,
-          standardFee: settings.deliveryFeeRules.standardFee ?? 50,
-        });
-      }
-    });
+    const syncCartCatalog = () => {
+      Promise.all([db.getProducts(), db.getSettings()]).then(([prods, settings]) => {
+        if (!active) return;
+        if (Array.isArray(prods)) {
+          setLiveProducts(prods);
+        }
+        if (settings?.deliveryFeeRules) {
+          setDeliveryRules({
+            freeThreshold: settings.deliveryFeeRules.freeDeliveryThreshold || 899,
+            standardFee: settings.deliveryFeeRules.standardFee ?? 50,
+          });
+        }
+      });
+    };
+    syncCartCatalog();
+    const unsub = subscribeStoreUpdates(syncCartCatalog, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 

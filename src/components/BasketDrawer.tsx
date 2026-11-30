@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useBasket } from '../context/BasketContext';
 import { useAuth } from '../context/AuthContext';
+import { notifyStoreUpdated } from '../lib/database';
 import { Heart, Trash2, ShoppingBag, X } from 'lucide-react';
 
 export default function BasketDrawer() {
@@ -172,6 +173,7 @@ export default function BasketDrawer() {
       }
 
       setIsSubmitting(false);
+      notifyStoreUpdated('all');
       clearBasket();
       return data;
     } catch {

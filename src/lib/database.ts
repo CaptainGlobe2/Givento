@@ -117,6 +117,113 @@ function persistLocalCache() {
   }
 }
 
+const STORE_CHANNEL_NAME = 'givento_store_sync';
+const STORE_SYNC_EVENT = 'givento:store-updated';
+const STORE_SYNC_STORAGE_KEY = 'givento_store_sync_ts';
+
+export type StoreUpdateScope = 'catalog' | 'orders' | 'users' | 'all';
+
+export function notifyStoreUpdated(scope: StoreUpdateScope = 'all'): void {
+  if (typeof window === 'undefined') return;
+  const payload = { scope, ts: Date.now() };
+  try {
+    window.dispatchEvent(new CustomEvent(STORE_SYNC_EVENT, { detail: payload }));
+  } catch {
+    // ignore
+  }
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel(STORE_CHANNEL_NAME);
+      ch.postMessage(payload);
+      ch.close();
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    localStorage.setItem(STORE_SYNC_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore
+  }
+}
+
+export function subscribeStoreUpdates(
+  onUpdate: (scope: StoreUpdateScope) => void,
+  options?: { pollMs?: number; minIntervalMs?: number }
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const minInterval = options?.minIntervalMs ?? 500;
+  let lastRunAt = 0;
+
+  const trigger = (scope: StoreUpdateScope = 'all', bypassThrottle = false) => {
+    const now = Date.now();
+    if (!bypassThrottle && now - lastRunAt < minInterval) return;
+    lastRunAt = now;
+    onUpdate(scope);
+  };
+
+  const handleCustom = (e: Event) => {
+    const detail = (e as CustomEvent<{ scope?: StoreUpdateScope }>).detail;
+    trigger(detail?.scope || 'all', true);
+  };
+
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === STORE_SYNC_STORAGE_KEY && e.newValue) {
+      try {
+        const parsed = JSON.parse(e.newValue) as { scope?: StoreUpdateScope };
+        trigger(parsed.scope || 'all', true);
+      } catch {
+        trigger('all', true);
+      }
+    }
+  };
+
+  const handleFocus = () => trigger('all');
+  const handleVisibility = () => {
+    if (!document.hidden) trigger('all');
+  };
+
+  let bc: BroadcastChannel | null = null;
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      bc = new BroadcastChannel(STORE_CHANNEL_NAME);
+      bc.onmessage = (ev) => {
+        const scope = (ev.data as { scope?: StoreUpdateScope } | undefined)?.scope || 'all';
+        trigger(scope, true);
+      };
+    }
+  } catch {
+    // ignore
+  }
+
+  window.addEventListener(STORE_SYNC_EVENT, handleCustom);
+  window.addEventListener('storage', handleStorage);
+  window.addEventListener('focus', handleFocus);
+  document.addEventListener('visibilitychange', handleVisibility);
+
+  const pollTimer =
+    options?.pollMs && options.pollMs > 0
+      ? window.setInterval(() => {
+          if (!document.hidden) trigger('all');
+        }, options.pollMs)
+      : null;
+
+  return () => {
+    window.removeEventListener(STORE_SYNC_EVENT, handleCustom);
+    window.removeEventListener('storage', handleStorage);
+    window.removeEventListener('focus', handleFocus);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    if (bc) {
+      try {
+        bc.close();
+      } catch {
+        // ignore
+      }
+    }
+    if (pollTimer !== null) window.clearInterval(pollTimer);
+  };
+}
+
 let inflightCatalogPromise: Promise<boolean> | null = null;
 let inflightAdminPromise: Promise<boolean> | null = null;
 
@@ -213,6 +320,7 @@ async function mutateAdminStore<T = unknown>(
   if (!res.ok || !data.success) {
     throw new Error(data.error || `Failed to persist admin change (${action}).`);
   }
+  notifyStoreUpdated('all');
   return { ok: true, result: data.result };
 }
 
@@ -711,6 +819,11 @@ export const db = {
     return localCoupons;
   },
 
+  async getAdminCoupons(): Promise<Coupon[]> {
+    await fetchAdminDataset();
+    return localCoupons;
+  },
+
   async addCoupon(coupon: Coupon): Promise<Coupon> {
     const res = await mutateAdminStore<Coupon>('addCoupon', coupon as unknown as Record<string, unknown>);
     if (res.ok && res.result) {
@@ -978,6 +1091,7 @@ export const db = {
   },
 
   async getOrderStatusHistory(orderId: string): Promise<OrderStatusHistory[]> {
+    await fetchAdminDataset();
     return localStatusHistory
       .filter((h) => h.orderId === orderId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -1342,6 +1456,7 @@ export const db = {
           if (idx >= 0) localUsers[idx] = data.user;
           else localUsers.unshift(data.user);
           persistLocalCache();
+          notifyStoreUpdated('users');
           return data.user;
         }
       }
