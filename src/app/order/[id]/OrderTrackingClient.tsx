@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, use } from 'react';
 import Link from 'next/link';
-import { db, AdminOrder } from '../../../lib/database';
+import { db, AdminOrder, subscribeStoreUpdates } from '../../../lib/database';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
 import {
@@ -27,8 +27,10 @@ export default function OrderTrackingClient({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function fetchOrder() {
       const found = await db.getOrderById(orderId);
+      if (!active) return;
       if (found) {
         setOrder(found);
       } else {
@@ -37,6 +39,11 @@ export default function OrderTrackingClient({
       setLoading(false);
     }
     fetchOrder();
+    const unsub = subscribeStoreUpdates(fetchOrder, { pollMs: 10000 });
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [orderId]);
 
   if (loading) {

@@ -21,7 +21,7 @@ import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
 import { Product, Category } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../../../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock } from '../../../lib/database';
+import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
 import { useWishlist } from '../../../context/WishlistContext';
 import { useBasket } from '../../../context/BasketContext';
 
@@ -74,13 +74,18 @@ export default function CategoryPageClient({
   // Sync with live DB products and categories
   useEffect(() => {
     let active = true;
-    Promise.all([db.getProducts(), db.getCategories()]).then(([prods, cats]) => {
-      if (!active) return;
-      if (prods && prods.length > 0) setProducts(prods);
-      if (cats && cats.length > 0) setCategories(cats);
-    });
+    const syncCategoryData = () => {
+      Promise.all([db.getProducts(), db.getCategories()]).then(([prods, cats]) => {
+        if (!active) return;
+        if (prods && prods.length > 0) setProducts(prods);
+        if (cats && cats.length > 0) setCategories(cats);
+      });
+    };
+    syncCategoryData();
+    const unsub = subscribeStoreUpdates(syncCategoryData, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 

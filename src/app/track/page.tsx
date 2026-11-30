@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { db, AdminOrder } from '../../lib/database';
+import { db, AdminOrder, subscribeStoreUpdates } from '../../lib/database';
 import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
@@ -37,21 +37,26 @@ export default function OrdersTrackPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [showLookupBox, setShowLookupBox] = useState(false);
 
-  // Load orders for this customer / device
+  // Load orders for this customer / device and auto-refresh on updates
   useEffect(() => {
     let active = true;
-    db.getUserOrders(customerEmail, customerPhone)
-      .then((userOrders) => {
-        if (active) setOrders(userOrders);
-      })
-      .catch((err) => {
-        console.error('Failed to load user orders', err);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const syncOrders = () => {
+      db.getUserOrders(customerEmail, customerPhone)
+        .then((userOrders) => {
+          if (active) setOrders(userOrders);
+        })
+        .catch((err) => {
+          console.error('Failed to load user orders', err);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+    syncOrders();
+    const unsub = subscribeStoreUpdates(syncOrders, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, [customerEmail, customerPhone]);
 

@@ -101,7 +101,7 @@ let cachedMtimeMs = 0;
 let hydrationPromise: Promise<StoreSnapshot> | null = null;
 let lastSupabaseRefreshAt = 0;
 let lastSupabaseError: string | null = null;
-const SUPABASE_REFRESH_TTL_MS = 3000;
+const SUPABASE_REFRESH_TTL_MS = 1000;
 
 async function runSupabaseSync(
   label: string,
@@ -588,15 +588,18 @@ export const serverStore = {
     if (index === -1) return null;
 
     const current = snap.products[index];
+    const currentStock = getAvailableStock(current);
     const nextStock =
       updates.stockQuantity !== undefined
         ? Math.max(0, Math.floor(Number(updates.stockQuantity)))
-        : getAvailableStock(current);
+        : updates.inStock === true && currentStock <= 0
+          ? 10
+          : currentStock;
     const nextInStock =
       updates.stockQuantity !== undefined
         ? nextStock > 0
         : updates.inStock !== undefined
-          ? Boolean(updates.inStock)
+          ? Boolean(updates.inStock) && nextStock > 0
           : current.inStock;
 
     const nextPriceType = updates.priceType ?? current.priceType;

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useBasket } from '../context/BasketContext';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import { CustomizationOption } from '../types/master';
 import { Product } from '../types';
 import { Check, Gift, Sparkles, Plus, Minus } from 'lucide-react';
@@ -109,17 +109,23 @@ export default function HamperBuilder() {
   const [btnText, setBtnText] = useState('Add to bag');
 
   useEffect(() => {
+    let active = true;
     async function loadOptions() {
       try {
         const opts = await db.getCustomizationOptions('hamper');
-        setOptions(opts);
+        if (active) setOptions(opts);
       } catch (err) {
         console.error('Failed to load hamper options:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     loadOptions();
+    const unsub = subscribeStoreUpdates(loadOptions, { pollMs: 12000 });
+    return () => {
+      active = false;
+      unsub();
+    };
   }, []);
 
   // Grouped options

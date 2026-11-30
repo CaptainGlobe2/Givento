@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import { Category } from '../types';
 
 export interface CircularCategoryItem {
@@ -161,15 +161,20 @@ export default function CircularCategories({
 
   useEffect(() => {
     let active = true;
-    db.getCategories().then((cats: Category[]) => {
-      if (!active || !cats || cats.length === 0) return;
-      setItems(mapCategoriesToCircularItems(cats));
-      if (!userInteractedRef.current && scrollRef.current) {
-        scrollRef.current.scrollLeft = 0;
-      }
-    });
+    const syncCategories = () => {
+      db.getCategories().then((cats: Category[]) => {
+        if (!active || !cats || cats.length === 0) return;
+        setItems(mapCategoriesToCircularItems(cats));
+        if (!userInteractedRef.current && scrollRef.current) {
+          scrollRef.current.scrollLeft = 0;
+        }
+      });
+    };
+    syncCategories();
+    const unsub = subscribeStoreUpdates(syncCategories, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 

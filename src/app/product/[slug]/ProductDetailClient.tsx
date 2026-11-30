@@ -6,7 +6,7 @@ import { notFound, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Product } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock } from '../../../lib/database';
+import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
 import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
@@ -74,30 +74,35 @@ export default function ProductDetailClient({
 
   useEffect(() => {
     let active = true;
-    db.getProducts().then((list) => {
-      if (!active) return;
-      if (list && list.length > 0) {
-        setAllProducts(list);
-        const current = list.find((p) => p.slug === slug);
-        if (current) {
-          setProduct(current);
-          if (current.variants && current.variants.length > 0) {
-            setSelectedVariants((prev) => {
-              const next = { ...prev };
-              current.variants?.forEach((v) => {
-                if (!next[v.name] && v.options && v.options.length > 0) {
-                  next[v.name] = v.options[0];
-                }
+    const syncProductDetail = () => {
+      db.getProducts().then((list) => {
+        if (!active) return;
+        if (list && list.length > 0) {
+          setAllProducts(list);
+          const current = list.find((p) => p.slug === slug);
+          if (current) {
+            setProduct(current);
+            if (current.variants && current.variants.length > 0) {
+              setSelectedVariants((prev) => {
+                const next = { ...prev };
+                current.variants?.forEach((v) => {
+                  if (!next[v.name] && v.options && v.options.length > 0) {
+                    next[v.name] = v.options[0];
+                  }
+                });
+                return next;
               });
-              return next;
-            });
+            }
           }
         }
-      }
-      setLoadingProduct(false);
-    });
+        setLoadingProduct(false);
+      });
+    };
+    syncProductDetail();
+    const unsub = subscribeStoreUpdates(syncProductDetail, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, [slug]);
 

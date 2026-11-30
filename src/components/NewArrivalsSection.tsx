@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock } from '../lib/database';
+import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 
 interface NewArrivalsSectionProps {
@@ -22,16 +22,21 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
 
   const { addToBasket } = useBasket();
 
-  // Load products from live database
+  // Load products from live database and sync on focus/cross-tab changes
   useEffect(() => {
     let active = true;
-    db.getProducts().then((prods) => {
-      if (active && prods && prods.length > 0) {
-        setProducts(prods);
-      }
-    });
+    const syncProducts = () => {
+      db.getProducts().then((prods) => {
+        if (active && prods && prods.length > 0) {
+          setProducts(prods);
+        }
+      });
+    };
+    syncProducts();
+    const unsub = subscribeStoreUpdates(syncProducts, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 

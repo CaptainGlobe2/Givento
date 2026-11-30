@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock } from '../lib/database';
+import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { CategoryArt } from './PrototypeArt';
@@ -22,13 +22,18 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
 
   useEffect(() => {
     let active = true;
-    db.getProducts().then((prods) => {
-      if (active && prods && prods.length > 0) {
-        setProducts(prods);
-      }
-    });
+    const syncPopular = () => {
+      db.getProducts().then((prods) => {
+        if (active && prods && prods.length > 0) {
+          setProducts(prods);
+        }
+      });
+    };
+    syncPopular();
+    const unsub = subscribeStoreUpdates(syncPopular, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 

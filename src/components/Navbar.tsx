@@ -24,7 +24,7 @@ import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { Category } from '../types';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
 
@@ -78,17 +78,22 @@ export default function Navbar({
 
   useEffect(() => {
     let active = true;
-    Promise.all([db.getCategories(), db.getSettings()]).then(([cats, settings]) => {
-      if (!active) return;
-      if (cats && cats.length > 0) {
-        setCategories(cats);
-      }
-      if (settings?.festivalBanner) {
-        setFestivalBanner(settings.festivalBanner);
-      }
-    });
+    const syncNavbarData = () => {
+      Promise.all([db.getCategories(), db.getSettings()]).then(([cats, settings]) => {
+        if (!active) return;
+        if (cats && cats.length > 0) {
+          setCategories(cats);
+        }
+        if (settings?.festivalBanner) {
+          setFestivalBanner(settings.festivalBanner);
+        }
+      });
+    };
+    syncNavbarData();
+    const unsub = subscribeStoreUpdates(syncNavbarData, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 
