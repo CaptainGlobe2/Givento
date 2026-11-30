@@ -17,8 +17,9 @@ interface WishlistContextType {
 const WishlistContext = createContext<WishlistContextType | undefined>(undefined);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const { user, requireAuth } = useAuth();
+  const { user, displayName, customerPhone, requireAuth } = useAuth();
   const [wishlist, setWishlist] = useState<Product[]>([]);
+  const [isLoaded, setIsLoaded] = useState(false);
 
   const storageKey = user ? `givento_wishlist_${user.id}` : 'givento_wishlist';
 
@@ -37,6 +38,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
       if (!active) return;
       if (!user) {
         setWishlist([]);
+        setIsLoaded(true);
         return;
       }
       try {
@@ -47,18 +49,37 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
             setWishlist(parsed);
+            setIsLoaded(true);
             return;
           }
         }
         setWishlist([]);
       } catch {
         setWishlist([]);
+      } finally {
+        setIsLoaded(true);
       }
     });
     return () => {
       active = false;
     };
   }, [user]);
+
+  // Sync live wishlist count to Admin Users table when signed in
+  useEffect(() => {
+    if (!isLoaded || !user?.email) return;
+    fetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: user.id,
+        email: user.email,
+        fullName: displayName !== 'Guest' ? displayName : undefined,
+        phone: customerPhone || undefined,
+        wishlistCount: wishlist.length,
+      }),
+    }).catch(() => {});
+  }, [wishlist, isLoaded, user, displayName, customerPhone]);
 
   const isInWishlist = (productId: string) => {
     if (!user) return false;

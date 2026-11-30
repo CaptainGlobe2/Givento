@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { useBasket } from '../../context/BasketContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useAuth } from '../../context/AuthContext';
 import { Product } from '../../types';
-import { db, Coupon } from '../../lib/database';
+import { db, Coupon, getAvailableStock, isProductOutOfStock } from '../../lib/database';
 import Navbar from '../../components/Navbar';
 import OrderInfoModal from '../../components/OrderInfoModal';
 import {
@@ -90,6 +90,52 @@ export default function CartPage() {
 
   const { addToWishlist } = useWishlist();
   const { requireAuth } = useAuth();
+  const [liveProducts, setLiveProducts] = useState<Product[]>([]);
+  const [deliveryRules, setDeliveryRules] = useState({ freeThreshold: 899, standardFee: 50 });
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([db.getProducts(), db.getSettings()]).then(([prods, settings]) => {
+      if (!active) return;
+      if (Array.isArray(prods)) {
+        setLiveProducts(prods);
+      }
+      if (settings?.deliveryFeeRules) {
+        setDeliveryRules({
+          freeThreshold: settings.deliveryFeeRules.freeDeliveryThreshold || 899,
+          standardFee: settings.deliveryFeeRules.standardFee ?? 50,
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Recompute authoritative live subtotal & check for out-of-stock / quote-only items
+  const { liveSubtotal, hasOutOfStockItem, hasQuoteOnlyItem } = useMemo(() => {
+    let sum = 0;
+    let oos = false;
+    let quoteOnly = false;
+    for (const item of items) {
+      if (item.isCustomBouquet && item.customBouquet) {
+        sum += (item.customBouquet.totalPrice || 0) * item.quantity;
+        continue;
+      }
+      const lp =
+        liveProducts.find((p) => p.id === item.product.id || p.slug === item.product.slug) ||
+        item.product;
+      const unitPrice = lp.price ?? lp.priceFrom ?? 0;
+      sum += unitPrice * item.quantity;
+      if (liveProducts.length > 0 && isProductOutOfStock(lp)) {
+        oos = true;
+      }
+      if (lp.priceType === 'on_request' || unitPrice <= 0) {
+        quoteOnly = true;
+      }
+    }
+    return { liveSubtotal: sum || subtotal, hasOutOfStockItem: oos, hasQuoteOnlyItem: quoteOnly };
+  }, [items, liveProducts, subtotal]);
 
   // Order modal state
   const [orderModalOpen, setOrderModalOpen] = useState(false);
@@ -109,12 +155,12 @@ export default function CartPage() {
   const [savedAllNotice, setSavedAllNotice] = useState(false);
   const [addedAddonIds, setAddedAddonIds] = useState<Record<string, boolean>>({});
 
-  // Free delivery threshold
-  const FREE_SHIPPING_THRESHOLD = 899;
-  const isFreeDelivery = subtotal >= FREE_SHIPPING_THRESHOLD;
-  const deliveryCharge = isFreeDelivery || items.length === 0 ? 0 : 50;
-  const progressPercent = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
-  const amountNeededForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
+  // Free delivery threshold (from live Admin settings)
+  const FREE_SHIPPING_THRESHOLD = deliveryRules.freeThreshold;
+  const isFreeDelivery = liveSubtotal >= FREE_SHIPPING_THRESHOLD;
+  const deliveryCharge = isFreeDelivery || items.length === 0 ? 0 : deliveryRules.standardFee;
+  const progressPercent = Math.min(100, Math.round((liveSubtotal / FREE_SHIPPING_THRESHOLD) * 100));
+  const amountNeededForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - liveSubtotal);
 
   // Apply Coupon Object Helper
   const applyCouponObject = (coupon: Coupon) => {
@@ -123,9 +169,9 @@ export default function CartPage() {
       return;
     }
 
-    if (coupon.minOrder && subtotal < coupon.minOrder) {
+    if (coupon.minOrder && liveSubtotal < coupon.minOrder) {
       setCouponError(
-        `Minimum order of ₹${coupon.minOrder} required for ${coupon.code}. Your cart items total is ₹${subtotal}.`
+        `Minimum order of ₹${coupon.minOrder} required for ${coupon.code}. Your cart items total is ₹${liveSubtotal}.`
       );
       return;
     }
@@ -133,10 +179,10 @@ export default function CartPage() {
     let discount = 0;
     let label = '';
     if (coupon.discountType === 'percentage') {
-      discount = Math.round((subtotal * coupon.discountValue) / 100);
+      discount = Math.round((liveSubtotal * coupon.discountValue) / 100);
       label = `${coupon.discountValue}% OFF`;
     } else {
-      discount = Math.min(subtotal, coupon.discountValue);
+      discount = Math.min(liveSubtotal, coupon.discountValue);
       label = `₹${coupon.discountValue} OFF`;
     }
 
@@ -241,13 +287,13 @@ export default function CartPage() {
   const packagingFee = giftWrap ? giftWrapFee : 0;
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
-    if (appliedCoupon.minOrder && subtotal < appliedCoupon.minOrder) return 0;
+    if (appliedCoupon.minOrder && liveSubtotal < appliedCoupon.minOrder) return 0;
     if (appliedCoupon.discountType === 'percentage' && appliedCoupon.discountValue) {
-      return Math.round((subtotal * appliedCoupon.discountValue) / 100);
+      return Math.round((liveSubtotal * appliedCoupon.discountValue) / 100);
     }
-    return Math.min(subtotal, appliedCoupon.discount);
-  }, [appliedCoupon, subtotal]);
-  const finalTotal = Math.max(0, subtotal + packagingFee + deliveryCharge - couponDiscount);
+    return Math.min(liveSubtotal, appliedCoupon.discount);
+  }, [appliedCoupon, liveSubtotal]);
+  const finalTotal = Math.max(0, liveSubtotal + packagingFee + deliveryCharge - couponDiscount);
 
   // Handle confirmed Razorpay order post-verification
   const handleRazorpayOrderConfirmed = (savedOrder: import('../../lib/database').AdminOrder) => {
@@ -403,9 +449,16 @@ export default function CartPage() {
             {/* List of Item Cards - Matching Reference Layout Exactly */}
             {items.map((item, idx) => {
               const isCustom = item.isCustomBouquet && item.customBouquet;
+              const liveProduct = !isCustom
+                ? liveProducts.find((lp) => lp.id === item.product.id || lp.slug === item.product.slug) ||
+                  item.product
+                : item.product;
+              const liveStock = isCustom ? 99 : getAvailableStock(liveProduct);
+              const itemOutOfStock = !isCustom && isProductOutOfStock(liveProduct);
+              const atMaxStock = !isCustom && item.quantity >= liveStock;
               const price = isCustom
                 ? item.customBouquet?.totalPrice || 0
-                : (item.product.price ?? item.product.priceFrom ?? 0);
+                : (liveProduct.price ?? liveProduct.priceFrom ?? 0);
 
               const imageSrc =
                 item.product.images && item.product.images[0]
@@ -485,8 +538,21 @@ export default function CartPage() {
                         <span>Custom photo attached</span>
                       </div>
                     )}
-                    <div className="font-bold text-sm sm:text-base text-[#1C1917] pt-0.5 tabular-nums">
-                      ₹{price.toLocaleString('en-IN')}
+                    <div className="font-bold text-sm sm:text-base text-[#1C1917] pt-0.5 tabular-nums flex items-center gap-2">
+                      <span>₹{price.toLocaleString('en-IN')}</span>
+                      {!isCustom && (
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            itemOutOfStock
+                              ? 'bg-rose-50 text-[#B3261E] border border-rose-200'
+                              : liveStock <= 5
+                                ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                : 'bg-[#FAF7F2] text-[#78716C] border border-[#EFE8E1]'
+                          }`}
+                        >
+                          {itemOutOfStock ? 'Out of Stock' : `${liveStock} left`}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -523,9 +589,10 @@ export default function CartPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                        disabled={itemOutOfStock || atMaxStock}
+                        onClick={() => updateQuantity(item.id, Math.min(liveStock, item.quantity + 1))}
                         aria-label="Increase quantity"
-                        className="w-7 h-7 rounded-full bg-[#1C1917] hover:bg-[#7A1C3B] text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
+                        className="w-7 h-7 rounded-full bg-[#1C1917] hover:bg-[#7A1C3B] disabled:opacity-40 disabled:cursor-not-allowed text-white flex items-center justify-center active:scale-90 transition cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
@@ -760,7 +827,7 @@ export default function CartPage() {
               <div className="flex justify-between items-center">
                 <span>Subtotal</span>
                 <span className="font-semibold text-[#1C1917] tabular-nums">
-                  ₹{subtotal.toLocaleString('en-IN')}
+                  ₹{liveSubtotal.toLocaleString('en-IN')}
                 </span>
               </div>
 
@@ -811,15 +878,24 @@ export default function CartPage() {
               </div>
             </div>
 
+            {(hasOutOfStockItem || hasQuoteOnlyItem) && (
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+                {hasOutOfStockItem
+                  ? 'One or more items in your bag are out of stock. Please remove them before checkout.'
+                  : 'Items marked "Price on chat" require a custom quote — remove them or contact our studio on WhatsApp.'}
+              </div>
+            )}
+
             {/* PRIMARY UNMISSABLE RAZORPAY PAYMENT CTA */}
             <button
               type="button"
+              disabled={hasOutOfStockItem || hasQuoteOnlyItem}
               onClick={() =>
                 requireAuth('Sign in with your email to complete your purchase.', () => {
                   setOrderModalOpen(true);
                 })
               }
-              className="w-full mt-2 py-4 px-6 rounded-2xl bg-[#7A1C3B] hover:bg-[#5A1230] text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-[#7A1C3B]/20 hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer"
+              className="w-full mt-2 py-4 px-6 rounded-2xl bg-[#7A1C3B] hover:bg-[#5A1230] disabled:bg-[#D6D3D1] disabled:text-[#78716C] disabled:cursor-not-allowed text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-[#7A1C3B]/20 hover:shadow-xl active:scale-[0.98] transition-all cursor-pointer"
             >
               <CreditCard className="w-5 h-5 text-white" />
               <span>Pay with Razorpay · ₹{finalTotal.toLocaleString('en-IN')}</span>

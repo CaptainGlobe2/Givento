@@ -11,7 +11,6 @@ import {
   MessageCircle,
   HelpCircle,
   Shield,
-  Store,
   MapPin,
   ChevronRight,
   Sparkles,
@@ -272,18 +271,10 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
               </motion.div>
             </div>
 
-        {/* Footer with Admin Portal link */}
+        {/* Footer */}
         <div className="p-4 bg-[#FAF7F2] border-t border-[#EFE8E1] text-center">
-          <Link
-            href="/admin/login"
-            onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs text-[#78716C] hover:text-[#7A1C3B] font-semibold transition-colors"
-          >
-            <Store className="w-3.5 h-3.5" />
-            <span>Store Admin Sign In</span>
-          </Link>
-          <p className="text-[11px] text-[#A8A29E] mt-1">
-            © Givento.in · Handcrafted with love
+          <p className="text-[11px] text-[#A8A29E]">
+            © Givento.in · Handcrafted with love in Adirampattinam
           </p>
         </div>
           </motion.aside>

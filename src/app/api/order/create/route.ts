@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
-import { db } from '../../../../lib/database';
+import { serverStore } from '../../../../lib/serverStore';
 import {
   computeAuthoritativeCheckout,
   type CheckoutCustomerInput,
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
     const orderId = `GVN-${Math.floor(100000 + Math.random() * 900000)}`;
     const initialStatus = isRazorpayOrder ? 'Received' : 'Pending WhatsApp Confirmation';
 
-    const savedOrder = await db.createOrder({
+    const savedOrder = await serverStore.createOrder({
       id: orderId,
       customerName: customer.name.trim(),
       customerPhone: customer.phone.trim(),

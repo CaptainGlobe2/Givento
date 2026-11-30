@@ -6,7 +6,7 @@ import { notFound, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Product } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
-import { db } from '../../../lib/database';
+import { db, getAvailableStock, isProductOutOfStock } from '../../../lib/database';
 import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
@@ -27,20 +27,31 @@ import {
   Upload,
 } from 'lucide-react';
 
-export default function ProductDetailClient({ slug }: { slug: string }) {
+export default function ProductDetailClient({
+  slug,
+  initialProduct,
+}: {
+  slug: string;
+  initialProduct?: Product;
+}) {
   const router = useRouter();
-  const { addToBasket } = useBasket();
+  const { items, addToBasket } = useBasket();
   const { isInWishlist, toggleWishlist } = useWishlist();
 
-  const [allProducts, setAllProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
-  const [product, setProduct] = useState<Product | undefined>(() =>
-    DEFAULT_PRODUCTS.find((p) => p.slug === slug)
+  const [allProducts, setAllProducts] = useState<Product[]>(() =>
+    initialProduct
+      ? [initialProduct, ...DEFAULT_PRODUCTS.filter((p) => p.id !== initialProduct.id)]
+      : DEFAULT_PRODUCTS
   );
+  const [product, setProduct] = useState<Product | undefined>(() =>
+    initialProduct ?? DEFAULT_PRODUCTS.find((p) => p.slug === slug)
+  );
+  const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
 
   const [quantity, setQuantity] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
-    const defaultProd = DEFAULT_PRODUCTS.find((p) => p.slug === slug);
+    const defaultProd = initialProduct ?? DEFAULT_PRODUCTS.find((p) => p.slug === slug);
     if (defaultProd?.variants && defaultProd.variants.length > 0) {
       defaultProd.variants.forEach((v) => {
         if (v.options && v.options.length > 0) {
@@ -83,15 +94,31 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
           }
         }
       }
+      setLoadingProduct(false);
     });
     return () => {
       active = false;
     };
   }, [slug]);
 
+  if (!product && loadingProduct) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
+        <div className="text-xs font-semibold text-[#7A1C3B]">Loading craft details...</div>
+      </div>
+    );
+  }
+
   if (!product) {
     notFound();
   }
+
+  const availableStock = getAvailableStock(product);
+  const outOfStock = isProductOutOfStock(product);
+  const inCartQty = items
+    .filter((i) => i.product.id === product.id)
+    .reduce((sum, i) => sum + i.quantity, 0);
+  const remainingCanAdd = Math.max(0, availableStock - inCartQty);
 
   // Related products from the same category
   const relatedProducts = allProducts
@@ -173,18 +200,21 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
 
   // Add to bag → add to cart and navigate to cart page
   const handleAddToBasket = () => {
-    const added = addToBasket(product, quantity, selectedVariants, personalisationData, photoUrl || undefined);
+    if (outOfStock || remainingCanAdd <= 0) return;
+    const clampedQty = Math.min(quantity, remainingCanAdd);
+    const added = addToBasket(product, clampedQty, selectedVariants, personalisationData, photoUrl || undefined);
     if (!added) return;
     setAddedNotice(true);
     router.push('/cart');
   };
 
-  const isPriceUnknown = product.price == null || product.priceType === 'on_request';
+  const effectivePrice = product.price ?? product.priceFrom;
+  const isPriceUnknown = effectivePrice == null || product.priceType === 'on_request';
   const priceDisplay = isPriceUnknown
     ? 'Price on chat'
     : product.from || product.priceType === 'from'
-    ? `From ₹${product.price?.toLocaleString('en-IN')}`
-    : `₹${product.price?.toLocaleString('en-IN')}`;
+    ? `From ₹${effectivePrice.toLocaleString('en-IN')}`
+    : `₹${effectivePrice.toLocaleString('en-IN')}`;
 
   const palette = product.colors || (['#e0a93a', '#7cc4a6', '#e0607e'] as [string, string, string]);
   const hasUploadedPhoto =
@@ -337,11 +367,25 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
             </p>
           </div>
 
-          {/* Price Line */}
-          <div className="pt-0.5">
+          {/* Price & Live Stock Line */}
+          <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2">
             <span className="font-display font-bold text-2xl sm:text-3xl text-[#7A1C3B] tabular-nums tracking-tight">
               {priceDisplay}
             </span>
+
+            {outOfStock ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[#B3261E] text-xs font-bold">
+                Out of Stock
+              </span>
+            ) : availableStock <= 5 ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                Only {availableStock} left in stock
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                In Stock · {availableStock} available
+              </span>
+            )}
           </div>
 
           {/* Variant Option Pills (Matching Reference Image Pill Layout) */}
@@ -510,24 +554,33 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
 
           {/* Quantity Stepper */}
           <div className="flex items-center justify-between pt-1">
-            <span className="text-xs sm:text-sm font-semibold text-[#1C1917]">Quantity</span>
+            <div>
+              <span className="text-xs sm:text-sm font-semibold text-[#1C1917]">Quantity</span>
+              {!outOfStock && inCartQty > 0 && (
+                <p className="text-[11px] text-[#78716C]">
+                  {inCartQty} already in cart · {remainingCanAdd} more available
+                </p>
+              )}
+            </div>
             <div className="flex items-center border border-[#EFE8E1] rounded-full bg-[#FAF7F2] overflow-hidden p-0.5">
               <button
                 type="button"
+                disabled={outOfStock || quantity <= 1}
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
                 aria-label="Decrease quantity"
-                className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-bold text-[#1C1917] hover:bg-[#F6E9EE] active:scale-90 transition cursor-pointer shadow-2xs"
+                className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-bold text-[#1C1917] hover:bg-[#F6E9EE] disabled:opacity-40 active:scale-90 transition cursor-pointer shadow-2xs"
               >
                 -
               </button>
               <span className="px-4 font-mono font-bold text-sm text-[#1C1917] tabular-nums">
-                {quantity}
+                {outOfStock ? 0 : Math.min(quantity, Math.max(1, remainingCanAdd))}
               </span>
               <button
                 type="button"
-                onClick={() => setQuantity(quantity + 1)}
+                disabled={outOfStock || quantity >= remainingCanAdd}
+                onClick={() => setQuantity(Math.min(Math.max(1, remainingCanAdd), quantity + 1))}
                 aria-label="Increase quantity"
-                className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-bold text-[#1C1917] hover:bg-[#F6E9EE] active:scale-90 transition cursor-pointer shadow-2xs"
+                className="w-9 h-9 rounded-full bg-white flex items-center justify-center font-bold text-[#1C1917] hover:bg-[#F6E9EE] disabled:opacity-40 active:scale-90 transition cursor-pointer shadow-2xs"
               >
                 +
               </button>
@@ -557,11 +610,22 @@ export default function ProductDetailClient({ slug }: { slug: string }) {
             {/* Add to Cart Big Pill Button */}
             <button
               type="button"
+              disabled={outOfStock || remainingCanAdd <= 0}
               onClick={handleAddToBasket}
-              className="flex-1 py-4 px-6 rounded-full bg-[#7A1C3B] hover:bg-[#5A1230] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-md hover:shadow-lg active:scale-[0.98] transition-all cursor-pointer"
+              className={`flex-1 py-4 px-6 rounded-full font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-md transition-all ${
+                outOfStock || remainingCanAdd <= 0
+                  ? 'bg-[#E7E5E4] text-[#78716C] cursor-not-allowed shadow-none'
+                  : 'bg-[#7A1C3B] hover:bg-[#5A1230] text-white hover:shadow-lg active:scale-[0.98] cursor-pointer'
+              }`}
             >
-              <span>Add to Cart</span>
-              <ShoppingBag className="w-5 h-5 stroke-[2]" />
+              <span>
+                {outOfStock
+                  ? 'Out of Stock'
+                  : remainingCanAdd <= 0
+                    ? `Max in Cart (${inCartQty}/${availableStock})`
+                    : 'Add to Cart'}
+              </span>
+              {!outOfStock && <ShoppingBag className="w-5 h-5 stroke-[2]" />}
             </button>
           </div>
 

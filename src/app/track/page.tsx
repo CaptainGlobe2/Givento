@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { db, AdminOrder } from '../../lib/database';
+import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import {
@@ -24,6 +25,7 @@ import {
 
 export default function OrdersTrackPage() {
   const router = useRouter();
+  const { customerEmail, customerPhone } = useAuth();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export default function OrdersTrackPage() {
   // Load orders for this customer / device
   useEffect(() => {
     let active = true;
-    db.getUserOrders()
+    db.getUserOrders(customerEmail, customerPhone)
       .then((userOrders) => {
         if (active) setOrders(userOrders);
       })
@@ -51,7 +53,7 @@ export default function OrdersTrackPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [customerEmail, customerPhone]);
 
   const handleCopyId = (id: string) => {
     navigator.clipboard.writeText(id);

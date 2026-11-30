@@ -1,38 +1,11 @@
-import { db, type AdminOrderItem } from './database';
+import { serverStore } from './serverStore';
+import type {
+  AdminOrderItem,
+  CheckoutCustomerInput,
+  CheckoutItemInput,
+} from './storeTypes';
 
-export interface CheckoutCustomerInput {
-  name?: string;
-  phone?: string;
-  email?: string;
-  address?: string;
-  city?: string;
-  state?: string;
-  pincode?: string;
-}
-
-export interface CheckoutItemInput {
-  productId?: string;
-  product?: {
-    id?: string;
-    slug?: string;
-  };
-  quantity?: number;
-  selectedVariants?: Record<string, string>;
-  variants?: Record<string, string>;
-  personalisationData?: Record<string, string>;
-  personalisation?: Record<string, string>;
-  photoUrl?: string;
-  isCustomBouquet?: boolean;
-  customBouquet?: {
-    sheetId: string;
-    sheetName?: string;
-    selectedSizeId?: string;
-    items?: Array<{ id: string; quantity?: number }>;
-    decorations?: Array<{ id: string }>;
-    cardMessage?: string;
-    hasPhotos?: boolean;
-  };
-}
+export type { CheckoutCustomerInput, CheckoutItemInput };
 
 export interface ComputedCheckoutResult {
   validatedOrderItems: AdminOrderItem[];
@@ -82,13 +55,13 @@ export async function computeAuthoritativeCheckout(params: {
     dbShippingRules,
     dbCoupons,
   ] = await Promise.all([
-    db.getProducts(),
-    db.getWrappingSheets(),
-    db.getBouquetItems(),
-    db.getBouquetSizes(),
-    db.getDecorations(),
-    db.getShippingRules(),
-    db.getCoupons(),
+    serverStore.getProducts(),
+    serverStore.getWrappingSheets(),
+    serverStore.getBouquetItems(),
+    serverStore.getBouquetSizes(),
+    serverStore.getDecorations(),
+    serverStore.getShippingRules(),
+    serverStore.getCoupons(),
   ]);
 
   let calculatedSubtotal = 0;
@@ -171,7 +144,7 @@ export async function computeAuthoritativeCheckout(params: {
       });
 
       stockDecrements.push(async () => {
-        await db.decrementBouquetStock(
+        await serverStore.decrementBouquetStock(
           sheet.id,
           (b.items || []).map((x) => ({
             id: x.id,
@@ -220,14 +193,22 @@ export async function computeAuthoritativeCheckout(params: {
       }
 
       let unitPrice = 0;
-      if (p.priceType === 'on_request' || p.price == null) {
+      const numericPrice = p.price != null ? Number(p.price) : null;
+      const numericPriceFrom = p.priceFrom != null ? Number(p.priceFrom) : null;
+
+      if (p.priceType === 'on_request' || (numericPrice == null && numericPriceFrom == null)) {
         hasPriceOnRequest = true;
         unitPrice = 0;
       } else if (p.priceType === 'from') {
-        unitPrice = p.priceFrom || p.price || 0;
-        hasPriceOnRequest = true;
+        unitPrice = numericPriceFrom ?? numericPrice ?? 0;
+        if (unitPrice <= 0) {
+          hasPriceOnRequest = true;
+        }
       } else {
-        unitPrice = p.price || 0;
+        unitPrice = numericPrice ?? numericPriceFrom ?? 0;
+        if (unitPrice <= 0) {
+          hasPriceOnRequest = true;
+        }
       }
 
       calculatedSubtotal += unitPrice * q;
@@ -248,7 +229,7 @@ export async function computeAuthoritativeCheckout(params: {
       });
 
       stockDecrements.push(async () => {
-        await db.decrementProductStock(p.id, q);
+        await serverStore.decrementProductStock(p.id, q);
       });
     }
   }

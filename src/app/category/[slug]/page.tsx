@@ -1,26 +1,18 @@
 import React, { Suspense } from 'react';
 import { Metadata } from 'next';
 import CategoryPageClient from './CategoryPageClient';
-import { CATEGORIES } from '../../../data/sampleData';
+import { serverStore } from '../../../lib/serverStore';
+
+export const dynamic = 'force-dynamic';
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  const slugs = CATEGORIES.map((c) => ({ slug: c.slug }));
-  return [{ slug: 'all' }, ...slugs];
-}
-
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
   const isAll = slug === 'all' || !slug;
-  const cat = CATEGORIES.find(
-    (c) =>
-      c.slug.toLowerCase() === slug.toLowerCase() ||
-      c.id.toLowerCase() === slug.toLowerCase() ||
-      c.groupKey?.toLowerCase() === slug.toLowerCase()
-  );
+  const cat = isAll ? null : await serverStore.getCategoryBySlug(slug);
 
   const title = isAll
     ? 'All Handcrafted Collections | Givento.in'
@@ -44,6 +36,10 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
+  const snap = await serverStore.getSnapshot();
+  const sortedCategories = [...snap.categories].sort(
+    (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
+  );
 
   return (
     <Suspense
@@ -56,7 +52,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         </div>
       }
     >
-      <CategoryPageClient slug={slug} />
+      <CategoryPageClient
+        slug={slug}
+        initialProducts={snap.products}
+        initialCategories={sortedCategories}
+      />
     </Suspense>
   );
 }

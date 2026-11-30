@@ -9,7 +9,7 @@ import { Heart, Trash2, ShoppingBag, X } from 'lucide-react';
 
 export default function BasketDrawer() {
   const pathname = usePathname();
-  const { user, requireAuth } = useAuth();
+  const { user, customerEmail, requireAuth } = useAuth();
   const {
     items,
     isOpen,
@@ -116,6 +116,7 @@ export default function BasketDrawer() {
         customer: {
           name: cName.trim(),
           phone: cPhone.trim(),
+          email: customerEmail || user?.email || undefined,
           address: isPickup ? 'Direct Studio Pickup' : cAddr.trim(),
           city: 'Adirampattinam',
           pincode: '614701',
@@ -155,6 +156,20 @@ export default function BasketDrawer() {
         whatsappUrl: data.whatsappUrl,
         trackingUrl: data.trackingUrl,
       });
+
+      if (data.order && typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('givento_user_orders');
+          const existing = raw ? JSON.parse(raw) : [];
+          const nextList = Array.isArray(existing)
+            ? [data.order, ...existing.filter((o: { id?: string }) => o.id !== data.order.id)]
+            : [data.order];
+          localStorage.setItem('givento_user_orders', JSON.stringify(nextList));
+          localStorage.setItem('givento_last_placed_order', JSON.stringify(data.order));
+        } catch {
+          // ignore
+        }
+      }
 
       setIsSubmitting(false);
       clearBasket();

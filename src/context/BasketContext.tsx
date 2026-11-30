@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BasketItem, Product } from '../types';
 import { CustomBouquetLine } from '../types/bouquet';
 import { useAuth } from './AuthContext';
+import { getAvailableStock, isProductOutOfStock } from '../lib/storeTypes';
 
 interface BasketContextType {
   items: BasketItem[];
@@ -37,7 +38,7 @@ interface BasketContextType {
 const BasketContext = createContext<BasketContextType | undefined>(undefined);
 
 export function BasketProvider({ children }: { children: React.ReactNode }) {
-  const { user, requireAuth } = useAuth();
+  const { user, displayName, customerPhone, requireAuth } = useAuth();
   const [items, setItems] = useState<BasketItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [giftWrap, setGiftWrap] = useState(false);
@@ -109,6 +110,23 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     }
   }, [giftWrap, giftNote, sendAsGift, isLoaded]);
 
+  // Sync live cart count to Admin Users table when signed in
+  useEffect(() => {
+    if (!isLoaded || !user?.email) return;
+    const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
+    fetch('/api/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: user.id,
+        email: user.email,
+        fullName: displayName !== 'Guest' ? displayName : undefined,
+        phone: customerPhone || undefined,
+        cartCount: totalCount,
+      }),
+    }).catch(() => {});
+  }, [items, isLoaded, user, displayName, customerPhone]);
+
   const performAddToBasket = (
     product: Product,
     quantity = 1,
@@ -116,7 +134,17 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     personalisationData?: Record<string, string>,
     photoUrl?: string
   ) => {
+    if (isProductOutOfStock(product)) return;
+    const maxStock = getAvailableStock(product);
+
     setItems((prev) => {
+      const totalInCartForProduct = prev
+        .filter((i) => i.product.id === product.id)
+        .reduce((sum, i) => sum + i.quantity, 0);
+      const allowedAdd = Math.max(0, maxStock - totalInCartForProduct);
+      if (allowedAdd <= 0) return prev;
+      const addQty = Math.min(quantity, allowedAdd);
+
       const existingIndex = prev.findIndex(
         (i) =>
           i.product.id === product.id &&
@@ -128,13 +156,13 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
       let next: BasketItem[];
       if (existingIndex > -1) {
         next = prev.map((item, idx) =>
-          idx === existingIndex ? { ...item, quantity: item.quantity + quantity } : item
+          idx === existingIndex ? { ...item, quantity: item.quantity + addQty } : item
         );
       } else {
         const newItem: BasketItem = {
           id: `${product.id}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
           product,
-          quantity,
+          quantity: addQty,
           selectedVariants,
           personalisationData,
           ...(photoUrl ? { photoUrl } : {}),
@@ -154,6 +182,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     personalisationData?: Record<string, string>,
     photoUrl?: string
   ): boolean => {
+    if (isProductOutOfStock(product)) return false;
     return requireAuth('Sign in with your email to add items to your cart.', () => {
       performAddToBasket(product, quantity, selectedVariants, personalisationData, photoUrl);
     });
@@ -220,7 +249,11 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     setItems((prev) => {
-      const next = prev.map((i) => (i.id === itemId ? { ...i, quantity } : i));
+      const target = prev.find((i) => i.id === itemId);
+      const maxStock =
+        target && !target.isCustomBouquet ? getAvailableStock(target.product) : 999;
+      const clampedQty = maxStock > 0 ? Math.min(quantity, maxStock) : quantity;
+      const next = prev.map((i) => (i.id === itemId ? { ...i, quantity: clampedQty } : i));
       persistBasketItems(next);
       return next;
     });

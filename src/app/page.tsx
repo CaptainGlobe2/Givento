@@ -1,61 +1,20 @@
-'use client';
+import React from 'react';
+import HomeClient from '../components/HomeClient';
+import { serverStore } from '../lib/serverStore';
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Navbar from '../components/Navbar';
-import HeroCarousel from '../components/HeroCarousel';
-import CircularCategories from '../components/CircularCategories';
-import NewArrivalsSection from '../components/NewArrivalsSection';
-import FeaturedCollections from '../components/FeaturedCollections';
-import HowToOrder from '../components/HowToOrder';
-import ExpoSection from '../components/ExpoSection';
-import Footer from '../components/Footer';
+export const dynamic = 'force-dynamic';
 
-export default function HomePage() {
-  const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState<string>('');
-
-  const handleSelectGroup = (groupKey: string) => {
-    router.push(`/category/${groupKey}`);
-  };
-
-  const handleSearchChange = (q: string) => {
-    setSearchQuery(q);
-  };
+export default async function HomePage() {
+  const snap = await serverStore.getSnapshot();
+  const sortedCategories = [...snap.categories].sort(
+    (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
+  );
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#1C1917] font-body selection:bg-[#f6e9ee] selection:text-[#7a1c3b] pb-24">
-      {/* 1. Header with Rounded Pill Search Bar & Hamburger Menu */}
-      <Navbar
-        searchQuery={searchQuery}
-        onSearchChange={handleSearchChange}
-        selectedGroup=""
-        onSelectGroup={handleSelectGroup}
-      />
-
-      {/* Main Content Area */}
-      <main className="flex-1">
-        {/* 2. Top Banner / Rotating Slideshow Carousel */}
-        <HeroCarousel />
-
-        {/* 3. Circular Categories (Matching Reference: Horizontal Scrolling Row Directly Above New Arrivals) */}
-        <CircularCategories
-          selectedGroup=""
-          onSelectGroup={handleSelectGroup}
-        />
-
-        {/* 4. New Arrivals (Matching Reference: Filter Pills, Portrait Cards with Quick '+' Add, Title & Price) */}
-        <NewArrivalsSection />
-
-        {/* 5. Featured Collections (4 Arch-Topped Cards Linking to Jewellery Categories) */}
-        <FeaturedCollections />
-
-        {/* 6. Find Us at Expos & Studio Info */}
-        <ExpoSection />
-      </main>
-
-      {/* 7. Boutique Footer */}
-      <Footer />
-    </div>
+    <HomeClient
+      initialProducts={snap.products}
+      initialCategories={sortedCategories}
+      initialFestivalBanner={snap.settings?.festivalBanner || null}
+    />
   );
 }

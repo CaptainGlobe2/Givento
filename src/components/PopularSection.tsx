@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db } from '../lib/database';
+import { db, getAvailableStock, isProductOutOfStock } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { CategoryArt } from './PrototypeArt';
@@ -40,6 +40,7 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
   const handleAdd = (e: React.MouseEvent, p: Product) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isProductOutOfStock(p)) return;
     const added = addToBasket(p, 1);
     if (!added) return;
     setAddedIds((prev) => ({ ...prev, [p.id]: true }));
@@ -81,6 +82,8 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
           {popularProducts.map((p) => {
             const inWish = isInWishlist(p.id);
             const isAdded = !!addedIds[p.id];
+            const stock = getAvailableStock(p);
+            const outOfStock = isProductOutOfStock(p);
             const hasPhoto =
               p.images &&
               p.images.length > 0 &&
@@ -125,6 +128,19 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                       {p.badge}
                     </span>
                   )}
+
+                  {/* Stock Pill */}
+                  <span
+                    className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs shadow-2xs ${
+                      outOfStock
+                        ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
+                        : stock <= 5
+                          ? 'bg-amber-50/95 text-amber-800 border border-amber-200'
+                          : 'bg-white/95 text-[#6a5b60] border border-[#e8dcdc]'
+                    }`}
+                  >
+                    {outOfStock ? 'Out of Stock' : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`}
+                  </span>
 
                   {/* Wishlist Heart Button */}
                   <button
@@ -185,15 +201,20 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
 
                     <button
                       type="button"
+                      disabled={outOfStock}
                       onClick={(e) => handleAdd(e, p)}
-                      aria-label={`Add ${p.name} to bag`}
-                      className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                        isAdded
-                          ? 'bg-[#7a1c3b] text-white'
-                          : 'bg-[#faf6f4] text-[#7a1c3b] border border-[#e8dcdc] hover:bg-[#7a1c3b] hover:text-white hover:border-[#7a1c3b]'
+                      aria-label={outOfStock ? `${p.name} is out of stock` : `Add ${p.name} to bag`}
+                      className={`h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                        outOfStock
+                          ? 'bg-[#f3ece8] text-[#9b8d91] cursor-not-allowed'
+                          : isAdded
+                            ? 'bg-[#7a1c3b] text-white cursor-pointer'
+                            : 'bg-[#faf6f4] text-[#7a1c3b] border border-[#e8dcdc] hover:bg-[#7a1c3b] hover:text-white hover:border-[#7a1c3b] cursor-pointer'
                       }`}
                     >
-                      {isAdded ? (
+                      {outOfStock ? (
+                        <span>Out of Stock</span>
+                      ) : isAdded ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
                           <span>Added</span>
