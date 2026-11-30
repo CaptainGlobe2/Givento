@@ -12,8 +12,24 @@ export default function ContactPage() {
   const [message, setMessage] = useState('');
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    try {
+      await fetch('/api/store/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: name,
+          customerPhone: phoneOrEmail,
+          email: phoneOrEmail.includes('@') ? phoneOrEmail : undefined,
+          eventType: 'Contact Inquiry',
+          quantity: 1,
+          notes: message,
+        }),
+      });
+    } catch {
+      // ignore
+    }
     const waUrl = `https://wa.me/919344013255?text=${encodeURIComponent(
       `Hello Givento! 🌸\n` +
         `Name: ${name}\n` +

@@ -1,22 +1,18 @@
 import React from 'react';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { PRODUCTS } from '../../../data/sampleData';
+import { serverStore } from '../../../lib/serverStore';
 import ProductDetailClient from './ProductDetailClient';
+
+export const dynamic = 'force-dynamic';
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  return PRODUCTS.map((product) => ({
-    slug: product.slug,
-  }));
-}
-
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = PRODUCTS.find((p) => p.slug === slug);
+  const product = await serverStore.getProductBySlug(slug);
 
   if (!product) {
     return {
@@ -27,8 +23,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const priceFormatted = product.price
     ? `₹${product.price}`
     : product.priceFrom
-    ? `From ₹${product.priceFrom}`
-    : 'Price on Request';
+      ? `From ₹${product.priceFrom}`
+      : 'Price on Request';
 
   return {
     title: `${product.name} (${priceFormatted}) | Givento.in`,
@@ -43,39 +39,39 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = PRODUCTS.find((p) => p.slug === slug);
+  const product = await serverStore.getProductBySlug(slug);
 
   if (!product) {
     notFound();
   }
 
   const productJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Product",
+    '@context': 'https://schema.org',
+    '@type': 'Product',
     name: product.name,
     image: product.images.map((img) =>
-      img.startsWith("http") ? img : `https://givento.in${img}`
+      img.startsWith('http') ? img : `https://givento.in${img}`
     ),
     description: product.shortDescription,
     brand: {
-      "@type": "Brand",
-      name: "Givento.in",
+      '@type': 'Brand',
+      name: 'Givento.in',
     },
     offers: {
-      "@type": "Offer",
+      '@type': 'Offer',
       url: `https://givento.in/product/${product.slug}`,
-      priceCurrency: "INR",
+      priceCurrency: 'INR',
       price: product.price || product.priceFrom || 499,
       availability: product.inStock
-        ? "https://schema.org/InStock"
-        : "https://schema.org/OutOfStock",
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
       seller: {
-        "@type": "Organization",
-        name: "Givento.in",
+        '@type': 'Organization',
+        name: 'Givento.in',
       },
     },
     aggregateRating: {
-      "@type": "AggregateRating",
+      '@type': 'AggregateRating',
       ratingValue: product.rating ?? 4.9,
       reviewCount: product.reviewCount ?? 32,
     },
@@ -87,7 +83,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
       />
-      <ProductDetailClient slug={slug} />
+      <ProductDetailClient slug={slug} initialProduct={product} />
     </>
   );
 }

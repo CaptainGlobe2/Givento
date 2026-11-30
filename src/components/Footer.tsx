@@ -88,14 +88,6 @@ export default function Footer() {
               <p className="m-0 text-[#e9d6dd]/90">
                 Studio Desk: Adirampattinam, TN
               </p>
-              <div className="pt-1">
-                <Link
-                  href="/admin"
-                  className="text-xs text-[#cdb2bc] hover:text-[#f8eed6] underline"
-                >
-                  Artisan Admin Room →
-                </Link>
-              </div>
             </div>
           </div>
         </div>
