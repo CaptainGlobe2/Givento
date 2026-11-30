@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -25,12 +25,12 @@ interface CircularCategoriesProps {
 
 export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
   {
-    id: 'frames',
-    name: 'Frames',
-    subtext: 'Frames & Plaques',
-    image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=320&q=80',
-    fallbackSvg: '/images/nikah-frame.svg',
-    groupKey: 'frames',
+    id: 'stainless-steel-jewellery',
+    name: 'Jewellery',
+    subtext: 'Anti-tarnish',
+    image: 'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=320&q=80',
+    fallbackSvg: '/images/starlight-chain.svg',
+    groupKey: 'stainless-steel-jewellery',
   },
   {
     id: 'bouquets',
@@ -49,12 +49,12 @@ export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
     groupKey: 'gift-hampers',
   },
   {
-    id: 'stainless-steel-jewellery',
-    name: 'Jewellery',
-    subtext: 'Anti-tarnish',
-    image: 'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=320&q=80',
-    fallbackSvg: '/images/starlight-chain.svg',
-    groupKey: 'stainless-steel-jewellery',
+    id: 'hair-accessories',
+    name: 'Hair Clips',
+    subtext: 'Crochet Accessories',
+    image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=320&q=80',
+    fallbackSvg: '/images/crochet-clips.svg',
+    groupKey: 'hair-accessories',
   },
   {
     id: 'resin-art',
@@ -63,14 +63,6 @@ export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
     image: 'https://images.unsplash.com/photo-1582738411706-bfc8e691d1c2?auto=format&fit=crop&w=320&q=80',
     fallbackSvg: '/images/resin-clock.svg',
     groupKey: 'resin-art',
-  },
-  {
-    id: 'hair-accessories',
-    name: 'Hair Clips',
-    subtext: 'Crochet Accessories',
-    image: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?auto=format&fit=crop&w=320&q=80',
-    fallbackSvg: '/images/crochet-clips.svg',
-    groupKey: 'hair-accessories',
   },
   {
     id: 'crafts',
@@ -97,6 +89,14 @@ export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
     groupKey: 'phone-charms',
   },
   {
+    id: 'others',
+    name: 'Others',
+    subtext: 'Studio Exclusives',
+    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=320&q=80',
+    fallbackSvg: '/images/wedding-favours.svg',
+    groupKey: 'others',
+  },
+  {
     id: 'gifts',
     name: 'Gifts',
     subtext: 'Special Occasions',
@@ -105,12 +105,12 @@ export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
     groupKey: 'gifts',
   },
   {
-    id: 'others',
-    name: 'Others',
-    subtext: 'Studio Exclusives',
-    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=320&q=80',
-    fallbackSvg: '/images/wedding-favours.svg',
-    groupKey: 'others',
+    id: 'frames',
+    name: 'Frames',
+    subtext: 'Frames & Plaques',
+    image: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=320&q=80',
+    fallbackSvg: '/images/nikah-frame.svg',
+    groupKey: 'frames',
   },
 ];
 
@@ -124,6 +124,16 @@ export default function CircularCategories({
 }: CircularCategoriesProps) {
   const [items, setItems] = useState<CircularCategoryItem[]>(CIRCULAR_CATEGORIES);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const userInteractedRef = useRef(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
+
+  const updateScrollState = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -147,42 +157,72 @@ export default function CircularCategories({
         };
       });
       setItems(mapped);
+      if (!userInteractedRef.current && scrollRef.current) {
+        scrollRef.current.scrollLeft = 0;
+      }
     });
     return () => {
       active = false;
     };
   }, []);
 
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (!userInteractedRef.current && scrollRef.current && scrollRef.current.scrollLeft !== 0) {
+        scrollRef.current.scrollLeft = 0;
+      }
+      updateScrollState();
+    });
+    window.addEventListener('resize', updateScrollState);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', updateScrollState);
+    };
+  }, [items, updateScrollState]);
+
   const scrollCategories = (dir: 'left' | 'right') => {
-    if (scrollRef.current) {
-      const step = Math.max(240, scrollRef.current.clientWidth * 0.75);
-      scrollRef.current.scrollBy({ left: dir === 'left' ? -step : step, behavior: 'smooth' });
-    }
+    const el = scrollRef.current;
+    if (!el) return;
+    userInteractedRef.current = true;
+    const step = Math.max(240, el.clientWidth * 0.8);
+    el.scrollBy({ left: dir === 'left' ? -step : step, behavior: 'smooth' });
   };
 
   return (
     <section className="bg-white pt-5 pb-3 sm:pt-7 sm:pb-4 border-b border-[#EFE8E1]/60">
-      <div className="max-w-[780px] mx-auto px-3 sm:px-6">
+      <div className="max-w-[1180px] mx-auto px-3 sm:px-6">
         {headline && (
           <h2 className="font-display font-normal text-xl sm:text-2xl text-[#1C1917] tracking-tight mb-4 text-center">
             {headline}
           </h2>
         )}
 
-        {/* Shows 6 circular category images at once on desktop (4 on mobile) with horizontal scroller for the rest */}
-        <div className="relative flex items-center gap-2">
+        {/* Desktop: 6 visible circles with crisp < > buttons. Mobile: touch swipe without < > buttons */}
+        <div className="relative flex items-center gap-3">
           <button
             type="button"
             onClick={() => scrollCategories('left')}
+            disabled={!canScrollLeft}
             aria-label="Scroll categories left"
-            className="shrink-0 w-8 h-8 rounded-full border border-[#E7E5E4] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] flex items-center justify-center shadow-2xs active:scale-90 transition cursor-pointer"
+            className="hidden sm:flex shrink-0 w-9 h-9 rounded-full border border-[#D5CCC3] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] disabled:opacity-35 disabled:cursor-not-allowed items-center justify-center shadow-xs active:scale-90 transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
 
           <div
             ref={scrollRef}
-            className="flex-1 min-w-0 grid grid-flow-col auto-cols-[calc((100%-36px)/4)] sm:auto-cols-[calc((100%-100px)/6)] gap-3 sm:gap-5 overflow-x-auto pb-2.5 pt-1 scroll-smooth touch-pan-x snap-x snap-mandatory [scrollbar-width:thin]"
+            onScroll={updateScrollState}
+            onTouchStart={() => {
+              userInteractedRef.current = true;
+            }}
+            onWheel={() => {
+              userInteractedRef.current = true;
+            }}
+            onPointerDown={() => {
+              userInteractedRef.current = true;
+            }}
+            style={{ overflowAnchor: 'none' }}
+            className="flex-1 min-w-0 grid grid-flow-col auto-cols-[calc((100%-36px)/4.2)] sm:auto-cols-[calc((100%-100px)/6)] gap-3 sm:gap-5 overflow-x-auto scrollbar-none pb-2 pt-1 touch-pan-x"
           >
             {items.map((item, idx) => {
               const isSelected = selectedGroup === item.groupKey || selectedGroup === item.id;
@@ -201,11 +241,10 @@ export default function CircularCategories({
                   >
                     {/* Circular Avatar Container */}
                     <div
-                      className={`w-15 h-15 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#FAF7F2] p-0.5 transition-all duration-300 relative flex items-center justify-center ${
-                        isSelected
+                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#FAF7F2] p-0.5 transition-all duration-300 relative flex items-center justify-center ${isSelected
                           ? 'ring-2 ring-[#7A1C3B] ring-offset-2 scale-105 shadow-sm'
                           : 'ring-1 ring-[#EFE8E1] group-hover:scale-105 group-hover:ring-[#7A1C3B]/50'
-                      }`}
+                        }`}
                     >
                       {item.image ? (
                         <img
@@ -226,11 +265,10 @@ export default function CircularCategories({
 
                     {/* Category Label */}
                     <span
-                      className={`font-sans text-xs sm:text-[13px] leading-tight text-center mt-2 truncate w-full transition-colors ${
-                        isSelected
+                      className={`font-sans text-xs sm:text-[13px] leading-tight text-center mt-2 truncate w-full transition-colors ${isSelected
                           ? 'font-bold text-[#7A1C3B]'
                           : 'font-medium text-[#57534E] group-hover:text-[#1C1917]'
-                      }`}
+                        }`}
                     >
                       {item.name}
                     </span>
@@ -243,8 +281,9 @@ export default function CircularCategories({
           <button
             type="button"
             onClick={() => scrollCategories('right')}
+            disabled={!canScrollRight}
             aria-label="Scroll categories right"
-            className="shrink-0 w-8 h-8 rounded-full border border-[#E7E5E4] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] flex items-center justify-center shadow-2xs active:scale-90 transition cursor-pointer"
+            className="hidden sm:flex shrink-0 w-9 h-9 rounded-full border border-[#D5CCC3] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] disabled:opacity-35 disabled:cursor-not-allowed items-center justify-center shadow-xs active:scale-90 transition cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

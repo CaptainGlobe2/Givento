@@ -794,9 +794,6 @@
   .h-14 {
     height: calc(var(--spacing) * 14);
   }
-  .h-15 {
-    height: calc(var(--spacing) * 15);
-  }
   .h-16 {
     height: calc(var(--spacing) * 16);
   }
@@ -962,9 +959,6 @@
   .w-14 {
     width: calc(var(--spacing) * 14);
   }
-  .w-15 {
-    width: calc(var(--spacing) * 15);
-  }
   .w-16 {
     width: calc(var(--spacing) * 16);
   }
@@ -1102,9 +1096,6 @@
   }
   .max-w-\[520px\] {
     max-width: 520px;
-  }
-  .max-w-\[780px\] {
-    max-width: 780px;
   }
   .max-w-\[1180px\] {
     max-width: 1180px;
@@ -1300,17 +1291,14 @@
   .scroll-mt-20 {
     scroll-margin-top: calc(var(--spacing) * 20);
   }
-  .\[scrollbar-width\:thin\] {
-    scrollbar-width: thin;
-  }
   .scrollbar-none {
     scrollbar-width: none;
   }
   .list-none {
     list-style-type: none;
   }
-  .auto-cols-\[calc\(\(100\%-36px\)\/4\)\] {
-    grid-auto-columns: calc((100% - 36px) / 4);
+  .auto-cols-\[calc\(\(100\%-36px\)\/4\.2\)\] {
+    grid-auto-columns: calc((100% - 36px) / 4.2);
   }
   .grid-flow-col {
     grid-auto-flow: column;
