@@ -117,60 +117,79 @@ function persistLocalCache() {
   }
 }
 
+let inflightCatalogPromise: Promise<boolean> | null = null;
+let inflightAdminPromise: Promise<boolean> | null = null;
+
 async function fetchPublicCatalog(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
-  try {
-    const res = await fetch('/api/store/catalog', { cache: 'no-store' });
-    if (!res.ok) return false;
-    const data = await res.json();
-    if (Array.isArray(data.products)) localProducts = data.products;
-    if (Array.isArray(data.categories)) localCategories = data.categories;
-    if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
-    if (Array.isArray(data.coupons)) localCoupons = data.coupons;
-    if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
-    if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
-    if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
-    if (Array.isArray(data.decorations)) localDecorations = data.decorations;
-    if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
-    if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
-    if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
-    if (data.settings) localSettings = data.settings;
-    persistLocalCache();
-    return true;
-  } catch {
-    return false;
-  }
+  if (inflightCatalogPromise) return inflightCatalogPromise;
+
+  inflightCatalogPromise = (async () => {
+    try {
+      const res = await fetch(`/api/store/catalog?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (Array.isArray(data.products)) localProducts = data.products;
+      if (Array.isArray(data.categories)) localCategories = data.categories;
+      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
+      if (Array.isArray(data.coupons)) localCoupons = data.coupons;
+      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
+      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
+      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
+      if (Array.isArray(data.decorations)) localDecorations = data.decorations;
+      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
+      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
+      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
+      if (data.settings) localSettings = data.settings;
+      persistLocalCache();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      inflightCatalogPromise = null;
+    }
+  })();
+
+  return inflightCatalogPromise;
 }
 
 async function fetchAdminDataset(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
-  try {
-    const res = await fetch('/api/store/admin', { cache: 'no-store' });
-    if (!res.ok) return false;
-    const data = await res.json();
-    if (Array.isArray(data.products)) localProducts = data.products;
-    if (Array.isArray(data.categories)) localCategories = data.categories;
-    if (Array.isArray(data.orders)) localOrders = data.orders;
-    if (Array.isArray(data.coupons)) localCoupons = data.coupons;
-    if (Array.isArray(data.requests)) localRequests = data.requests;
-    if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
-    if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
-    if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
-    if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
-    if (Array.isArray(data.decorations)) localDecorations = data.decorations;
-    if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
-    if (Array.isArray(data.expenses)) localExpenses = data.expenses;
-    if (Array.isArray(data.inventoryTx)) localInventoryTx = data.inventoryTx;
-    if (Array.isArray(data.statusHistory)) localStatusHistory = data.statusHistory;
-    if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
-    if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
-    if (Array.isArray(data.users)) localUsers = data.users;
-    if (data.settings) localSettings = data.settings;
-    persistLocalCache();
-    return true;
-  } catch {
-    return false;
-  }
+  if (inflightAdminPromise) return inflightAdminPromise;
+
+  inflightAdminPromise = (async () => {
+    try {
+      const res = await fetch(`/api/store/admin?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (Array.isArray(data.products)) localProducts = data.products;
+      if (Array.isArray(data.categories)) localCategories = data.categories;
+      if (Array.isArray(data.orders)) localOrders = data.orders;
+      if (Array.isArray(data.coupons)) localCoupons = data.coupons;
+      if (Array.isArray(data.requests)) localRequests = data.requests;
+      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
+      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
+      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
+      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
+      if (Array.isArray(data.decorations)) localDecorations = data.decorations;
+      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
+      if (Array.isArray(data.expenses)) localExpenses = data.expenses;
+      if (Array.isArray(data.inventoryTx)) localInventoryTx = data.inventoryTx;
+      if (Array.isArray(data.statusHistory)) localStatusHistory = data.statusHistory;
+      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
+      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
+      if (Array.isArray(data.users)) localUsers = data.users;
+      if (data.settings) localSettings = data.settings;
+      persistLocalCache();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      inflightAdminPromise = null;
+    }
+  })();
+
+  return inflightAdminPromise;
 }
 
 async function mutateAdminStore<T = unknown>(
@@ -178,18 +197,23 @@ async function mutateAdminStore<T = unknown>(
   payload: Record<string, unknown>
 ): Promise<{ ok: boolean; result?: T }> {
   if (typeof window === 'undefined') return { ok: false };
-  try {
-    const res = await fetch('/api/store/admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, payload }),
-    });
-    if (!res.ok) return { ok: false };
-    const data = (await res.json()) as { success?: boolean; result?: T };
-    return { ok: Boolean(data.success), result: data.result };
-  } catch {
-    return { ok: false };
+  const res = await fetch('/api/store/admin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, payload }),
+  });
+  if (res.status === 401) {
+    throw new Error('Admin session expired. Please log in again at /admin/login.');
   }
+  const data = (await res.json().catch(() => ({}))) as {
+    success?: boolean;
+    result?: T;
+    error?: string;
+  };
+  if (!res.ok || !data.success) {
+    throw new Error(data.error || `Failed to persist admin change (${action}).`);
+  }
+  return { ok: true, result: data.result };
 }
 
 export const db = {
@@ -597,8 +621,8 @@ export const db = {
         const itemVariants =
           it.variants && Object.keys(it.variants).length > 0
             ? ` (${Object.entries(it.variants)
-                .map(([k, v]) => `${k}: ${v}`)
-                .join(', ')})`
+              .map(([k, v]) => `${k}: ${v}`)
+              .join(', ')})`
             : '';
         return `${idx + 1}. *${it.productName}*${itemVariants} × ${it.quantity} — ₹${it.price * it.quantity}`;
       })
@@ -624,9 +648,8 @@ export const db = {
       `📍 *Delivery Address:*\n${order.address}, ${order.city} - ${order.pincode}\n` +
       (order.giftNote ? `💌 Gift Card Note: "${order.giftNote}"\n` : '') +
       (order.trackingNumber
-        ? `\n🚚 *Tracking:* ${order.trackingCourier || 'Courier'} (${order.trackingNumber})\n${
-            order.trackingUrl ? `Link: ${order.trackingUrl}\n` : ''
-          }`
+        ? `\n🚚 *Tracking:* ${order.trackingCourier || 'Courier'} (${order.trackingNumber})\n${order.trackingUrl ? `Link: ${order.trackingUrl}\n` : ''
+        }`
         : '') +
       `\nThank you for choosing Givento Handcrafted Studio! ✨\nIf you have any questions, feel free to reply right here. 🎀`;
 
@@ -658,8 +681,8 @@ export const db = {
         const itemVariants =
           it.variants && Object.keys(it.variants).length > 0
             ? ` (${Object.entries(it.variants)
-                .map(([k, v]) => `${k}: ${v}`)
-                .join(', ')})`
+              .map(([k, v]) => `${k}: ${v}`)
+              .join(', ')})`
             : '';
         return `${idx + 1}. *${it.productName}*${itemVariants} × ${it.quantity} — ₹${it.price * it.quantity}`;
       })

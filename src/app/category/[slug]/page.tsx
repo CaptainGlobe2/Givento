@@ -36,6 +36,10 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
+  const snap = await serverStore.getSnapshot();
+  const sortedCategories = [...snap.categories].sort(
+    (a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)
+  );
 
   return (
     <Suspense
@@ -48,7 +52,11 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
         </div>
       }
     >
-      <CategoryPageClient slug={slug} />
+      <CategoryPageClient
+        slug={slug}
+        initialProducts={snap.products}
+        initialCategories={sortedCategories}
+      />
     </Suspense>
   );
 }

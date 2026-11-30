@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { supabase, isSupabaseConfigured } from './supabase';
+import { supabaseServer, isSupabaseAdminConfigured } from './supabaseAdmin';
 import {
   Product,
   Category,
@@ -99,6 +99,30 @@ function createDefaultSnapshot(): StoreSnapshot {
 let cachedSnapshot: StoreSnapshot | null = null;
 let cachedMtimeMs = 0;
 let hydrationPromise: Promise<StoreSnapshot> | null = null;
+let lastSupabaseRefreshAt = 0;
+let lastSupabaseError: string | null = null;
+const SUPABASE_REFRESH_TTL_MS = 3000;
+
+async function runSupabaseSync(
+  label: string,
+  op: PromiseLike<{ error: { message: string; code?: string } | null }>
+): Promise<boolean> {
+  try {
+    const { error } = await op;
+    if (error) {
+      lastSupabaseError = `${label}: ${error.message}`;
+      console.warn(`[Supabase sync warning] ${lastSupabaseError}`);
+      return false;
+    }
+    lastSupabaseError = null;
+    return true;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    lastSupabaseError = `${label}: ${msg}`;
+    console.warn(`[Supabase sync warning] ${lastSupabaseError}`);
+    return false;
+  }
+}
 
 function readSnapshotFromDisk(): StoreSnapshot | null {
   const filePath = resolveStoreFilePath();
@@ -157,64 +181,284 @@ function writeSnapshotToDisk(snapshot: StoreSnapshot): void {
   }
 }
 
+async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSnapshot> {
+  if (!supabaseServer) return base;
+
+  const snap: StoreSnapshot = {
+    ...base,
+    settings: {
+      festivalBanner: { ...base.settings.festivalBanner },
+      deliveryFeeRules: { ...base.settings.deliveryFeeRules },
+      builderSettings: { ...base.settings.builderSettings },
+      aiAssistantInstructions: base.settings.aiAssistantInstructions,
+      aiAssistantGuidelines: base.settings.aiAssistantGuidelines,
+    },
+  };
+
+  try {
+    const [
+      prodRes,
+      catRes,
+      coupRes,
+      sheetRes,
+      userRes,
+      subRes,
+      sizeRes,
+      decRes,
+      shipRes,
+      custTypeRes,
+      custOptRes,
+      expRes,
+      invRes,
+      orderRes,
+      reqRes,
+      settingsRes,
+      histRes,
+    ] = await Promise.all([
+      supabaseServer.from('products').select('*').order('created_at', { ascending: false }),
+      supabaseServer.from('categories').select('*').order('sort_order', { ascending: true }),
+      supabaseServer.from('coupons').select('*'),
+      supabaseServer.from('wrapping_sheets').select('*'),
+      supabaseServer.from('customer_users').select('*').order('last_login_at', { ascending: false }),
+      supabaseServer.from('subcategories').select('*').order('sort_order', { ascending: true }),
+      supabaseServer.from('bouquet_sizes').select('*').order('sort_order', { ascending: true }),
+      supabaseServer.from('decorations').select('*'),
+      supabaseServer.from('shipping_rules').select('*').order('sort_order', { ascending: true }),
+      supabaseServer.from('customization_types').select('*'),
+      supabaseServer.from('customization_options').select('*'),
+      supabaseServer.from('expenses').select('*').order('expense_date', { ascending: false }),
+      supabaseServer.from('inventory_transactions').select('*').order('created_at', { ascending: false }),
+      supabaseServer.from('orders').select('*').order('created_at', { ascending: false }),
+      supabaseServer.from('custom_requests').select('*').order('created_at', { ascending: false }),
+      supabaseServer.from('site_settings').select('*').eq('key', 'store_settings').maybeSingle(),
+      supabaseServer.from('order_status_history').select('*').order('created_at', { ascending: false }),
+    ]);
+
+    if (!prodRes.error && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
+      snap.products = prodRes.data.map((r) => mapRowToProduct(r as Record<string, unknown>));
+    }
+    if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
+      snap.categories = catRes.data.map((r) => mapRowToCategory(r as Record<string, unknown>));
+    }
+    if (!coupRes.error && Array.isArray(coupRes.data) && coupRes.data.length > 0) {
+      snap.coupons = coupRes.data.map((r) => mapRowToCoupon(r as Record<string, unknown>));
+    }
+    if (!sheetRes.error && Array.isArray(sheetRes.data) && sheetRes.data.length > 0) {
+      snap.wrappingSheets = sheetRes.data.map((d: Record<string, unknown>) => ({
+        id: String(d.id),
+        name: String(d.name),
+        price: Number(d.price),
+        stock: Number(d.stock),
+        base: String(d.base_color),
+        trim: String(d.trim_color),
+        dots: !!d.has_dots,
+        image: typeof d.image_url === 'string' ? d.image_url : undefined,
+        active: !!d.is_active,
+      }));
+    }
+    if (!userRes.error && Array.isArray(userRes.data) && userRes.data.length > 0) {
+      snap.users = userRes.data.map((row: Record<string, unknown>) => ({
+        id: String(row.id || ''),
+        email: String(row.email || ''),
+        fullName: String(row.full_name || 'Customer'),
+        phone: row.phone ? String(row.phone) : undefined,
+        role: row.role === 'admin' ? 'admin' : 'customer',
+        lastLoginAt: String(row.last_login_at || row.created_at || new Date().toISOString()),
+        createdAt: String(row.created_at || new Date().toISOString()),
+      }));
+    }
+    if (!subRes.error && Array.isArray(subRes.data) && subRes.data.length > 0) {
+      snap.subcategories = subRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        categoryId: String(r.category_id || ''),
+        name: String(r.name || ''),
+        slug: String(r.slug || r.id),
+        description: r.description ? String(r.description) : undefined,
+        isActive: r.is_active !== false,
+        sortOrder: Number(r.sort_order ?? 1),
+      }));
+    }
+    if (!sizeRes.error && Array.isArray(sizeRes.data) && sizeRes.data.length > 0) {
+      snap.bouquetSizes = sizeRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        name: String(r.name || ''),
+        maxPieces: Number(r.max_pieces ?? 12),
+        baseCharge: Number(r.base_charge ?? 0),
+        description: r.description ? String(r.description) : undefined,
+        isActive: r.is_active !== false,
+        sortOrder: Number(r.sort_order ?? 1),
+      }));
+    }
+    if (!decRes.error && Array.isArray(decRes.data) && decRes.data.length > 0) {
+      snap.decorations = decRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        name: String(r.name || ''),
+        price: Number(r.price ?? 0),
+        stock: Number(r.stock ?? 0),
+        imageUrl: r.image_url ? String(r.image_url) : undefined,
+        description: r.description ? String(r.description) : undefined,
+        isActive: r.is_active !== false,
+      }));
+    }
+    if (!shipRes.error && Array.isArray(shipRes.data) && shipRes.data.length > 0) {
+      snap.shippingRules = shipRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        name: String(r.name || ''),
+        region: String(r.region || 'interstate') as ShippingRule['region'],
+        baseCharge: Number(r.base_charge ?? 0),
+        freeThreshold: Number(r.free_threshold ?? 999),
+        estimatedDays: String(r.estimated_days || '3-5 working days'),
+        isActive: r.is_active !== false,
+        sortOrder: Number(r.sort_order ?? 1),
+      }));
+    }
+    if (!custTypeRes.error && Array.isArray(custTypeRes.data) && custTypeRes.data.length > 0) {
+      snap.customizationTypes = custTypeRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        code: String(r.code || r.id),
+        name: String(r.name || ''),
+        description: r.description ? String(r.description) : undefined,
+        isActive: r.is_active !== false,
+      }));
+    }
+    if (!custOptRes.error && Array.isArray(custOptRes.data) && custOptRes.data.length > 0) {
+      snap.customizationOptions = custOptRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        typeId: String(r.type_id || 'resin'),
+        groupName: String(r.group_name || 'general'),
+        name: String(r.name || ''),
+        priceModifier: Number(r.price_modifier ?? 0),
+        stock: Number(r.stock ?? 0),
+        isActive: r.is_active !== false,
+      }));
+    }
+    if (!expRes.error && Array.isArray(expRes.data) && expRes.data.length > 0) {
+      snap.expenses = expRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        title: String(r.title || ''),
+        category: String(r.category || 'raw_materials') as Expense['category'],
+        amount: Number(r.amount ?? 0),
+        expenseDate: String(r.expense_date || ''),
+        notes: r.notes ? String(r.notes) : undefined,
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+    }
+    if (!invRes.error && Array.isArray(invRes.data) && invRes.data.length > 0) {
+      snap.inventoryTx = invRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        itemType: String(r.item_type || 'product') as InventoryTransaction['itemType'],
+        itemId: String(r.item_id || ''),
+        itemName: String(r.item_name || ''),
+        changeQuantity: Number(r.change_quantity ?? 0),
+        reason: String(r.reason || 'manual_restock') as InventoryTransaction['reason'],
+        referenceId: r.reference_id ? String(r.reference_id) : undefined,
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+    }
+    if (!orderRes.error && Array.isArray(orderRes.data) && orderRes.data.length > 0) {
+      snap.orders = orderRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        customerName: String(r.customer_name || 'Customer'),
+        customerPhone: String(r.customer_phone || ''),
+        customerEmail: r.customer_email ? String(r.customer_email) : undefined,
+        address: String(r.address || ''),
+        city: String(r.city || 'Adirampattinam'),
+        state: String(r.state || 'Tamil Nadu'),
+        pincode: String(r.pincode || '614701'),
+        status: String(r.status || 'Pending WhatsApp Confirmation') as AdminOrder['status'],
+        channel: r.channel ? (String(r.channel) as AdminOrder['channel']) : 'website',
+        paymentMethod: String(r.payment_method || 'whatsapp') as AdminOrder['paymentMethod'],
+        paymentStatus: String(r.payment_status || 'Pending') as AdminOrder['paymentStatus'],
+        subtotal: Number(r.subtotal ?? 0),
+        discount: r.discount != null ? Number(r.discount) : 0,
+        giftWrap: !!r.gift_wrap,
+        giftNote: r.gift_note ? String(r.gift_note) : undefined,
+        sendAsGift: !!r.send_as_gift,
+        recipientName: r.recipient_name ? String(r.recipient_name) : undefined,
+        recipientPhone: r.recipient_phone ? String(r.recipient_phone) : undefined,
+        deliveryFee: Number(r.delivery_fee ?? 0),
+        deliveryRule: r.delivery_rule ? String(r.delivery_rule) : undefined,
+        total: Number(r.total ?? r.subtotal ?? 0),
+        items: Array.isArray(r.items) ? (r.items as AdminOrder['items']) : [],
+        trackingNumber: r.tracking_number ? String(r.tracking_number) : undefined,
+        trackingCourier: r.tracking_courier ? String(r.tracking_courier) : undefined,
+        trackingUrl: r.tracking_url ? String(r.tracking_url) : undefined,
+        promiseDate: r.promise_date ? String(r.promise_date) : undefined,
+        adminNotes: r.admin_notes ? String(r.admin_notes) : undefined,
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+    }
+    if (!reqRes.error && Array.isArray(reqRes.data) && reqRes.data.length > 0) {
+      snap.requests = reqRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        customerName: String(r.customer_name || ''),
+        customerPhone: String(r.customer_phone || ''),
+        email: r.email ? String(r.email) : undefined,
+        eventType: String(r.event_type || ''),
+        quantity: Number(r.quantity ?? 1),
+        budgetRange: r.budget_range ? String(r.budget_range) : undefined,
+        notes: String(r.notes || ''),
+        status: String(r.status || 'New') as CustomRequest['status'],
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+    }
+    if (!settingsRes.error && settingsRes.data?.value && typeof settingsRes.data.value === 'object') {
+      snap.settings = {
+        ...snap.settings,
+        ...(settingsRes.data.value as Partial<SiteSettings>),
+      };
+    }
+    if (!histRes.error && Array.isArray(histRes.data) && histRes.data.length > 0) {
+      snap.statusHistory = histRes.data.map((r: Record<string, unknown>) => ({
+        id: String(r.id),
+        orderId: String(r.order_id || ''),
+        previousStatus: r.previous_status ? String(r.previous_status) : undefined,
+        newStatus: String(r.new_status || ''),
+        notes: r.notes ? String(r.notes) : undefined,
+        changedBy: String(r.changed_by || 'Admin'),
+        createdAt: String(r.created_at || new Date().toISOString()),
+      }));
+    }
+
+    lastSupabaseRefreshAt = Date.now();
+  } catch {
+    // fallback to base snapshot
+  }
+
+  return snap;
+}
+
 async function ensureStoreInitialized(): Promise<StoreSnapshot> {
   const fromDisk = readSnapshotFromDisk();
-  if (fromDisk) return fromDisk;
 
+  if (isSupabaseAdminConfigured && supabaseServer) {
+    const now = Date.now();
+    if (fromDisk && now - lastSupabaseRefreshAt < SUPABASE_REFRESH_TTL_MS) {
+      return fromDisk;
+    }
+    if (hydrationPromise) return hydrationPromise;
+
+    hydrationPromise = (async () => {
+      const base = fromDisk || cachedSnapshot || createDefaultSnapshot();
+      const hydrated = await hydrateSnapshotFromSupabase(base);
+      writeSnapshotToDisk(hydrated);
+      return hydrated;
+    })();
+
+    try {
+      return await hydrationPromise;
+    } finally {
+      hydrationPromise = null;
+    }
+  }
+
+  if (fromDisk) return fromDisk;
   if (cachedSnapshot) return cachedSnapshot;
   if (hydrationPromise) return hydrationPromise;
 
   hydrationPromise = (async () => {
-    const snap = createDefaultSnapshot();
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const [prodRes, catRes, coupRes, sheetRes, userRes] = await Promise.all([
-          supabase.from('products').select('*').order('created_at', { ascending: false }),
-          supabase.from('categories').select('*').order('sort_order', { ascending: true }),
-          supabase.from('coupons').select('*'),
-          supabase.from('wrapping_sheets').select('*'),
-          supabase.from('customer_users').select('*').order('last_login_at', { ascending: false }),
-        ]);
-
-        if (!prodRes.error && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
-          snap.products = prodRes.data.map((r) => mapRowToProduct(r as Record<string, unknown>));
-        }
-        if (!catRes.error && Array.isArray(catRes.data) && catRes.data.length > 0) {
-          snap.categories = catRes.data.map((r) => mapRowToCategory(r as Record<string, unknown>));
-        }
-        if (!coupRes.error && Array.isArray(coupRes.data) && coupRes.data.length > 0) {
-          snap.coupons = coupRes.data.map((r) => mapRowToCoupon(r as Record<string, unknown>));
-        }
-        if (!sheetRes.error && Array.isArray(sheetRes.data) && sheetRes.data.length > 0) {
-          snap.wrappingSheets = sheetRes.data.map((d: Record<string, unknown>) => ({
-            id: String(d.id),
-            name: String(d.name),
-            price: Number(d.price),
-            stock: Number(d.stock),
-            base: String(d.base_color),
-            trim: String(d.trim_color),
-            dots: !!d.has_dots,
-            image: typeof d.image_url === 'string' ? d.image_url : undefined,
-            active: !!d.is_active,
-          }));
-        }
-        if (!userRes.error && Array.isArray(userRes.data) && userRes.data.length > 0) {
-          snap.users = userRes.data.map((row: Record<string, unknown>) => ({
-            id: String(row.id || ''),
-            email: String(row.email || ''),
-            fullName: String(row.full_name || 'Customer'),
-            phone: row.phone ? String(row.phone) : undefined,
-            role: row.role === 'admin' ? 'admin' : 'customer',
-            lastLoginAt: String(row.last_login_at || row.created_at || new Date().toISOString()),
-            createdAt: String(row.created_at || new Date().toISOString()),
-          }));
-        }
-      } catch {
-        // fallback to defaults
-      }
-    }
-
+    const base = createDefaultSnapshot();
+    const snap = await hydrateSnapshotFromSupabase(base);
     writeSnapshotToDisk(snap);
     return snap;
   })();
@@ -227,6 +471,13 @@ async function ensureStoreInitialized(): Promise<StoreSnapshot> {
 }
 
 export const serverStore = {
+  getSyncStatus() {
+    return {
+      supabaseAdminConfigured: isSupabaseAdminConfigured,
+      lastSupabaseError,
+    };
+  },
+
   async getSnapshot(): Promise<StoreSnapshot> {
     return ensureStoreInitialized();
   },
@@ -319,13 +570,13 @@ export const serverStore = {
 
     snap.products = [product, ...snap.products];
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('products').upsert([mapProductToRow(product)], { onConflict: 'id' });
-      } catch {
-        // best-effort sync
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'products.upsert',
+        supabaseServer.from('products').upsert([mapProductToRow(product)], { onConflict: 'id' })
+      );
     }
 
     return product;
@@ -375,13 +626,13 @@ export const serverStore = {
     };
     snap.products[index] = updated;
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('products').update(mapProductToRow(updated)).eq('id', id);
-      } catch {
-        // best-effort sync
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'products.update',
+        supabaseServer.from('products').update(mapProductToRow(updated)).eq('id', id)
+      );
     }
 
     return updated;
@@ -392,13 +643,10 @@ export const serverStore = {
     const before = snap.products.length;
     snap.products = snap.products.filter((p) => p.id !== id);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('products').delete().eq('id', id);
-      } catch {
-        // best-effort sync
-      }
+    if (supabaseServer) {
+      await runSupabaseSync('products.delete', supabaseServer.from('products').delete().eq('id', id));
     }
 
     return snap.products.length < before;
@@ -431,16 +679,33 @@ export const serverStore = {
     };
     snap.inventoryTx.unshift(tx);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from('products')
-          .update({ stock_quantity: newStock, in_stock: newStock > 0, updated_at: new Date().toISOString() })
-          .eq('id', p.id);
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await Promise.all([
+        runSupabaseSync(
+          'products.stock',
+          supabaseServer
+            .from('products')
+            .update({ stock_quantity: newStock, in_stock: newStock > 0, updated_at: new Date().toISOString() })
+            .eq('id', p.id)
+        ),
+        runSupabaseSync(
+          'inventory_transactions.insert',
+          supabaseServer.from('inventory_transactions').insert([
+            {
+              id: tx.id,
+              item_type: tx.itemType,
+              item_id: tx.itemId,
+              item_name: tx.itemName,
+              change_quantity: tx.changeQuantity,
+              reason: tx.reason,
+              reference_id: tx.referenceId || null,
+              created_at: tx.createdAt,
+            },
+          ])
+        ),
+      ]);
     }
 
     return true;
@@ -474,9 +739,11 @@ export const serverStore = {
         .replace(/^-|-$/g, '') ||
       `cat-${Date.now()}`;
     const id = snap.categories.some((c) => c.id === rawId) ? `${rawId}-${Date.now().toString().slice(-4)}` : rawId;
+    const baseSlug = (newCategory.slug || id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || id;
+    const slug = snap.categories.some((c) => c.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
     const cat: Category = {
       id,
-      slug: newCategory.slug || id,
+      slug,
       name: (newCategory.name || 'New Category').trim(),
       description: newCategory.description || '',
       icon: newCategory.icon || '🎀',
@@ -490,13 +757,13 @@ export const serverStore = {
 
     snap.categories.push(cat);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('categories').upsert([mapCategoryToRow(cat)], { onConflict: 'id' });
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'categories.upsert',
+        supabaseServer.from('categories').upsert([mapCategoryToRow(cat)], { onConflict: 'id' })
+      );
     }
 
     return cat;
@@ -510,13 +777,13 @@ export const serverStore = {
     const updated: Category = { ...snap.categories[idx], ...updates };
     snap.categories[idx] = updated;
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('categories').update(mapCategoryToRow(updated)).eq('id', id);
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'categories.update',
+        supabaseServer.from('categories').update(mapCategoryToRow(updated)).eq('id', id)
+      );
     }
 
     return updated;
@@ -528,13 +795,10 @@ export const serverStore = {
     if (idx === -1) return false;
     snap.categories.splice(idx, 1);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('categories').delete().eq('id', id);
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await runSupabaseSync('categories.delete', supabaseServer.from('categories').delete().eq('id', id));
     }
 
     return true;
@@ -617,36 +881,49 @@ export const serverStore = {
       createdAt: new Date().toISOString(),
     });
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('orders').insert([
-          {
-            id: newOrder.id,
-            customer_name: newOrder.customerName,
-            customer_phone: newOrder.customerPhone,
-            customer_email: newOrder.customerEmail || null,
-            address: newOrder.address,
-            city: newOrder.city,
-            state: newOrder.state,
-            pincode: newOrder.pincode,
-            status: newOrder.status,
-            payment_method: newOrder.paymentMethod,
-            payment_status: newOrder.paymentStatus,
-            subtotal: newOrder.subtotal,
-            gift_wrap: newOrder.giftWrap,
-            gift_note: newOrder.giftNote || null,
-            send_as_gift: !!newOrder.sendAsGift,
-            recipient_name: newOrder.recipientName || null,
-            recipient_phone: newOrder.recipientPhone || null,
-            delivery_fee: newOrder.deliveryFee,
-            total: newOrder.total,
-            created_at: newOrder.createdAt,
-          },
-        ]);
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'orders.upsert',
+        supabaseServer.from('orders').upsert(
+          [
+            {
+              id: newOrder.id,
+              customer_name: newOrder.customerName,
+              customer_phone: newOrder.customerPhone,
+              customer_email: newOrder.customerEmail || null,
+              address: newOrder.address,
+              city: newOrder.city,
+              state: newOrder.state,
+              pincode: newOrder.pincode,
+              status: newOrder.status,
+              channel: newOrder.channel || 'website',
+              payment_method: newOrder.paymentMethod,
+              payment_status: newOrder.paymentStatus,
+              subtotal: newOrder.subtotal,
+              discount: newOrder.discount || 0,
+              gift_wrap: newOrder.giftWrap,
+              gift_note: newOrder.giftNote || null,
+              send_as_gift: !!newOrder.sendAsGift,
+              recipient_name: newOrder.recipientName || null,
+              recipient_phone: newOrder.recipientPhone || null,
+              delivery_fee: newOrder.deliveryFee,
+              delivery_rule: newOrder.deliveryRule || null,
+              total: newOrder.total,
+              items: newOrder.items || [],
+              tracking_number: newOrder.trackingNumber || null,
+              tracking_courier: newOrder.trackingCourier || null,
+              tracking_url: newOrder.trackingUrl || null,
+              promise_date: newOrder.promiseDate || null,
+              admin_notes: newOrder.adminNotes || null,
+              created_at: newOrder.createdAt,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: 'id' }
+        )
+      );
     }
 
     return newOrder;
@@ -695,22 +972,44 @@ export const serverStore = {
     }
 
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from('orders')
-          .update({
-            status: updated.status,
-            payment_status: updated.paymentStatus,
-            tracking_number: updated.trackingNumber || null,
-            tracking_courier: updated.trackingCourier || null,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', id);
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      const historyEntry = updates.status && updates.status !== prevStatus ? snap.statusHistory[0] : null;
+      await Promise.all([
+        runSupabaseSync(
+          'orders.update',
+          supabaseServer
+            .from('orders')
+            .update({
+              status: updated.status,
+              payment_status: updated.paymentStatus,
+              tracking_number: updated.trackingNumber || null,
+              tracking_courier: updated.trackingCourier || null,
+              tracking_url: updated.trackingUrl || null,
+              promise_date: updated.promiseDate || null,
+              admin_notes: updated.adminNotes || null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', id)
+        ),
+        historyEntry
+          ? runSupabaseSync(
+              'order_status_history.insert',
+              supabaseServer.from('order_status_history').insert([
+                {
+                  id: historyEntry.id,
+                  order_id: historyEntry.orderId,
+                  previous_status: historyEntry.previousStatus || null,
+                  new_status: historyEntry.newStatus,
+                  notes: historyEntry.notes || null,
+                  changed_by: historyEntry.changedBy || 'Admin',
+                  created_at: historyEntry.createdAt,
+                },
+              ])
+            )
+          : Promise.resolve(true),
+      ]);
     }
 
     return updated;
@@ -729,13 +1028,13 @@ export const serverStore = {
     if (idx >= 0) snap.coupons[idx] = clean;
     else snap.coupons.unshift(clean);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('coupons').upsert([mapCouponToRow(clean)], { onConflict: 'code' });
-      } catch {
-        // ignore
-      }
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'coupons.upsert',
+        supabaseServer.from('coupons').upsert([mapCouponToRow(clean)], { onConflict: 'code' })
+      );
     }
 
     return clean;
@@ -747,12 +1046,12 @@ export const serverStore = {
     if (c) {
       c.isActive = !c.isActive;
       writeSnapshotToDisk(snap);
-      if (isSupabaseConfigured && supabase) {
-        try {
-          await supabase.from('coupons').update({ is_active: c.isActive }).eq('code', c.code);
-        } catch {
-          // ignore
-        }
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'coupons.toggle',
+          supabaseServer.from('coupons').update({ is_active: c.isActive }).eq('code', c.code)
+        );
       }
     }
   },
@@ -761,12 +1060,12 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.coupons = snap.coupons.filter((c) => c.code.toUpperCase() !== code.toUpperCase());
     writeSnapshotToDisk(snap);
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('coupons').delete().eq('code', code.toUpperCase());
-      } catch {
-        // ignore
-      }
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'coupons.delete',
+        supabaseServer.from('coupons').delete().eq('code', code.toUpperCase())
+      );
     }
     return true;
   },
@@ -787,6 +1086,26 @@ export const serverStore = {
     };
     snap.requests.unshift(entry);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'custom_requests.insert',
+        supabaseServer.from('custom_requests').insert([
+          {
+            id: entry.id,
+            customer_name: entry.customerName,
+            customer_phone: entry.customerPhone,
+            email: entry.email || null,
+            event_type: entry.eventType,
+            quantity: entry.quantity,
+            budget_range: entry.budgetRange || null,
+            notes: entry.notes,
+            status: entry.status,
+            created_at: entry.createdAt,
+          },
+        ])
+      );
+    }
     return entry;
   },
 
@@ -796,6 +1115,13 @@ export const serverStore = {
     if (r) {
       r.status = status;
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'custom_requests.update',
+          supabaseServer.from('custom_requests').update({ status }).eq('id', id)
+        );
+      }
     }
   },
 
@@ -809,6 +1135,22 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.settings = settings;
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'site_settings.upsert',
+        supabaseServer.from('site_settings').upsert(
+          [
+            {
+              key: 'store_settings',
+              value: settings,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: 'key' }
+        )
+      );
+    }
     return settings;
   },
 
@@ -852,10 +1194,12 @@ export const serverStore = {
     if (idx >= 0) snap.users[idx] = record;
     else snap.users.unshift(record);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('customer_users').upsert(
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'customer_users.upsert',
+        supabaseServer.from('customer_users').upsert(
           {
             id: record.id,
             email: record.email,
@@ -867,10 +1211,8 @@ export const serverStore = {
             updated_at: now,
           },
           { onConflict: 'email' }
-        );
-      } catch {
-        // ignore if table not yet migrated
-      }
+        )
+      );
     }
 
     return record;
@@ -886,6 +1228,28 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.wrappingSheets.unshift(sheet);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'wrapping_sheets.upsert',
+        supabaseServer.from('wrapping_sheets').upsert(
+          [
+            {
+              id: sheet.id,
+              name: sheet.name,
+              price: sheet.price,
+              stock: sheet.stock,
+              base_color: sheet.base,
+              trim_color: sheet.trim,
+              has_dots: !!sheet.dots,
+              image_url: sheet.image || null,
+              is_active: sheet.active !== false,
+            },
+          ],
+          { onConflict: 'id' }
+        )
+      );
+    }
     return sheet;
   },
 
@@ -895,6 +1259,25 @@ export const serverStore = {
     if (s) {
       Object.assign(s, updates);
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'wrapping_sheets.update',
+          supabaseServer
+            .from('wrapping_sheets')
+            .update({
+              name: s.name,
+              price: s.price,
+              stock: s.stock,
+              base_color: s.base,
+              trim_color: s.trim,
+              has_dots: !!s.dots,
+              image_url: s.image || null,
+              is_active: s.active !== false,
+            })
+            .eq('id', id)
+        );
+      }
     }
   },
 
@@ -902,6 +1285,10 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.wrappingSheets = snap.wrappingSheets.filter((x) => x.id !== id);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync('wrapping_sheets.delete', supabaseServer.from('wrapping_sheets').delete().eq('id', id));
+    }
   },
 
   async getBouquetItems(): Promise<BouquetItem[]> {
@@ -946,9 +1333,37 @@ export const serverStore = {
 
   async createSubcategory(data: Omit<Subcategory, 'id'>): Promise<Subcategory> {
     const snap = await ensureStoreInitialized();
-    const sub: Subcategory = { id: `sub-${Date.now()}`, ...data };
+    const rawSlug =
+      (data.slug || data.name || 'sub')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `sub-${Date.now()}`;
+    const slug = snap.subcategories.some((s) => s.slug === rawSlug)
+      ? `${rawSlug}-${Date.now().toString().slice(-4)}`
+      : rawSlug;
+    const sub: Subcategory = { id: `sub-${Date.now()}`, ...data, slug };
     snap.subcategories.push(sub);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'subcategories.upsert',
+        supabaseServer.from('subcategories').upsert(
+          [
+            {
+              id: sub.id,
+              category_id: sub.categoryId,
+              name: sub.name,
+              slug: sub.slug,
+              description: sub.description || null,
+              is_active: sub.isActive !== false,
+              sort_order: sub.sortOrder ?? 1,
+            },
+          ],
+          { onConflict: 'id' }
+        )
+      );
+    }
     return sub;
   },
 
@@ -958,6 +1373,23 @@ export const serverStore = {
     if (sub) {
       Object.assign(sub, updates);
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'subcategories.update',
+          supabaseServer
+            .from('subcategories')
+            .update({
+              category_id: sub.categoryId,
+              name: sub.name,
+              slug: sub.slug,
+              description: sub.description || null,
+              is_active: sub.isActive !== false,
+              sort_order: sub.sortOrder ?? 1,
+            })
+            .eq('id', id)
+        );
+      }
     }
   },
 
@@ -965,6 +1397,10 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.subcategories = snap.subcategories.filter((s) => s.id !== id);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync('subcategories.delete', supabaseServer.from('subcategories').delete().eq('id', id));
+    }
   },
 
   async getBouquetSizes(): Promise<BouquetSize[]> {
@@ -978,6 +1414,23 @@ export const serverStore = {
     if (b) {
       Object.assign(b, updates);
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'bouquet_sizes.update',
+          supabaseServer
+            .from('bouquet_sizes')
+            .update({
+              name: b.name,
+              max_pieces: b.maxPieces,
+              base_charge: b.baseCharge,
+              description: b.description || null,
+              is_active: b.isActive,
+              sort_order: b.sortOrder,
+            })
+            .eq('id', id)
+        );
+      }
     }
   },
 
@@ -992,6 +1445,23 @@ export const serverStore = {
     if (d) {
       Object.assign(d, updates);
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'decorations.update',
+          supabaseServer
+            .from('decorations')
+            .update({
+              name: d.name,
+              price: d.price,
+              stock: d.stock,
+              image_url: d.imageUrl || null,
+              description: d.description || null,
+              is_active: d.isActive,
+            })
+            .eq('id', id)
+        );
+      }
     }
   },
 
@@ -1000,6 +1470,26 @@ export const serverStore = {
     const newDec: Decoration = { id: `dec-${Date.now()}`, ...dec };
     snap.decorations.push(newDec);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'decorations.upsert',
+        supabaseServer.from('decorations').upsert(
+          [
+            {
+              id: newDec.id,
+              name: newDec.name,
+              price: newDec.price,
+              stock: newDec.stock,
+              image_url: newDec.imageUrl || null,
+              description: newDec.description || null,
+              is_active: newDec.isActive !== false,
+            },
+          ],
+          { onConflict: 'id' }
+        )
+      );
+    }
     return newDec;
   },
 
@@ -1014,6 +1504,24 @@ export const serverStore = {
     if (r) {
       Object.assign(r, updates);
       writeSnapshotToDisk(snap);
+      lastSupabaseRefreshAt = Date.now();
+      if (supabaseServer) {
+        await runSupabaseSync(
+          'shipping_rules.update',
+          supabaseServer
+            .from('shipping_rules')
+            .update({
+              name: r.name,
+              region: r.region,
+              base_charge: r.baseCharge,
+              free_threshold: r.freeThreshold ?? null,
+              estimated_days: r.estimatedDays,
+              is_active: r.isActive,
+              sort_order: r.sortOrder,
+            })
+            .eq('id', id)
+        );
+      }
     }
   },
 
@@ -1031,6 +1539,24 @@ export const serverStore = {
     };
     snap.inventoryTx.unshift(entry);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'inventory_transactions.insert',
+        supabaseServer.from('inventory_transactions').insert([
+          {
+            id: entry.id,
+            item_type: entry.itemType,
+            item_id: entry.itemId,
+            item_name: entry.itemName,
+            change_quantity: entry.changeQuantity,
+            reason: entry.reason,
+            reference_id: entry.referenceId || null,
+            created_at: entry.createdAt,
+          },
+        ])
+      );
+    }
     return entry;
   },
 
@@ -1051,6 +1577,23 @@ export const serverStore = {
     const exp: Expense = { id: `exp-${Date.now()}`, ...data, createdAt: new Date().toISOString() };
     snap.expenses.unshift(exp);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'expenses.insert',
+        supabaseServer.from('expenses').insert([
+          {
+            id: exp.id,
+            title: exp.title,
+            category: exp.category,
+            amount: exp.amount,
+            expense_date: exp.expenseDate,
+            notes: exp.notes || null,
+            created_at: exp.createdAt,
+          },
+        ])
+      );
+    }
     return exp;
   },
 
@@ -1058,6 +1601,10 @@ export const serverStore = {
     const snap = await ensureStoreInitialized();
     snap.expenses = snap.expenses.filter((e) => e.id !== id);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync('expenses.delete', supabaseServer.from('expenses').delete().eq('id', id));
+    }
   },
 
   async getCustomizationTypes(): Promise<CustomizationType[]> {
@@ -1087,6 +1634,26 @@ export const serverStore = {
     };
     snap.customizationOptions.push(newOption);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'customization_options.upsert',
+        supabaseServer.from('customization_options').upsert(
+          [
+            {
+              id: newOption.id,
+              type_id: newOption.typeId,
+              group_name: newOption.groupName,
+              name: newOption.name,
+              price_modifier: newOption.priceModifier,
+              stock: newOption.stock,
+              is_active: newOption.isActive,
+            },
+          ],
+          { onConflict: 'id' }
+        )
+      );
+    }
     return newOption;
   },
 
@@ -1095,8 +1662,26 @@ export const serverStore = {
     const idx = snap.customizationOptions.findIndex((o) => o.id === id);
     if (idx === -1) return null;
     snap.customizationOptions[idx] = { ...snap.customizationOptions[idx], ...updates };
+    const updated = snap.customizationOptions[idx];
     writeSnapshotToDisk(snap);
-    return snap.customizationOptions[idx];
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'customization_options.update',
+        supabaseServer
+          .from('customization_options')
+          .update({
+            type_id: updated.typeId,
+            group_name: updated.groupName,
+            name: updated.name,
+            price_modifier: updated.priceModifier,
+            stock: updated.stock,
+            is_active: updated.isActive,
+          })
+          .eq('id', id)
+      );
+    }
+    return updated;
   },
 
   async deleteCustomizationOption(id: string): Promise<boolean> {
@@ -1105,6 +1690,13 @@ export const serverStore = {
     if (idx === -1) return false;
     snap.customizationOptions.splice(idx, 1);
     writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'customization_options.delete',
+        supabaseServer.from('customization_options').delete().eq('id', id)
+      );
+    }
     return true;
   },
 };

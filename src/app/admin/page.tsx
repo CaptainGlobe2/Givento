@@ -488,42 +488,46 @@ export default function AdminDashboard() {
 
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    const catObj = realms.find((r) => r.id === newProductRealm);
-    const stock = Math.max(0, Number(newProductStock) || 0);
-    const parsedPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
-    await db.addProduct({
-      name: newProductName.trim(),
-      categoryId: newProductRealm,
-      categoryName: catObj?.name || 'Bouquets',
-      realmId: newProductRealm,
-      realmName: catObj?.name || 'Bouquets',
-      subcategoryId: newProductSubcat || undefined,
-      stockQuantity: stock,
-      inStock: stock > 0,
-      priceType: newProductPriceType,
-      price: newProductPriceType !== 'on_request' ? parsedPrice : undefined,
-      priceFrom: newProductPriceType === 'from' ? parsedPrice : undefined,
-      from: newProductPriceType === 'from' ? true : undefined,
-      shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
-      description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
-      badge: newProductBadge.trim() || undefined,
-      images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
-      featured: true,
-      bouquetEnabled: newProductBouquetEnabled,
-      bouquetPrice: newProductBouquetEnabled && newProductBouquetPrice ? Number(newProductBouquetPrice) : undefined,
-      bouquetGroup: newProductBouquetEnabled ? newProductBouquetGroup : undefined,
-    });
-    setIsNewProductOpen(false);
-    setNewProductName('');
-    setNewProductDesc('');
-    setNewProductSubcat('');
-    setNewProductStock(20);
-    setNewProductPrice(249);
-    setNewProductPriceType('fixed');
-    setNewProductBadge('New');
-    setNewProductImage('');
-    setNewProductBouquetEnabled(false);
-    loadAllData();
+    try {
+      const catObj = realms.find((r) => r.id === newProductRealm);
+      const stock = Math.max(0, Number(newProductStock) || 0);
+      const parsedPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
+      await db.addProduct({
+        name: newProductName.trim(),
+        categoryId: newProductRealm,
+        categoryName: catObj?.name || 'Bouquets',
+        realmId: newProductRealm,
+        realmName: catObj?.name || 'Bouquets',
+        subcategoryId: newProductSubcat || undefined,
+        stockQuantity: stock,
+        inStock: stock > 0,
+        priceType: newProductPriceType,
+        price: newProductPriceType !== 'on_request' ? parsedPrice : undefined,
+        priceFrom: newProductPriceType === 'from' ? parsedPrice : undefined,
+        from: newProductPriceType === 'from' ? true : undefined,
+        shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
+        description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
+        badge: newProductBadge.trim() || undefined,
+        images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
+        featured: true,
+        bouquetEnabled: newProductBouquetEnabled,
+        bouquetPrice: newProductBouquetEnabled && newProductBouquetPrice ? Number(newProductBouquetPrice) : undefined,
+        bouquetGroup: newProductBouquetEnabled ? newProductBouquetGroup : undefined,
+      });
+      setIsNewProductOpen(false);
+      setNewProductName('');
+      setNewProductDesc('');
+      setNewProductSubcat('');
+      setNewProductStock(20);
+      setNewProductPrice(249);
+      setNewProductPriceType('fixed');
+      setNewProductBadge('New');
+      setNewProductImage('');
+      setNewProductBouquetEnabled(false);
+      await loadAllData();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to create product.');
+    }
   };
 
   const handleOpenEditProduct = (p: Product) => {
@@ -545,32 +549,36 @@ export default function AdminDashboard() {
   const handleSaveEditProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    const catObj = realms.find((r) => r.id === editProductCategory);
-    const stock = Math.max(0, Number(editProductStock) || 0);
-    const parsedPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
-    await db.updateProduct(editingProduct.id, {
-      name: editProductName.trim(),
-      categoryId: editProductCategory,
-      categoryName: catObj?.name || 'Category',
-      realmId: editProductCategory,
-      realmName: catObj?.name || 'Category',
-      subcategoryId: editProductSubcat || undefined,
-      stockQuantity: stock,
-      inStock: stock > 0,
-      priceType: editProductPriceType,
-      price: editProductPriceType !== 'on_request' ? parsedPrice : undefined,
-      priceFrom: editProductPriceType === 'from' ? parsedPrice : undefined,
-      from: editProductPriceType === 'from' ? true : undefined,
-      shortDescription: editProductDesc.trim(),
-      description: editProductDesc.trim(),
-      badge: editProductBadge.trim() || undefined,
-      images: [editProductImage.trim()],
-      bouquetEnabled: editProductBouquetEnabled,
-      bouquetPrice: editProductBouquetEnabled && editProductBouquetPrice ? Number(editProductBouquetPrice) : undefined,
-      bouquetGroup: editProductBouquetEnabled ? editProductBouquetGroup : undefined,
-    });
-    setEditingProduct(null);
-    loadAllData();
+    try {
+      const catObj = realms.find((r) => r.id === editProductCategory);
+      const stock = Math.max(0, Number(editProductStock) || 0);
+      const parsedPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
+      await db.updateProduct(editingProduct.id, {
+        name: editProductName.trim(),
+        categoryId: editProductCategory,
+        categoryName: catObj?.name || 'Category',
+        realmId: editProductCategory,
+        realmName: catObj?.name || 'Category',
+        subcategoryId: editProductSubcat || undefined,
+        stockQuantity: stock,
+        inStock: stock > 0,
+        priceType: editProductPriceType,
+        price: editProductPriceType !== 'on_request' ? parsedPrice : undefined,
+        priceFrom: editProductPriceType === 'from' ? parsedPrice : undefined,
+        from: editProductPriceType === 'from' ? true : undefined,
+        shortDescription: editProductDesc.trim(),
+        description: editProductDesc.trim(),
+        badge: editProductBadge.trim() || undefined,
+        images: [editProductImage.trim()],
+        bouquetEnabled: editProductBouquetEnabled,
+        bouquetPrice: editProductBouquetEnabled && editProductBouquetPrice ? Number(editProductBouquetPrice) : undefined,
+        bouquetGroup: editProductBouquetEnabled ? editProductBouquetGroup : undefined,
+      });
+      setEditingProduct(null);
+      await loadAllData();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to save product.');
+    }
   };
 
   // ----------------------------------------------------
@@ -579,22 +587,26 @@ export default function AdminDashboard() {
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCategoryName.trim()) return;
-    const slug = newCategorySlug.trim() || newCategoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    await db.addCategory({
-      name: newCategoryName.trim(),
-      slug,
-      icon: newCategoryIcon.trim() || '🎀',
-      description: newCategoryDesc.trim() || undefined,
-      sortOrder: realms.length + 1,
-      isActive: true,
-      groupKey: 'more',
-    });
-    setIsNewCategoryOpen(false);
-    setNewCategoryName('');
-    setNewCategorySlug('');
-    setNewCategoryIcon('🎀');
-    setNewCategoryDesc('');
-    loadAllData();
+    try {
+      const slug = newCategorySlug.trim() || newCategoryName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      await db.addCategory({
+        name: newCategoryName.trim(),
+        slug,
+        icon: newCategoryIcon.trim() || '🎀',
+        description: newCategoryDesc.trim() || undefined,
+        sortOrder: realms.length + 1,
+        isActive: true,
+        groupKey: 'more',
+      });
+      setIsNewCategoryOpen(false);
+      setNewCategoryName('');
+      setNewCategorySlug('');
+      setNewCategoryIcon('🎀');
+      setNewCategoryDesc('');
+      await loadAllData();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to create category.');
+    }
   };
 
   const handleOpenEditCategory = (cat: Category) => {

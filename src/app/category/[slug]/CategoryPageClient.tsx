@@ -27,15 +27,25 @@ import { useBasket } from '../../../context/BasketContext';
 
 interface CategoryPageClientProps {
   slug: string;
+  initialProducts?: Product[];
+  initialCategories?: Category[];
 }
 
-export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
+export default function CategoryPageClient({
+  slug,
+  initialProducts,
+  initialCategories,
+}: CategoryPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get('q') || '';
 
-  const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
-  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [products, setProducts] = useState<Product[]>(
+    initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS
+  );
+  const [categories, setCategories] = useState<Category[]>(
+    initialCategories && initialCategories.length > 0 ? initialCategories : DEFAULT_CATEGORIES
+  );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import path from 'path';
 import fs from 'fs';
-import { supabase, isSupabaseConfigured } from '../../../lib/supabase';
+import { supabaseServer } from '../../../lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 
@@ -53,11 +53,11 @@ export async function POST(request: Request) {
     const uniqueFileName = `product_${Date.now()}_${cleanName}.${ext}`;
 
     // 1. If Supabase is configured, try Supabase Storage
-    if (isSupabaseConfigured && supabase) {
+    if (supabaseServer) {
       const candidateBuckets = ['product-images', 'products', 'givento-products'];
       for (const bucket of candidateBuckets) {
         try {
-          const { data, error } = await supabase.storage
+          const { data, error } = await supabaseServer.storage
             .from(bucket)
             .upload(uniqueFileName, buffer, {
               contentType: file.type,
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
             });
 
           if (!error && data) {
-            const { data: publicData } = supabase.storage
+            const { data: publicData } = supabaseServer.storage
               .from(bucket)
               .getPublicUrl(uniqueFileName);
 
