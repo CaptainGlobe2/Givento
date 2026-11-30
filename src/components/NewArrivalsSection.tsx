@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db } from '../lib/database';
+import { db, getAvailableStock, isProductOutOfStock } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 
 export default function NewArrivalsSection() {
@@ -34,6 +34,7 @@ export default function NewArrivalsSection() {
     e.preventDefault();
     e.stopPropagation();
 
+    if (isProductOutOfStock(product)) return;
     const added = addToBasket(product, 1);
     if (!added) return;
     setAddedIds((prev) => ({ ...prev, [product.id]: true }));
@@ -97,6 +98,8 @@ export default function NewArrivalsSection() {
         >
           {products.map((p, idx) => {
             const isAdded = !!addedIds[p.id];
+            const stock = getAvailableStock(p);
+            const outOfStock = isProductOutOfStock(p);
             const priceDisplay =
               typeof p.price === 'number'
                 ? `${p.from ? 'from ' : ''}₹${p.price.toLocaleString('en-IN')}`
@@ -135,15 +138,31 @@ export default function NewArrivalsSection() {
                     />
                   </Link>
 
+                  {/* Stock Badge (Top-Left) */}
+                  <span
+                    className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs shadow-2xs z-10 ${
+                      outOfStock
+                        ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
+                        : stock <= 5
+                          ? 'bg-amber-50/95 text-amber-800 border border-amber-200'
+                          : 'bg-white/90 text-[#57534E] border border-[#EFE8E1]'
+                    }`}
+                  >
+                    {outOfStock ? 'Out of Stock' : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`}
+                  </span>
+
                   {/* Floating Quick Add "+" Button (Top-Right as in Reference Screenshot) */}
                   <button
                     type="button"
+                    disabled={outOfStock}
                     onClick={(e) => handleQuickAdd(e, p)}
-                    aria-label={isAdded ? 'Added to bag' : `Add ${p.name} to bag`}
-                    className={`absolute top-2.5 right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shadow-xs transition-all active:scale-90 z-10 cursor-pointer ${
-                      isAdded
-                        ? 'bg-[#7A1C3B] text-white scale-105'
-                        : 'bg-white/95 backdrop-blur-xs text-[#1C1917] hover:bg-[#1C1917] hover:text-white'
+                    aria-label={outOfStock ? `${p.name} is out of stock` : isAdded ? 'Added to bag' : `Add ${p.name} to bag`}
+                    className={`absolute top-2.5 right-2.5 w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shadow-xs transition-all z-10 ${
+                      outOfStock
+                        ? 'bg-[#E7E5E4]/90 text-[#78716C] cursor-not-allowed'
+                        : isAdded
+                          ? 'bg-[#7A1C3B] text-white scale-105 active:scale-90 cursor-pointer'
+                          : 'bg-white/95 backdrop-blur-xs text-[#1C1917] hover:bg-[#1C1917] hover:text-white active:scale-90 cursor-pointer'
                     }`}
                   >
                     {isAdded ? (

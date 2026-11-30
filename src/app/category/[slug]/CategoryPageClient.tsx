@@ -21,7 +21,7 @@ import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
 import { Product, Category } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../../../data/sampleData';
-import { db } from '../../../lib/database';
+import { db, getAvailableStock, isProductOutOfStock } from '../../../lib/database';
 import { useWishlist } from '../../../context/WishlistContext';
 import { useBasket } from '../../../context/BasketContext';
 
@@ -181,6 +181,7 @@ export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
   const handleAddToCart = (product: Product, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (isProductOutOfStock(product)) return;
     const added = addToBasket(product, 1);
     if (!added) return;
     setAddedProductId(product.id);
@@ -411,6 +412,8 @@ export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
             {sortedProducts.map((p, idx) => {
               const inWish = isInWishlist(p.id);
               const isAdded = addedProductId === p.id;
+              const stock = getAvailableStock(p);
+              const outOfStock = isProductOutOfStock(p);
               const hasPrice = p.price !== undefined && p.price !== null;
               const priceDisplay = hasPrice
                 ? `₹${p.price}`
@@ -447,13 +450,17 @@ export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
                             {p.badge}
                           </span>
                         )}
-                        {p.inStock ? (
-                          <span className="px-2 py-0.5 rounded-full bg-[#FBF3E4] text-[#855D10] border border-[#E9DFD0] text-[9px] font-bold">
-                            In Stock
+                        {outOfStock ? (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#B3261E] border border-rose-200 text-[9px] font-bold">
+                            Out of Stock
+                          </span>
+                        ) : stock <= 5 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">
+                            Only {stock} left
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] border border-[#FADDE3] text-[9px] font-bold">
-                            Made to Order
+                          <span className="px-2 py-0.5 rounded-full bg-[#FBF3E4] text-[#855D10] border border-[#E9DFD0] text-[9px] font-bold">
+                            {stock} in stock
                           </span>
                         )}
                       </div>
@@ -527,14 +534,19 @@ export default function CategoryPageClient({ slug }: CategoryPageClientProps) {
                     {/* 1-Tap Add to Bag */}
                     <button
                       type="button"
+                      disabled={outOfStock}
                       onClick={(e) => handleAddToCart(p, e)}
-                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer ${
-                        isAdded
-                          ? 'bg-[#7A1C3B] text-white shadow-2xs'
-                          : 'bg-[#7A1C3B] hover:bg-[#5a1230] text-white shadow-xs'
+                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                        outOfStock
+                          ? 'bg-[#E7E5E4] text-[#78716C] cursor-not-allowed'
+                          : isAdded
+                            ? 'bg-[#7A1C3B] text-white shadow-2xs active:scale-95 cursor-pointer'
+                            : 'bg-[#7A1C3B] hover:bg-[#5a1230] text-white shadow-xs active:scale-95 cursor-pointer'
                       }`}
                     >
-                      {isAdded ? (
+                      {outOfStock ? (
+                        <span>Out of Stock</span>
+                      ) : isAdded ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
                           <span>Added to Bag!</span>

@@ -20,7 +20,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { AdminOrder } from '../lib/database';
-import { type CheckoutItemInput } from '../lib/checkoutPricing';
+import { type CheckoutItemInput } from '../lib/storeTypes';
 import { loadRazorpayCheckoutScript } from '../lib/razorpayClient';
 import { useAuth } from '../context/AuthContext';
 import { ParticleButton } from '@/components/ui/particle-button';

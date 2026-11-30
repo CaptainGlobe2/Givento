@@ -84,6 +84,8 @@ import {
   ArrowRight,
   Clock,
   Download,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import {
   generateOrdersCsv,
@@ -230,7 +232,7 @@ export default function AdminDashboard() {
   const [newProductName, setNewProductName] = useState('');
   const [newProductRealm, setNewProductRealm] = useState('bouquets');
   const [newProductSubcat, setNewProductSubcat] = useState('');
-  const [newProductStock, setNewProductStock] = useState<number>(20);
+  const [newProductStock, setNewProductStock] = useState<number | ''>(20);
   const [newProductPrice, setNewProductPrice] = useState<number | ''>(249);
   const [newProductPriceType, setNewProductPriceType] = useState<PriceType>('fixed');
   const [newProductDesc, setNewProductDesc] = useState('');
@@ -245,7 +247,7 @@ export default function AdminDashboard() {
   const [editProductName, setEditProductName] = useState('');
   const [editProductCategory, setEditProductCategory] = useState('');
   const [editProductSubcat, setEditProductSubcat] = useState('');
-  const [editProductStock, setEditProductStock] = useState<number>(20);
+  const [editProductStock, setEditProductStock] = useState<number | ''>(20);
   const [editProductPrice, setEditProductPrice] = useState<number | ''>(249);
   const [editProductPriceType, setEditProductPriceType] = useState<PriceType>('fixed');
   const [editProductDesc, setEditProductDesc] = useState('');
@@ -286,9 +288,16 @@ export default function AdminDashboard() {
     type: 'product' | 'wrapping_sheet' | 'decoration';
     currentStock: number;
   } | null>(null);
-  const [adjustChange, setAdjustChange] = useState<number>(0);
+  const [adjustChange, setAdjustChange] = useState<string>('');
   const [adjustReason, setAdjustReason] = useState<InventoryTransaction['reason']>('stock_in');
   const [adjustRef, setAdjustRef] = useState('');
+  const tabsScrollRef = React.useRef<HTMLDivElement>(null);
+
+  const scrollAdminTabs = (dir: 'left' | 'right') => {
+    if (tabsScrollRef.current) {
+      tabsScrollRef.current.scrollBy({ left: dir === 'left' ? -240 : 240, behavior: 'smooth' });
+    }
+  };
 
   // New Wrapping Sheet Modal State
   const [isNewSheetOpen, setIsNewSheetOpen] = useState(false);
@@ -363,7 +372,7 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async () => {
-    const [p, r, o, c, req, sh, bi, s, an, sub, tx, bSizes, decs, aiConvs, exps, prof, cOpts, localUsersList, apiUsersRes] = await Promise.all([
+    const [p, r, o, c, req, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, localUsersList, apiUsersRes] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
@@ -372,20 +381,19 @@ export default function AdminDashboard() {
       db.getWrappingSheets(),
       db.getBouquetItems(),
       db.getSettings(),
-      db.getSalesSummary(),
       db.getSubcategories(),
       db.getInventoryTransactions(),
       db.getBouquetSizes(),
       db.getDecorations(),
       db.getAiConversations(),
       db.getExpenses(),
-      db.getProfitSummary(),
       db.getCustomizationOptions(),
       db.getCustomerUsers(),
       fetch('/api/users', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : { users: [] }))
         .catch(() => ({ users: [] })),
     ]);
+    const [an, prof] = await Promise.all([db.getSalesSummary(), db.getProfitSummary()]);
     const mergedUsersMap = new Map<string, CustomerUser>();
     for (const u of localUsersList) {
       if (u.email) mergedUsersMap.set(u.email.toLowerCase(), u);
@@ -481,7 +489,8 @@ export default function AdminDashboard() {
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const catObj = realms.find((r) => r.id === newProductRealm);
-    const stock = Number(newProductStock);
+    const stock = Math.max(0, Number(newProductStock) || 0);
+    const parsedPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
     await db.addProduct({
       name: newProductName.trim(),
       categoryId: newProductRealm,
@@ -492,8 +501,9 @@ export default function AdminDashboard() {
       stockQuantity: stock,
       inStock: stock > 0,
       priceType: newProductPriceType,
-      price: newProductPriceType === 'fixed' && newProductPrice ? Number(newProductPrice) : undefined,
-      priceFrom: newProductPriceType === 'from' && newProductPrice ? Number(newProductPrice) : undefined,
+      price: newProductPriceType !== 'on_request' ? parsedPrice : undefined,
+      priceFrom: newProductPriceType === 'from' ? parsedPrice : undefined,
+      from: newProductPriceType === 'from' ? true : undefined,
       shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
       description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
       badge: newProductBadge.trim() || undefined,
@@ -536,7 +546,8 @@ export default function AdminDashboard() {
     e.preventDefault();
     if (!editingProduct) return;
     const catObj = realms.find((r) => r.id === editProductCategory);
-    const stock = Number(editProductStock);
+    const stock = Math.max(0, Number(editProductStock) || 0);
+    const parsedPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
     await db.updateProduct(editingProduct.id, {
       name: editProductName.trim(),
       categoryId: editProductCategory,
@@ -547,8 +558,9 @@ export default function AdminDashboard() {
       stockQuantity: stock,
       inStock: stock > 0,
       priceType: editProductPriceType,
-      price: editProductPriceType === 'fixed' && editProductPrice ? Number(editProductPrice) : undefined,
-      priceFrom: editProductPriceType === 'from' && editProductPrice ? Number(editProductPrice) : undefined,
+      price: editProductPriceType !== 'on_request' ? parsedPrice : undefined,
+      priceFrom: editProductPriceType === 'from' ? parsedPrice : undefined,
+      from: editProductPriceType === 'from' ? true : undefined,
       shortDescription: editProductDesc.trim(),
       description: editProductDesc.trim(),
       badge: editProductBadge.trim() || undefined,
@@ -668,15 +680,16 @@ export default function AdminDashboard() {
     currentStock: number;
   }) => {
     setAdjustItem(item);
-    setAdjustChange(0);
+    setAdjustChange('');
     setAdjustReason('stock_in');
     setAdjustRef('');
   };
 
   const handleSubmitStockAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adjustItem || adjustChange === 0) return;
-    const newStock = Math.max(0, adjustItem.currentStock + adjustChange);
+    const delta = Number(adjustChange);
+    if (!adjustItem || !Number.isFinite(delta) || delta === 0) return;
+    const newStock = Math.max(0, adjustItem.currentStock + delta);
 
     if (adjustItem.type === 'wrapping_sheet') {
       await db.updateWrappingSheet(adjustItem.id, { stock: newStock });
@@ -690,7 +703,7 @@ export default function AdminDashboard() {
       itemType: adjustItem.type,
       itemId: adjustItem.id,
       itemName: adjustItem.name,
-      changeQuantity: adjustChange,
+      changeQuantity: delta,
       reason: adjustReason,
       referenceId: adjustRef.trim() || 'Admin Manual Adjustment',
     });
@@ -1379,9 +1392,22 @@ export default function AdminDashboard() {
       </header>
 
       {/* Main Container */}
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-8 py-4 sm:py-6">
-        {/* Navigation Tabs Pill Bar (Matching Home Page Category Chips) */}
-        <div className="flex gap-2 pb-3 mb-6 border-b border-[#EFE8E1] overflow-x-auto scrollbar-none flex-nowrap -mx-3 px-3 sm:mx-0 sm:px-0">
+      <div className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-8 py-4 sm:py-6">
+        {/* Navigation Tabs Pill Bar (Scrollable & Responsive with Left/Right Controls) */}
+        <div className="relative flex items-center gap-2 pb-3 mb-6 border-b border-[#EFE8E1] w-full min-w-0">
+          <button
+            type="button"
+            onClick={() => scrollAdminTabs('left')}
+            aria-label="Scroll tabs left"
+            className="flex shrink-0 w-8 h-8 rounded-full bg-white border border-[#EFE8E1] hover:border-[#7A1C3B] text-[#1C1917] items-center justify-center shadow-2xs active:scale-90 transition cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          <div
+            ref={tabsScrollRef}
+            className="flex-1 min-w-0 flex gap-2 overflow-x-auto flex-nowrap py-1.5 scroll-smooth touch-pan-x [scrollbar-width:thin]"
+          >
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'dashboard'
@@ -1536,6 +1562,16 @@ export default function AdminDashboard() {
           >
             <BarChart3 className="w-4 h-4" />
             <span>Profit &amp; Analytics</span>
+          </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollAdminTabs('right')}
+            aria-label="Scroll tabs right"
+            className="flex shrink-0 w-8 h-8 rounded-full bg-white border border-[#EFE8E1] hover:border-[#7A1C3B] text-[#1C1917] items-center justify-center shadow-2xs active:scale-90 transition cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
@@ -3622,6 +3658,7 @@ export default function AdminDashboard() {
                           <th className="py-3.5 px-4">Customer</th>
                           <th className="py-3.5 px-4">Email</th>
                           <th className="py-3.5 px-4">Phone</th>
+                          <th className="py-3.5 px-4">Cart &amp; Wishlist</th>
                           <th className="py-3.5 px-4">Orders</th>
                           <th className="py-3.5 px-4">Last Login</th>
                           <th className="py-3.5 px-4">Joined</th>
@@ -3666,6 +3703,16 @@ export default function AdminDashboard() {
                                 ) : (
                                   <span className="text-[#8C827A] italic">Not provided</span>
                                 )}
+                              </td>
+                              <td className="py-3.5 px-4">
+                                <div className="flex items-center gap-2 text-[11px]">
+                                  <span className="px-2 py-0.5 rounded-full bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917] font-semibold">
+                                    Cart: {u.cartCount ?? 0}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-full bg-[#FDF0F3] border border-[#FADDE3] text-[#7A1C3B] font-semibold">
+                                    Wishlist: {u.wishlistCount ?? 0}
+                                  </span>
+                                </div>
                               </td>
                               <td className="py-3.5 px-4">
                                 <span className="font-semibold text-[#1C1917]">{userOrders.length}</span>
@@ -4885,11 +4932,11 @@ export default function AdminDashboard() {
 
                 <div className="space-y-1">
                   <label className="block font-semibold text-[#1c1917]">Initial Stock (Units):</label>
-                  <input
+                    <input
                     type="number"
                     min={0}
                     value={newProductStock}
-                    onChange={(e) => setNewProductStock(Number(e.target.value))}
+                    onChange={(e) => setNewProductStock(e.target.value === '' ? '' : Number(e.target.value))}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   />
                 </div>
@@ -5079,7 +5126,7 @@ export default function AdminDashboard() {
                     type="number"
                     min={0}
                     value={editProductStock}
-                    onChange={(e) => setEditProductStock(Number(e.target.value))}
+                    onChange={(e) => setEditProductStock(e.target.value === '' ? '' : Number(e.target.value))}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   />
                 </div>
@@ -5475,12 +5522,15 @@ export default function AdminDashboard() {
                     type="number"
                     required
                     value={adjustChange}
-                    onChange={(e) => setAdjustChange(Number(e.target.value))}
+                    onChange={(e) => setAdjustChange(e.target.value)}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-sm font-bold tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
-                    placeholder="e.g. +10 or -2"
+                    placeholder="e.g. 10 or -2"
                   />
                   <div className="text-xs text-[#78716c] whitespace-nowrap">
-                    Result: <strong className="font-mono text-[#1c1917]">{Math.max(0, adjustItem.currentStock + adjustChange)} units</strong>
+                    Result:{' '}
+                    <strong className="font-mono text-[#1c1917]">
+                      {Math.max(0, adjustItem.currentStock + (Number(adjustChange) || 0))} units
+                    </strong>
                   </div>
                 </div>
               </div>
@@ -5523,7 +5573,7 @@ export default function AdminDashboard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={adjustChange === 0}
+                  disabled={!adjustChange || Number(adjustChange) === 0 || Number.isNaN(Number(adjustChange))}
                   className="flex-1 py-2.5 bg-[#7a1c3b] disabled:opacity-50 hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition"
                 >
                   Log Adjustment

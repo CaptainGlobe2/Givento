@@ -48,3 +48,6 @@ cloudflared.exe
 # duplicate local extract
 /givento.in/
 
+# runtime local server store
+.givento-store.json
+

@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequestAuthenticated } from '../../../lib/adminAuth';
-import { db, type CustomerUser } from '../../../lib/database';
+import { serverStore } from '../../../lib/serverStore';
 
-// Server-side in-memory store as an additional resilience layer when Supabase table is not yet migrated
-const serverUsersMap = new Map<string, CustomerUser>();
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const authenticated = await isAdminRequestAuthenticated();
@@ -11,21 +10,8 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const dbUsers = await db.getCustomerUsers();
-  const merged = new Map<string, CustomerUser>();
-
-  for (const u of serverUsersMap.values()) {
-    merged.set(u.email.toLowerCase(), u);
-  }
-  for (const u of dbUsers) {
-    merged.set(u.email.toLowerCase(), u);
-  }
-
-  const users = Array.from(merged.values()).sort(
-    (a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime()
-  );
-
-  return NextResponse.json({ users });
+  const users = await serverStore.getUsers();
+  return NextResponse.json({ users }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: Request) {
@@ -36,6 +22,8 @@ export async function POST(request: Request) {
       fullName?: string;
       phone?: string;
       role?: 'customer' | 'admin';
+      cartCount?: number;
+      wishlistCount?: number;
     };
 
     const email = (body.email || '').trim().toLowerCase();
@@ -43,17 +31,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Valid email is required.' }, { status: 400 });
     }
 
-    const saved = await db.upsertCustomerUser({
+    const saved = await serverStore.upsertUser({
       id: (body.id || '').trim() || `usr-${Date.now()}`,
       email,
       fullName: body.fullName,
       phone: body.phone,
       role: body.role === 'admin' ? 'admin' : 'customer',
+      cartCount: typeof body.cartCount === 'number' ? body.cartCount : undefined,
+      wishlistCount: typeof body.wishlistCount === 'number' ? body.wishlistCount : undefined,
     });
-
-    if (saved) {
-      serverUsersMap.set(saved.email.toLowerCase(), saved);
-    }
 
     return NextResponse.json({ user: saved });
   } catch {

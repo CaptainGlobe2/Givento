@@ -351,10 +351,7 @@ export default function CustomerLoginPage() {
           </form>
 
           <div className="pt-3 border-t border-[#EFE8E1] text-center text-[11px] text-[#8C827A]">
-            Store owner?{' '}
-            <Link href="/admin/login" className="text-[#7A1C3B] font-semibold hover:underline">
-              Admin Sign In
-            </Link>
+            Givento.in · Handcrafted with love in Adirampattinam
           </div>
         </motion.div>
       )}
