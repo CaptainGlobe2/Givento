@@ -9,7 +9,6 @@ import PrintablePackingSlipsModal, {
   isDeliverySlipEligible,
 } from '../../components/admin/PrintablePackingSlipsModal';
 import ManualOrderModal from '../../components/admin/ManualOrderModal';
-import AdminAiQnaTab from '../../components/admin/AdminAiQnaTab';
 import { computeDashboardTotals } from '../../lib/orderMetrics';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
@@ -118,7 +117,6 @@ export default function AdminDashboard() {
     | 'images'
     | 'inventory'
     | 'analytics'
-    | 'ai_qna'
   >('dashboard');
 
   // Master Data state
@@ -1511,17 +1509,6 @@ export default function AdminDashboard() {
             >
               <BarChart3 className="w-4 h-4" />
               <span>Profit &amp; Analytics</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('ai_qna')}
-              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'ai_qna'
-                ? 'bg-[#7A1C3B] text-white shadow-xs'
-                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
-                }`}
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>AI Q&amp;A Chat</span>
             </button>
           </div>
 
@@ -5035,22 +5022,6 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* TAB 10: CUSTOM Q&A AI CHAT */}
-        {/* ==================================================== */}
-        {activeTab === 'ai_qna' && (
-          <AdminAiQnaTab
-            settings={settings}
-            products={products}
-            onSaveSettings={async (nextSettings) => {
-              await runAdminMutation(async () => {
-                await db.updateSettings(nextSettings);
-                setSettings(nextSettings);
-              });
-            }}
-          />
         )}
 
       </div>

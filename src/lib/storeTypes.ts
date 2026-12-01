@@ -13,7 +13,6 @@ import {
   Expense,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
-import { AiQnaNode } from './aiQnaConfig';
 import {
   PRODUCTS as DEFAULT_PRODUCTS,
   CATEGORIES as DEFAULT_CATEGORIES,
@@ -143,10 +142,6 @@ export interface SiteSettings {
   };
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
-  aiQnaEnabled?: boolean;
-  aiQnaTitle?: string;
-  aiQnaSubtitle?: string;
-  aiQnaNodes?: AiQnaNode[];
   websiteImages?: Record<string, string>;
 }
 
