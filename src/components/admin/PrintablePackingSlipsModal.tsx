@@ -31,6 +31,34 @@ const ACTIVE_WORKSHOP_STATUSES = new Set([
   'Packed',
 ]);
 
+/**
+ * Returns true only for website / delivery customer orders that need parcel slips.
+ * Excludes studio walk-in visitors, expo booth visitors, and direct studio pickups.
+ */
+export function isDeliverySlipEligible(order: AdminOrder): boolean {
+  const ch = (order.channel || '').toLowerCase();
+  if (ch === 'in_person' || ch === 'walkin_expo' || ch === 'expo') {
+    return false;
+  }
+
+  const rule = (order.deliveryRule || '').toLowerCase();
+  if (
+    rule.includes('direct pickup') ||
+    rule.includes('studio pickup') ||
+    rule.includes('walk-in') ||
+    rule.includes('walk in')
+  ) {
+    return false;
+  }
+
+  const addr = (order.address || '').trim().toLowerCase();
+  if (addr === 'studio desk / handover' || addr.startsWith('direct pickup')) {
+    return false;
+  }
+
+  return true;
+}
+
 function parseOrderAddressFields(order: AdminOrder): SlipAddressOverride {
   const customerName =
     (order.sendAsGift && order.recipientName ? order.recipientName : order.customerName) || '';
@@ -69,31 +97,44 @@ function parseOrderAddressFields(order: AdminOrder): SlipAddressOverride {
   };
 }
 
-function formatCustomInfoParts(item: AdminOrderItem): string[] {
-  const parts: string[] = [];
+function collectCustomMessages(order: AdminOrder): string[] {
+  const messages: string[] = [];
 
-  if (item.variants) {
-    Object.entries(item.variants).forEach(([k, v]) => {
-      if (v) parts.push(`${k}: ${v}`);
-    });
+  (order.items || []).forEach((item: AdminOrderItem) => {
+    const itemNotes: string[] = [];
+
+    if (item.variants) {
+      Object.entries(item.variants).forEach(([k, v]) => {
+        if (v) itemNotes.push(`${k}: ${v}`);
+      });
+    }
+
+    if (item.personalisation) {
+      Object.entries(item.personalisation).forEach(([k, v]) => {
+        if (v) itemNotes.push(`${k}: ${v}`);
+      });
+    }
+
+    if (item.customizationDetails) {
+      Object.entries(item.customizationDetails).forEach(([k, v]) => {
+        if (v === null || v === undefined || v === '') return;
+        if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+          itemNotes.push(`${k}: ${String(v)}`);
+        }
+      });
+    }
+
+    if (itemNotes.length > 0) {
+      const prefix = order.items.length > 1 ? `${item.productName} — ` : '';
+      messages.push(`${prefix}${itemNotes.join(' · ')}`);
+    }
+  });
+
+  if (order.giftNote && order.giftNote.trim()) {
+    messages.push(order.giftNote.trim());
   }
 
-  if (item.personalisation) {
-    Object.entries(item.personalisation).forEach(([k, v]) => {
-      if (v) parts.push(`${k}: ${v}`);
-    });
-  }
-
-  if (item.customizationDetails) {
-    Object.entries(item.customizationDetails).forEach(([k, v]) => {
-      if (v === null || v === undefined || v === '') return;
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-        parts.push(`${k}: ${String(v)}`);
-      }
-    });
-  }
-
-  return parts;
+  return messages;
 }
 
 function chunkIntoPages<T>(items: T[], perPage: number): T[][] {
@@ -112,6 +153,7 @@ export default function PrintablePackingSlipsModal({
 }: PrintablePackingSlipsModalProps) {
   const [fromNumber, setFromNumber] = useState(DEFAULT_FROM_NUMBER);
   const [copyMode, setCopyMode] = useState<'three_per_order' | 'three_slips_per_page'>('three_per_order');
+  const [pageOrientation, setPageOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, SlipAddressOverride>>({});
 
@@ -122,13 +164,16 @@ export default function PrintablePackingSlipsModal({
     };
   }, []);
 
+  const deliveryOrders = useMemo(() => orders.filter(isDeliverySlipEligible), [orders]);
+  const excludedVisitCount = orders.length - deliveryOrders.length;
+
   const filteredOrders = useMemo(() => {
-    return orders.filter((o) => {
+    return deliveryOrders.filter((o) => {
       if (packingSlipFilter === 'all') return true;
       if (packingSlipFilter === 'active') return ACTIVE_WORKSHOP_STATUSES.has(o.status);
       return o.id === packingSlipFilter;
     });
-  }, [orders, packingSlipFilter]);
+  }, [deliveryOrders, packingSlipFilter]);
 
   const slipEntries = useMemo(() => {
     if (copyMode === 'three_per_order') {
@@ -167,16 +212,23 @@ export default function PrintablePackingSlipsModal({
 
   return (
     <div className="packing-print-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="packing-print-modal-card relative bg-white border border-[#EFE8E1] rounded-2xl p-4 sm:p-6 max-w-4xl w-full max-h-[94vh] overflow-y-auto shadow-2xl my-2 space-y-4">
+      {/* Dynamic @page orientation matching selected A4 vertical 3-column mode */}
+      <style>{`@media print { @page { size: A4 ${pageOrientation}; margin: 6mm; } }`}</style>
+
+      <div className="packing-print-modal-card relative bg-white border border-[#EFE8E1] rounded-2xl p-4 sm:p-6 max-w-6xl w-full max-h-[94vh] overflow-y-auto shadow-2xl my-2 space-y-4">
         {/* Top Toolbar (Hidden on print) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f5f5f4] pb-3 print:hidden">
           <div>
             <h3 className="font-display text-2xl text-[#1c1917] flex items-center gap-2">
               <Printer className="w-5 h-5 text-[#7a1c3b]" />
-              <span>A4 Dispatch &amp; Product Slips (3 Copies / Page)</span>
+              <span>A4 Vertical Dispatch Slips (3 Copies / Page)</span>
             </h3>
             <p className="font-sans text-xs text-[#78716c]">
-              Formatted for A4 portrait printing ({a4Pages.length} A4 {a4Pages.length === 1 ? 'sheet' : 'sheets'}).
+              Website &amp; delivery orders only ({a4Pages.length} A4 {a4Pages.length === 1 ? 'sheet' : 'sheets'}
+              {excludedVisitCount > 0
+                ? ` · ${excludedVisitCount} studio visit / walk-in skipped`
+                : ''}
+              ).
             </p>
           </div>
 
@@ -191,7 +243,7 @@ export default function PrintablePackingSlipsModal({
               }`}
             >
               <Edit2 className="w-3.5 h-3.5" />
-              <span>{isEditOpen ? 'Hide Field Editor' : 'Edit Label Fields'}</span>
+              <span>{isEditOpen ? 'Hide Editor' : 'Edit Address Fields'}</span>
             </button>
 
             <button
@@ -214,10 +266,10 @@ export default function PrintablePackingSlipsModal({
           </div>
         </div>
 
-        {/* Filter & Copy Mode Bar (Hidden on print) */}
+        {/* Filter, Copy Mode & A4 Orientation Bar (Hidden on print) */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-sans print:hidden">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[#78716c] font-medium">Orders:</span>
+            <span className="text-[#78716c] font-medium">Delivery Orders:</span>
             <button
               type="button"
               onClick={() => onChangeFilter('active')}
@@ -227,7 +279,7 @@ export default function PrintablePackingSlipsModal({
                   : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
               }`}
             >
-              Active Orders
+              Active Delivery Orders
             </button>
             <button
               type="button"
@@ -238,34 +290,62 @@ export default function PrintablePackingSlipsModal({
                   : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
               }`}
             >
-              All Orders ({orders.length})
+              All Delivery Orders ({deliveryOrders.length})
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[#78716c] font-medium">A4 Layout:</span>
-            <button
-              type="button"
-              onClick={() => setCopyMode('three_per_order')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                copyMode === 'three_per_order'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-              }`}
-            >
-              3 Copies / Order
-            </button>
-            <button
-              type="button"
-              onClick={() => setCopyMode('three_slips_per_page')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                copyMode === 'three_slips_per_page'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-              }`}
-            >
-              Batch (3 Orders / Page)
-            </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#78716c] font-medium">Copies:</span>
+              <button
+                type="button"
+                onClick={() => setCopyMode('three_per_order')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  copyMode === 'three_per_order'
+                    ? 'bg-[#7a1c3b] text-white font-semibold'
+                    : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
+                }`}
+              >
+                3 Copies / Order
+              </button>
+              <button
+                type="button"
+                onClick={() => setCopyMode('three_slips_per_page')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  copyMode === 'three_slips_per_page'
+                    ? 'bg-[#7a1c3b] text-white font-semibold'
+                    : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
+                }`}
+              >
+                3 Orders / Sheet
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[#78716c] font-medium">A4 Sheet:</span>
+              <button
+                type="button"
+                onClick={() => setPageOrientation('landscape')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  pageOrientation === 'landscape'
+                    ? 'bg-[#7a1c3b] text-white font-semibold'
+                    : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
+                }`}
+              >
+                Landscape (3 Col)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageOrientation('portrait')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  pageOrientation === 'portrait'
+                    ? 'bg-[#7a1c3b] text-white font-semibold'
+                    : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
+                }`}
+              >
+                Portrait (3 Col)
+              </button>
+            </div>
           </div>
         </div>
 
@@ -274,7 +354,7 @@ export default function PrintablePackingSlipsModal({
           <div className="bg-[#faf7f2] border border-[#EFE8E1] rounded-xl p-4 space-y-3 text-xs print:hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE8E1] pb-2">
               <span className="font-semibold text-[#1c1917]">
-                Sender &amp; Recipient Label Adjustments (applies to all 3 A4 copies)
+                Edit Address Fields (updates all copies live — field names stay hidden when printed)
               </span>
               <div className="flex items-center gap-2">
                 <label className="text-[11px] font-medium text-[#78716c]">From Number:</label>
@@ -293,7 +373,7 @@ export default function PrintablePackingSlipsModal({
                 <div key={order.id} className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                   <div>
                     <label className="block text-[10px] font-semibold text-[#78716c] mb-0.5">
-                      To: Customer Name
+                      Customer Name
                     </label>
                     <input
                       type="text"
@@ -365,7 +445,7 @@ export default function PrintablePackingSlipsModal({
                       type="text"
                       value={fields.num2}
                       onChange={(e) => updateOrderField(order, 'num2', e.target.value)}
-                      placeholder="Optional"
+                      placeholder="Alternate phone"
                       className="w-full px-2 py-1 bg-white border border-[#EFE8E1] rounded text-xs font-mono"
                     />
                   </div>
@@ -375,114 +455,113 @@ export default function PrintablePackingSlipsModal({
           </div>
         )}
 
-        {/* A4 Pages Preview & Print Output */}
+        {/* A4 Pages Preview & Print Output — 3 Vertical Slips Side-by-Side */}
         {a4Pages.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#78716c] border border-dashed border-[#EFE8E1] rounded-xl">
-            No orders match this filter.
+            No website or local delivery orders match this filter.
           </div>
         ) : (
           <div className="space-y-6 print:space-y-0">
             {a4Pages.map((pageEntries, pageIdx) => (
               <div
                 key={`a4-page-${pageIdx}`}
-                className="a4-print-sheet w-full max-w-[210mm] mx-auto bg-white border border-[#EFE8E1] rounded-xl p-3 sm:p-4 shadow-xs flex flex-col gap-[3mm] print:p-0 print:border-0 print:rounded-none print:shadow-none"
+                data-orientation={pageOrientation}
+                className={`a4-print-sheet w-full mx-auto bg-white border border-[#EFE8E1] rounded-xl p-3 shadow-xs grid grid-cols-3 gap-[3mm] items-stretch print:p-0 print:border-0 print:rounded-none print:shadow-none ${
+                  pageOrientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[210mm]'
+                }`}
               >
                 {pageEntries.map(({ key, order }) => {
                   const fields = getOrderFields(order);
+                  const addressLine1 = [fields.doorNum, fields.nearbyLocation]
+                    .filter(Boolean)
+                    .join(', ');
+                  const addressLine2 = [fields.city, fields.dt].filter(Boolean).join(', ');
+                  const phoneLine = [fields.num1, fields.num2].filter(Boolean).join(' / ');
+                  const customMessages = collectCustomMessages(order);
+
                   return (
                     <div
                       key={key}
-                      className="packing-slip-copy border border-black/80 rounded-md p-3 bg-white flex flex-col justify-between gap-2 text-black box-border"
+                      className="packing-slip-vertical border border-black/80 rounded-md p-3 bg-white flex flex-col justify-between text-black box-border"
                     >
-                      {/* SECTION 1: FROM & TO COURIER DETAILS */}
-                      <div className="grid grid-cols-12 gap-3 pb-2 border-b border-dashed border-black/45">
-                        {/* FROM */}
-                        <div className="col-span-4 border-r border-black/25 pr-3 flex flex-col justify-start">
-                          <span className="text-[9px] font-bold uppercase tracking-widest text-black/60">
+                      {/* TOP SECTION: ADDRESS (Medium Size Text, Pure Info Without Field Labels) */}
+                      <div className="space-y-3 pb-3 border-b border-dashed border-black/45">
+                        {/* From */}
+                        <div className="text-[12px] leading-snug">
+                          <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block">
                             From
                           </span>
-                          <p className="font-display text-sm font-bold text-black leading-tight mt-0.5">
-                            givento.in
-                          </p>
-                          <p className="text-[11px] font-mono font-semibold text-black mt-1">
+                          <p className="font-bold text-[13px] text-black mt-0.5">givento.in</p>
+                          <p className="font-mono font-medium text-[12px] text-black">
                             {fromNumber || DEFAULT_FROM_NUMBER}
                           </p>
                         </div>
 
-                        {/* TO */}
-                        <div className="col-span-8 flex flex-col justify-start">
-                          <span className="text-[9px] font-bold uppercase tracking-widest text-black/60">
+                        {/* To */}
+                        <div className="text-[12px] leading-snug pt-2 border-t border-black/15">
+                          <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block">
                             To
                           </span>
-                          <p className="text-[13px] font-bold text-black leading-tight mt-0.5">
-                            {fields.customerName || '—'}
-                          </p>
-
-                          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10.5px] leading-snug text-black mt-1">
-                            <div>
-                              <span className="font-semibold">Door Num:</span>{' '}
-                              <span>{fields.doorNum || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="font-semibold">Near by Location:</span>{' '}
-                              <span>{fields.nearbyLocation || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="font-semibold">City:</span>{' '}
-                              <span>{fields.city || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="font-semibold">Dt:</span>{' '}
-                              <span>{fields.dt || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="font-semibold">Num 1:</span>{' '}
-                              <span className="font-mono font-semibold">{fields.num1 || '—'}</span>
-                            </div>
-                            <div>
-                              <span className="font-semibold">Num 2:</span>{' '}
-                              <span className="font-mono font-semibold">{fields.num2 || '—'}</span>
-                            </div>
-                          </div>
+                          {fields.customerName && (
+                            <p className="font-bold text-[13.5px] text-black mt-0.5">
+                              {fields.customerName}
+                            </p>
+                          )}
+                          {addressLine1 && <p className="text-black mt-0.5">{addressLine1}</p>}
+                          {addressLine2 && <p className="text-black">{addressLine2}</p>}
+                          {phoneLine && (
+                            <p className="font-mono font-semibold text-black mt-1">{phoneLine}</p>
+                          )}
                         </div>
                       </div>
 
-                      {/* SECTION 2: PRODUCT DETAILS & CUSTOM INFO */}
-                      <div className="flex-1 flex flex-col justify-between pt-0.5 min-h-0">
-                        <div>
-                          <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block mb-1">
-                            Product Details &amp; Custom Info
+                      {/* MIDDLE SECTION: ORDERED PRODUCT DETAILS WITH QTY & PRICE */}
+                      <div className="py-3 flex-1">
+                        <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block mb-1.5">
+                          Order Details
+                        </span>
+
+                        <table className="w-full text-left border-collapse text-[11px] leading-snug">
+                          <thead>
+                            <tr className="border-b border-black/25 text-[9.5px] uppercase text-black/70">
+                              <th className="pb-1 font-semibold">Item</th>
+                              <th className="pb-1 font-semibold text-center w-8">Qty</th>
+                              <th className="pb-1 font-semibold text-right w-14">Price</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-black/10">
+                            {order.items.map((it, idx) => (
+                              <tr key={`${key}-item-${idx}`}>
+                                <td className="py-1 pr-1.5 font-medium text-black align-top">
+                                  {it.productName}
+                                </td>
+                                <td className="py-1 text-center font-mono font-bold align-top">
+                                  {it.quantity}
+                                </td>
+                                <td className="py-1 text-right font-mono font-semibold align-top whitespace-nowrap">
+                                  ₹{((it.price || 0) * (it.quantity || 1)).toLocaleString('en-IN')}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-black/25 text-[11px] font-bold text-black">
+                          <span>Total</span>
+                          <span className="font-mono">
+                            ₹{(order.total || 0).toLocaleString('en-IN')}
                           </span>
-
-                          <div className="space-y-1 text-[10.5px] leading-snug">
-                            {order.items.map((it, idx) => {
-                              const customParts = formatCustomInfoParts(it);
-                              return (
-                                <div
-                                  key={`${key}-item-${idx}`}
-                                  className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-black/10 pb-0.5 last:border-b-0 last:pb-0"
-                                >
-                                  <div className="font-semibold text-black">
-                                    {it.productName}{' '}
-                                    <span className="font-mono font-bold">× {it.quantity}</span>
-                                  </div>
-                                  {customParts.length > 0 && (
-                                    <div className="text-[10px] text-black/85">
-                                      {customParts.join(' · ')}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
                         </div>
-
-                        {order.giftNote && (
-                          <div className="text-[10px] text-black pt-1 border-t border-black/15 mt-1">
-                            <span className="font-semibold">Custom Info:</span> {order.giftNote}
-                          </div>
-                        )}
                       </div>
+
+                      {/* BOTTOM SECTION: CUSTOM MESSAGE (Small Size Text) */}
+                      {customMessages.length > 0 && (
+                        <div className="pt-2 border-t border-dashed border-black/35 text-[9.5px] leading-tight text-black/85 space-y-0.5">
+                          {customMessages.map((msg, idx) => (
+                            <p key={`${key}-msg-${idx}`}>{msg}</p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

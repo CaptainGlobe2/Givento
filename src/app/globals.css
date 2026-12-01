@@ -538,14 +538,8 @@
   .col-span-3 {
     grid-column: span 3 / span 3;
   }
-  .col-span-4 {
-    grid-column: span 4 / span 4;
-  }
   .col-span-6 {
     grid-column: span 6 / span 6;
-  }
-  .col-span-8 {
-    grid-column: span 8 / span 8;
   }
   .m-0 {
     margin: 0px;
@@ -898,9 +892,6 @@
   .max-h-full {
     max-height: 100%;
   }
-  .min-h-0 {
-    min-height: 0px;
-  }
   .min-h-\[220px\] {
     min-height: 220px;
   }
@@ -1101,6 +1092,9 @@
   }
   .max-w-\[280px\] {
     max-width: 280px;
+  }
+  .max-w-\[297mm\] {
+    max-width: 297mm;
   }
   .max-w-\[320px\] {
     max-width: 320px;
@@ -1351,6 +1345,9 @@
   .items-start {
     align-items: flex-start;
   }
+  .items-stretch {
+    align-items: stretch;
+  }
   .justify-between {
     justify-content: space-between;
   }
@@ -1478,9 +1475,6 @@
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
   }
-  .gap-y-0\.5 {
-    row-gap: calc(var(--spacing) * 0.5);
-  }
   .gap-y-1 {
     row-gap: var(--spacing);
   }
@@ -1502,6 +1496,12 @@
   }
   :where(.divide-\[\#f5f5f4\] > :not(:last-child)) {
     border-color: #f5f5f4;
+  }
+  :where(.divide-black\/10 > :not(:last-child)) {
+    border-color: color-mix(in srgb, #000 10%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-black) 10%, transparent);
+    }
   }
   .self-start {
     align-self: flex-start;
@@ -1648,10 +1648,6 @@
   .border-t-2 {
     border-top-style: var(--tw-border-style);
     border-top-width: 2px;
-  }
-  .border-r {
-    border-right-style: var(--tw-border-style);
-    border-right-width: 1px;
   }
   .border-r-0 {
     border-right-style: var(--tw-border-style);
@@ -1871,6 +1867,12 @@
     border-color: color-mix(in srgb, #000 25%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-black) 25%, transparent);
+    }
+  }
+  .border-black\/35 {
+    border-color: color-mix(in srgb, #000 35%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-black) 35%, transparent);
     }
   }
   .border-black\/45 {
@@ -2737,6 +2739,9 @@
   .pt-1 {
     padding-top: var(--spacing);
   }
+  .pt-1\.5 {
+    padding-top: calc(var(--spacing) * 1.5);
+  }
   .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -2872,6 +2877,9 @@
   .text-right {
     text-align: right;
   }
+  .align-top {
+    vertical-align: top;
+  }
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -2977,17 +2985,23 @@
   .text-\[8px\] {
     font-size: 8px;
   }
+  .text-\[9\.5px\] {
+    font-size: 9.5px;
+  }
   .text-\[9px\] {
     font-size: 9px;
-  }
-  .text-\[10\.5px\] {
-    font-size: 10.5px;
   }
   .text-\[10px\] {
     font-size: 10px;
   }
   .text-\[11px\] {
     font-size: 11px;
+  }
+  .text-\[12px\] {
+    font-size: 12px;
+  }
+  .text-\[13\.5px\] {
+    font-size: 13.5px;
   }
   .text-\[13px\] {
     font-size: 13px;
@@ -3291,6 +3305,12 @@
     color: color-mix(in srgb, #000 60%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       color: color-mix(in oklab, var(--color-black) 60%, transparent);
+    }
+  }
+  .text-black\/70 {
+    color: color-mix(in srgb, #000 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklab, var(--color-black) 70%, transparent);
     }
   }
   .text-black\/85 {
@@ -3842,9 +3862,6 @@
   .last\:border-b-0:last-child {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 0px;
-  }
-  .last\:pb-0:last-child {
-    padding-bottom: 0px;
   }
   .focus-within\:border-\[\#7A1C3B\]:focus-within {
     border-color: #7A1C3B;
@@ -5315,10 +5332,6 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
   pointer-events: none !important;
 }
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 6mm;
-  }
   body.packing-print-active {
     background: #ffffff !important;
     background-image: none !important;
@@ -5351,8 +5364,8 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     background: #ffffff !important;
   }
   .a4-print-sheet {
-    width: 198mm !important;
-    min-height: 282mm !important;
+    width: 100% !important;
+    max-width: none !important;
     margin: 0 auto !important;
     padding: 0 !important;
     border: 0 !important;
@@ -5361,13 +5374,18 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     page-break-after: always;
     break-after: page;
   }
+  .a4-print-sheet[data-orientation="landscape"] {
+    min-height: 194mm !important;
+  }
+  .a4-print-sheet[data-orientation="portrait"] {
+    min-height: 280mm !important;
+  }
   .a4-print-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
-  .packing-slip-copy {
-    min-height: 89mm !important;
-    max-height: 92mm !important;
+  .packing-slip-vertical {
+    height: 100% !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

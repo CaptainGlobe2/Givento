@@ -536,13 +536,8 @@ div:has(> svg[data-nextjs-indicator]) {
   pointer-events: none !important;
 }
 
-/* A4 3-copy dispatch & packing slip print isolation */
+/* A4 3-copy vertical dispatch slip print isolation */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 6mm;
-  }
-
   body.packing-print-active {
     background: #ffffff !important;
     background-image: none !important;
@@ -581,8 +576,8 @@ div:has(> svg[data-nextjs-indicator]) {
   }
 
   .a4-print-sheet {
-    width: 198mm !important;
-    min-height: 282mm !important;
+    width: 100% !important;
+    max-width: none !important;
     margin: 0 auto !important;
     padding: 0 !important;
     border: 0 !important;
@@ -592,14 +587,21 @@ div:has(> svg[data-nextjs-indicator]) {
     break-after: page;
   }
 
+  .a4-print-sheet[data-orientation="landscape"] {
+    min-height: 194mm !important;
+  }
+
+  .a4-print-sheet[data-orientation="portrait"] {
+    min-height: 280mm !important;
+  }
+
   .a4-print-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
 
-  .packing-slip-copy {
-    min-height: 89mm !important;
-    max-height: 92mm !important;
+  .packing-slip-vertical {
+    height: 100% !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

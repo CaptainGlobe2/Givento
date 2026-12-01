@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ImageUploader from '../../components/ImageUploader';
 import WebsiteImageManager from '../../components/admin/WebsiteImageManager';
-import PrintablePackingSlipsModal from '../../components/admin/PrintablePackingSlipsModal';
+import PrintablePackingSlipsModal, {
+  isDeliverySlipEligible,
+} from '../../components/admin/PrintablePackingSlipsModal';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
   db,
@@ -2907,18 +2909,20 @@ export default function AdminDashboard() {
                               </span>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPackingSlipFilter(order.id);
-                                setIsPackingSummaryOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EFE8E1] bg-[#faf7f2] hover:bg-white text-xs font-semibold text-[#78716c] transition"
-                              title="Print packing slip for this parcel"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                              <span>Slip</span>
-                            </button>
+                            {isDeliverySlipEligible(order) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPackingSlipFilter(order.id);
+                                  setIsPackingSummaryOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#EFE8E1] bg-[#faf7f2] hover:bg-white text-xs font-semibold text-[#78716c] transition cursor-pointer"
+                                title="Print A4 dispatch slip for this parcel"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Slip</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -5136,11 +5140,10 @@ export default function AdminDashboard() {
                     Custom Notes (Customer Input):
                   </label>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                      newProductCustomNotesEnabled
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-white text-[#8C827A] border-[#EFE8E1]'
-                    }`}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${newProductCustomNotesEnabled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-white text-[#8C827A] border-[#EFE8E1]'
+                      }`}
                   >
                     {newProductCustomNotesEnabled ? 'Enabled' : 'Disabled'}
                   </span>
@@ -5149,22 +5152,20 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => setNewProductCustomNotesEnabled(true)}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                      newProductCustomNotesEnabled
-                        ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
-                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
-                    }`}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${newProductCustomNotesEnabled
+                      ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
+                      : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
+                      }`}
                   >
                     Enable
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewProductCustomNotesEnabled(false)}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                      !newProductCustomNotesEnabled
-                        ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
-                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
-                    }`}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${!newProductCustomNotesEnabled
+                      ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
+                      : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
+                      }`}
                   >
                     Disable
                   </button>
@@ -5325,11 +5326,10 @@ export default function AdminDashboard() {
                     Custom Notes (Customer Input):
                   </label>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                      editProductCustomNotesEnabled
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-white text-[#8C827A] border-[#EFE8E1]'
-                    }`}
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${editProductCustomNotesEnabled
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-white text-[#8C827A] border-[#EFE8E1]'
+                      }`}
                   >
                     {editProductCustomNotesEnabled ? 'Enabled' : 'Disabled'}
                   </span>
@@ -5338,22 +5338,20 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => setEditProductCustomNotesEnabled(true)}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                      editProductCustomNotesEnabled
-                        ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
-                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
-                    }`}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${editProductCustomNotesEnabled
+                      ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
+                      : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
+                      }`}
                   >
                     Enable
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditProductCustomNotesEnabled(false)}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                      !editProductCustomNotesEnabled
-                        ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
-                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
-                    }`}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${!editProductCustomNotesEnabled
+                      ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
+                      : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
+                      }`}
                   >
                     Disable
                   </button>
@@ -6144,17 +6142,21 @@ export default function AdminDashboard() {
 
             {/* Bottom Modal Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#f5f5f4]">
-              <button
-                type="button"
-                onClick={() => {
-                  setPackingSlipFilter(selectedOrderDetail.id);
-                  setIsPackingSummaryOpen(true);
-                }}
-                className="px-3.5 py-2 bg-white border border-[#EFE8E1] hover:bg-[#faf7f2] text-[#1c1917] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
-              >
-                <Printer className="w-4 h-4 text-[#7a1c3b]" />
-                <span>Print Packing Slip</span>
-              </button>
+              {isDeliverySlipEligible(selectedOrderDetail) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPackingSlipFilter(selectedOrderDetail.id);
+                    setIsPackingSummaryOpen(true);
+                  }}
+                  className="px-3.5 py-2 bg-white border border-[#EFE8E1] hover:bg-[#faf7f2] text-[#1c1917] rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Printer className="w-4 h-4 text-[#7a1c3b]" />
+                  <span>Print Packing Slip</span>
+                </button>
+              ) : (
+                <div />
+              )}
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* Confirm Order & Send Bill directly to Customer WhatsApp */}
