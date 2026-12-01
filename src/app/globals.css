@@ -1314,6 +1314,9 @@
   .flex-col {
     flex-direction: column;
   }
+  .flex-row {
+    flex-direction: row;
+  }
   .flex-nowrap {
     flex-wrap: nowrap;
   }
@@ -3874,6 +3877,9 @@
     .hover\:bg-\[\#7A1C3B\]:hover {
       background-color: #7A1C3B;
     }
+    .hover\:bg-\[\#7A1C3B\]\/50:hover {
+      background-color: color-mix(in oklab, #7A1C3B 50%, transparent);
+    }
     .hover\:bg-\[\#7A1C3B\]\/60:hover {
       background-color: color-mix(in oklab, #7A1C3B 60%, transparent);
     }
@@ -4702,6 +4708,9 @@
     .md\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
+    .md\:flex-col {
+      flex-direction: column;
+    }
     .md\:flex-row {
       flex-direction: row;
     }
@@ -4725,8 +4734,15 @@
     .md\:self-auto {
       align-self: auto;
     }
+    .md\:border-t-0 {
+      border-top-style: var(--tw-border-style);
+      border-top-width: 0px;
+    }
     .md\:px-14 {
       padding-inline: calc(var(--spacing) * 14);
+    }
+    .md\:pt-0 {
+      padding-top: 0px;
     }
     .md\:text-right {
       text-align: right;
