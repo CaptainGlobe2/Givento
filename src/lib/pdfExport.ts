@@ -1,10 +1,15 @@
 import { AdminOrder } from './storeTypes';
-import { Expense, ProfitSummary } from '../types';
+import { Expense, Product, ProfitSummary } from '../types';
 import {
   computeWorkshopReportMetrics,
   formatItemCustomDetails,
   triggerBlobDownload,
 } from './csvExport';
+import {
+  buildProductLookupMaps,
+  computeDashboardTotals,
+  computeOrderFinancialRow,
+} from './orderMetrics';
 
 export interface PdfJpegPage {
   jpegBytes: Uint8Array;
@@ -298,12 +303,15 @@ export function exportWorkshopReportPdf(
   filename: string,
   orders: AdminOrder[],
   expenses: Expense[] = [],
-  profitSummary?: ProfitSummary | null
+  profitSummary?: ProfitSummary | null,
+  products: Product[] = []
 ): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const doc = new ReportCanvasBuilder();
   const metrics = computeWorkshopReportMetrics(orders, expenses);
+  const totals = computeDashboardTotals(orders, products, expenses);
+  const maps = buildProductLookupMaps(products);
   const sans = '"Segoe UI", system-ui, -apple-system, sans-serif';
 
   // 1. Brand Header Banner
@@ -315,7 +323,7 @@ export function exportWorkshopReportPdf(
   doc.ctx.fillStyle = '#FBF3E4';
   doc.ctx.font = `500 17px ${sans}`;
   doc.ctx.fillText(
-    `Studio Financial, Order Details & Customizations Ledger · Generated ${new Date().toLocaleString()}`,
+    `Studio Financial, Order Details & Profit Ledger · Generated ${new Date().toLocaleString()}`,
     MARGIN_X + 28,
     doc.y + 82
   );
@@ -324,21 +332,21 @@ export function exportWorkshopReportPdf(
   // 2. KPI Summary Cards (2 rows x 3 cards)
   doc.drawSectionTitle('Workshop Summary');
   const kpiCards: Array<{ label: string; value: string; sub?: string }> = [
-    { label: 'Total Orders', value: String(metrics.totalOrders), sub: `${metrics.uniqueCustomers} Unique Customers` },
-    { label: 'Orders Revenue', value: formatInr(metrics.totalRevenue), sub: `Avg Order: ${formatInr(metrics.avgOrderValue)}` },
-    { label: 'Paid / Collected', value: formatInr(metrics.paidRevenue), sub: `Pending / COD: ${formatInr(metrics.pendingRevenue)}` },
-    { label: 'Delivery Fees', value: formatInr(metrics.totalDeliveryFees), sub: `Discounts: ${formatInr(metrics.totalDiscounts)}` },
-    { label: 'Studio Expenses', value: formatInr(metrics.totalExpenses), sub: `${expenses.length} Recorded Entries` },
+    { label: 'Total Orders', value: String(totals.totalOrders), sub: `${totals.uniqueCustomers} Unique Customers` },
+    { label: 'Total Revenue', value: formatInr(totals.totalRevenue), sub: `Avg Order: ${formatInr(totals.avgOrderValue)}` },
+    { label: 'Actual Product Cost', value: formatInr(totals.totalActualProductCost), sub: `Selling: ${formatInr(totals.totalSellingSubtotal)}` },
+    { label: 'Total Expense', value: formatInr(totals.totalExpense), sub: `${expenses.length} Recorded Expenses` },
+    { label: 'Product Profit', value: formatInr(totals.totalProductProfit), sub: `Shipping: ${formatInr(totals.totalShippingCollected)} · Disc: ${formatInr(totals.totalDiscounts)}` },
     profitSummary
       ? {
           label: 'Net Artisan Profit',
           value: formatInr(profitSummary.netProfit),
-          sub: `Margin: ${profitSummary.profitMarginPercentage ?? profitSummary.profitMargin ?? 0}% · COGS ${formatInr(profitSummary.cogs)}`,
+          sub: `Margin: ${profitSummary.profitMarginPercentage ?? profitSummary.profitMargin ?? 0}%`,
         }
       : {
-          label: 'Net Estimate (Rev - Exp)',
-          value: formatInr(metrics.totalRevenue - metrics.totalExpenses),
-          sub: 'Based on recorded orders & expenses',
+          label: 'Net Profit (After Exp)',
+          value: formatInr(totals.netProfitAfterExpenses),
+          sub: `Paid: ${formatInr(metrics.paidRevenue)} · Pending: ${formatInr(metrics.pendingRevenue)}`,
         },
   ];
 
@@ -427,17 +435,14 @@ export function exportWorkshopReportPdf(
     doc.y += 40;
   } else {
     orders.forEach((order, idx) => {
+      const f = computeOrderFinancialRow(order, products, maps);
       const innerW = CONTENT_W - 32;
       const lineH = 21;
 
-      const phoneLine =
-        order.recipientPhone && order.recipientPhone !== order.customerPhone
-          ? `${order.customerPhone} (Recipient: ${order.recipientPhone})`
-          : order.customerPhone || 'No phone';
       const addressFull = [
-        order.address,
-        order.city,
-        [order.state, order.pincode].filter(Boolean).join(' - '),
+        f.address,
+        f.city,
+        [f.state, f.pincode].filter(Boolean).join(' - '),
       ]
         .filter(Boolean)
         .join(', ');
@@ -445,12 +450,12 @@ export function exportWorkshopReportPdf(
       doc.ctx.font = `500 15px ${sans}`;
       const customerLines = wrapTextLines(
         doc.ctx,
-        `Customer: ${order.customerName}  |  Phone: ${phoneLine}${order.customerEmail ? `  |  Email: ${order.customerEmail}` : ''}`,
+        `Cus Name: ${f.customerName}  |  Phn Num: ${f.phone || '—'}  |  Category: ${f.category}${f.email ? `  |  Email: ${f.email}` : ''}`,
         innerW
       );
       const addressLines = wrapTextLines(
         doc.ctx,
-        `Address: ${addressFull}  (${order.deliveryRule || 'Standard Delivery'})`,
+        `Address: ${addressFull || '—'}  (${f.deliveryMethod})`,
         innerW
       );
 
@@ -463,11 +468,8 @@ export function exportWorkshopReportPdf(
       });
 
       const extraLines: string[] = [];
-      if (order.giftNote) {
-        extraLines.push(...wrapTextLines(doc.ctx, `Gift / Custom Note: "${order.giftNote}"`, innerW));
-      }
-      if (order.adminNotes) {
-        extraLines.push(...wrapTextLines(doc.ctx, `Internal Studio Note: ${order.adminNotes}`, innerW));
+      if (f.notes) {
+        extraLines.push(...wrapTextLines(doc.ctx, `Notes: ${f.notes}`, innerW));
       }
       if (order.trackingCourier || order.trackingNumber || order.promiseDate) {
         const trackParts = [
@@ -498,13 +500,12 @@ export function exportWorkshopReportPdf(
       doc.ctx.fillStyle = '#EFE8E1';
       doc.ctx.fillRect(MARGIN_X, startY + 39, CONTENT_W, 1);
 
-      const dateStr = order.createdAt ? order.createdAt.split('T')[0] : '';
-      const ch = (order.channel || 'website').toUpperCase();
+      const ch = f.channel.toUpperCase();
       doc.ctx.fillStyle = '#7A1C3B';
       doc.ctx.font = `700 16px ${sans}`;
-      doc.ctx.fillText(`#${idx + 1} · ${order.id} · ${dateStr} · ${ch}`, MARGIN_X + 16, startY + 26);
+      doc.ctx.fillText(`#${idx + 1} · ${f.orderNum} · Date: ${f.date} · ${ch}`, MARGIN_X + 16, startY + 26);
 
-      const statusBadge = `${order.status}  |  ${order.paymentStatus} (${order.paymentMethod})`;
+      const statusBadge = `Order Status: ${f.orderStatus}  |  Payment: ${f.payment}`;
       doc.ctx.font = `600 14px ${sans}`;
       const badgeW = doc.ctx.measureText(statusBadge).width;
       doc.ctx.fillStyle = '#44403C';
@@ -544,7 +545,7 @@ export function exportWorkshopReportPdf(
         }
       }
 
-      // Bottom price breakdown bar
+      // Bottom price + profit breakdown bar
       const footerY = startY + cardHeight - 14;
       doc.ctx.strokeStyle = '#F5EFE8';
       doc.ctx.lineWidth = 1;
@@ -553,18 +554,18 @@ export function exportWorkshopReportPdf(
       doc.ctx.lineTo(MARGIN_X + CONTENT_W - 16, footerY - 22);
       doc.ctx.stroke();
 
-      doc.ctx.fillStyle = '#6A5B60';
-      doc.ctx.font = `500 14px ${sans}`;
+      doc.ctx.fillStyle = '#44403C';
+      doc.ctx.font = `600 14px ${sans}`;
       const priceParts = [
-        `Subtotal: ${formatInr(order.subtotal ?? order.total)}`,
-        order.discount ? `Discount: -${formatInr(order.discount)}` : '',
-        `Delivery: ${formatInr(order.deliveryFee)}`,
-      ]
-        .filter(Boolean)
-        .join('   ·   ');
+        `Actual: ${formatInr(f.actualPrice)}`,
+        `Selling: ${formatInr(f.sellingPrice)}`,
+        `Discount: ${formatInr(f.discount)}`,
+        `Shipping: ${formatInr(f.shipping)}`,
+        `Profit: ${formatInr(f.profit)}`,
+      ].join('  ·  ');
       doc.ctx.fillText(priceParts, MARGIN_X + 16, footerY);
 
-      const totalStr = `Total: ${formatInr(order.total)}`;
+      const totalStr = `Total: ${formatInr(f.totalAmount)}`;
       doc.ctx.font = `700 17px ${sans}`;
       const totW = doc.ctx.measureText(totalStr).width;
       doc.ctx.fillStyle = '#7A1C3B';

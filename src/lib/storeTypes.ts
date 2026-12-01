@@ -48,6 +48,8 @@ export type OrderPaymentStatus =
 export interface AdminOrderItem {
   productId?: string;
   productName: string;
+  category?: string;
+  actualPrice?: number;
   quantity: number;
   price: number;
   image?: string;
