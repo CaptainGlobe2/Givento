@@ -101,6 +101,9 @@ import {
   exportWorkshopReportExcel,
 } from '../../lib/csvExport';
 import { exportWorkshopReportPdf } from '../../lib/pdfExport';
+import AssistantConfigPanel from '../../components/admin/AssistantConfigPanel';
+import { AssistantConfig, AssistantOrderSummary } from '../../types/assistant';
+import { DEFAULT_ASSISTANT_CONFIG, mergeAssistantConfig } from '../../lib/assistantDefaults';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -113,6 +116,7 @@ export default function AdminDashboard() {
     | 'users'
     | 'coupons'
     | 'sheets'
+    | 'assistant'
     | 'settings'
     | 'images'
     | 'inventory'
@@ -139,6 +143,7 @@ export default function AdminDashboard() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [shippingRules, setShippingRules] = useState<ShippingRule[]>([]);
   const [profitSummary, setProfitSummary] = useState<ProfitSummary | null>(null);
+  const [assistantSummaries, setAssistantSummaries] = useState<AssistantOrderSummary[]>([]);
 
   // New Decoration Modal State
   const [isNewDecOpen, setIsNewDecOpen] = useState(false);
@@ -364,7 +369,7 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async (opts?: { silentAi?: boolean }) => {
-    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, shipRules, localUsersList, apiUsersRes] = await Promise.all([
+    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, shipRules, localUsersList, apiUsersRes, aiSummaries] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
@@ -384,6 +389,7 @@ export default function AdminDashboard() {
       fetch('/api/users', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : { users: [] }))
         .catch(() => ({ users: [] })),
+      db.getAssistantSummaries(),
     ]);
     const [an, prof] = await Promise.all([db.getSalesSummary(), db.getProfitSummary()]);
     const mergedUsersMap = new Map<string, CustomerUser>();
@@ -420,6 +426,7 @@ export default function AdminDashboard() {
     setProfitSummary(prof);
     setCustOptions(cOpts);
     setShippingRules(shipRules);
+    setAssistantSummaries(aiSummaries);
   };
 
   const runAdminMutation = async (fn: () => Promise<unknown>, fallbackErr = 'Failed to save changes.') => {
@@ -1447,6 +1454,23 @@ export default function AdminDashboard() {
                   }`}
               >
                 {sheets.length + custOptions.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('assistant')}
+              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'assistant'
+                ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
+                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
+                }`}
+            >
+              <Sparkles className="w-4 h-4 text-[#C5A059]" />
+              <span>AI Gift Assistant</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'assistant' ? 'bg-[#C5A059] text-[#141110]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+                  }`}
+              >
+                {assistantSummaries.length}
               </span>
             </button>
 
@@ -4277,6 +4301,23 @@ export default function AdminDashboard() {
               </div>
             )}
           </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* TAB 7B: AI GIFT ASSISTANT CONFIG & ORDER SUMMARIES */}
+        {/* ==================================================== */}
+        {activeTab === 'assistant' && (
+          <AssistantConfigPanel
+            config={mergeAssistantConfig(settings?.assistantConfig || DEFAULT_ASSISTANT_CONFIG)}
+            summaries={assistantSummaries}
+            onSaveConfig={async (next: AssistantConfig) => {
+              await runAdminMutation(() => db.saveAssistantConfig(next));
+            }}
+            onUpdateSummaryStatus={async (id, status) => {
+              await runAdminMutation(() => db.updateAssistantSummaryStatus(id, status));
+            }}
+            onGoToProductsTab={() => setActiveTab('products')}
+          />
         )}
 
         {/* ==================================================== */}
