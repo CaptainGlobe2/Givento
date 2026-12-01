@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -55,7 +55,6 @@ const EXPO_SLIDES: ExpoSlide[] = [
 export default function ExpoSection() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [isPaused, setIsPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   const goNext = useCallback(() => {
@@ -74,28 +73,18 @@ export default function ExpoSection() {
     setActiveIndex(index);
   };
 
-  useEffect(() => {
-    if (isPaused) return;
-    const timer = setInterval(goNext, 5000);
-    return () => clearInterval(timer);
-  }, [isPaused, goNext]);
-
   const activeSlide = EXPO_SLIDES[activeIndex];
 
   return (
     <section
       id="expos"
       className="py-10 sm:py-14 bg-[#FAF7F2] border-b border-[#EFE8E1]"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
       onTouchStart={(e) => {
         touchStartX.current = e.touches[0]?.clientX ?? null;
-        setIsPaused(true);
       }}
       onTouchEnd={(e) => {
         const start = touchStartX.current;
         touchStartX.current = null;
-        setIsPaused(false);
         if (start === null) return;
         const delta = (e.changedTouches[0]?.clientX ?? start) - start;
         if (delta <= -40) goNext();
