@@ -42,8 +42,11 @@ import {
   INITIAL_CUSTOMIZATION_TYPES,
   INITIAL_CUSTOMIZATION_OPTIONS,
   INITIAL_SETTINGS,
+  type StockConditionStatus,
+  type StockConditionLabel,
   getAvailableStock,
   isProductOutOfStock,
+  getStockCondition,
 } from './storeTypes';
 
 export type {
@@ -56,6 +59,8 @@ export type {
   CustomRequest,
   CustomerUser,
   SiteSettings,
+  StockConditionStatus,
+  StockConditionLabel,
 };
 
 export {
@@ -69,6 +74,7 @@ export {
   INITIAL_CUSTOMIZATION_OPTIONS,
   getAvailableStock,
   isProductOutOfStock,
+  getStockCondition,
 };
 
 let localProducts: Product[] = [...INITIAL_PRODUCTS];

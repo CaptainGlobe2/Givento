@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { db, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
 import { useWebsiteImages } from '../hooks/useWebsiteImages';
 import { resolveWebsiteImage } from '../lib/websiteImages';
 import { useBasket } from '../context/BasketContext';
@@ -121,7 +121,7 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
         >
           {products.map((p, idx) => {
             const isAdded = !!addedIds[p.id];
-            const stock = getAvailableStock(p);
+            const stockCondition = getStockCondition(p);
             const outOfStock = isProductOutOfStock(p);
             const priceDisplay =
               typeof p.price === 'number'
@@ -158,17 +158,17 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                     />
                   </Link>
 
-                  {/* Stock Badge (Top-Left) */}
+                  {/* Stock Condition Badge (Top-Left: In Stock / Limited Stock Only / Out of Stock) */}
                   <span
                     className={`font-body absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs shadow-2xs z-10 ${
-                      outOfStock
+                      stockCondition.status === 'out_of_stock'
                         ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
-                        : stock <= 5
+                        : stockCondition.status === 'limited_stock'
                           ? 'bg-amber-50/95 text-amber-800 border border-amber-200'
-                          : 'bg-white/90 text-[#57534E] border border-[#EFE8E1]'
+                          : 'bg-emerald-50/95 text-emerald-800 border border-emerald-200'
                     }`}
                   >
-                    {outOfStock ? 'Out of Stock' : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`}
+                    {stockCondition.label}
                   </span>
 
                   {/* Floating Quick Add "+" Button (Top-Right as in Reference Screenshot) */}

@@ -630,6 +630,24 @@ export function isProductOutOfStock(product: Pick<Product, 'stockQuantity' | 'in
   return !product.inStock || getAvailableStock(product) <= 0;
 }
 
+export type StockConditionStatus = 'in_stock' | 'limited_stock' | 'out_of_stock';
+export type StockConditionLabel = 'In Stock' | 'Limited Stock Only' | 'Out of Stock';
+
+/** Return one of three storefront stock labels without exposing exact stock quantities. */
+export function getStockCondition(product: Pick<Product, 'stockQuantity' | 'inStock'>): {
+  status: StockConditionStatus;
+  label: StockConditionLabel;
+} {
+  const stock = getAvailableStock(product);
+  if (!product.inStock || stock <= 0) {
+    return { status: 'out_of_stock', label: 'Out of Stock' };
+  }
+  if (stock <= 5) {
+    return { status: 'limited_stock', label: 'Limited Stock Only' };
+  }
+  return { status: 'in_stock', label: 'In Stock' };
+}
+
 export function mapRowToProduct(row: Record<string, unknown>): Product {
   const categoryId = String(row.category_id ?? row.categoryId ?? row.realmId ?? 'bouquets');
   const categoryName = String(row.category_name ?? row.categoryName ?? row.realmName ?? 'Bouquets');

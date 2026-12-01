@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
+import { Heart, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { db, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { CategoryArt } from './PrototypeArt';
@@ -87,7 +87,7 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
           {popularProducts.map((p) => {
             const inWish = isInWishlist(p.id);
             const isAdded = !!addedIds[p.id];
-            const stock = getAvailableStock(p);
+            const stockCondition = getStockCondition(p);
             const outOfStock = isProductOutOfStock(p);
             const hasPhoto =
               p.images &&
@@ -134,19 +134,6 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                     </span>
                   )}
 
-                  {/* Stock Pill */}
-                  <span
-                    className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs shadow-2xs ${
-                      outOfStock
-                        ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
-                        : stock <= 5
-                          ? 'bg-amber-50/95 text-amber-800 border border-amber-200'
-                          : 'bg-white/95 text-[#6a5b60] border border-[#e8dcdc]'
-                    }`}
-                  >
-                    {outOfStock ? 'Out of Stock' : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`}
-                  </span>
-
                   {/* Wishlist Heart Button */}
                   <button
                     type="button"
@@ -162,7 +149,7 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                   </button>
                 </div>
 
-                {/* Details */}
+                {/* Details: Category -> Name -> Stock Condition -> Price */}
                 <div className="p-3 sm:p-3.5 flex flex-col flex-1">
                   {/* Category / Subtitle */}
                   <span className="text-[11px] text-[#6a5b60] font-medium uppercase tracking-wider line-clamp-1 mb-1">
@@ -172,20 +159,23 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                   {/* Product Title */}
                   <Link
                     href={`/product/${p.slug}`}
-                    className="font-medium text-xs sm:text-sm text-[#231a1d] group-hover:text-[#7a1c3b] line-clamp-2 leading-snug transition-colors mb-2"
+                    className="font-medium text-xs sm:text-sm text-[#231a1d] group-hover:text-[#7a1c3b] line-clamp-2 leading-snug transition-colors mb-1.5"
                   >
                     {p.name}
                   </Link>
 
-                  {/* Rating */}
-                  <div className="flex items-center gap-1 mb-2 text-[#b98a2e]">
-                    <div className="flex">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-[#b98a2e] text-[#b98a2e]" />
-                      ))}
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#6a5b60] tabular-nums">
-                      4.9 ({18 + (p.name.length * 3)})
+                  {/* Stock Condition Pill */}
+                  <div className="mb-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        stockCondition.status === 'out_of_stock'
+                          ? 'bg-rose-50 text-[#B3261E] border-rose-200'
+                          : stockCondition.status === 'limited_stock'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {stockCondition.label}
                     </span>
                   </div>
 

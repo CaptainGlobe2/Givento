@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Heart, Star } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { Product, Category } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
-import { db } from '../lib/database';
+import { db, getStockCondition } from '../lib/database';
 import { CategoryArt } from './PrototypeArt';
 import { useWishlist } from '../context/WishlistContext';
 
@@ -206,8 +206,7 @@ export default function ProductSection({
                   p.images[0].startsWith('data:image') ||
                   (!p.images[0].endsWith('.svg') && p.images[0] !== '/images/sunflower-bouquet.svg'));
 
-              // Review count based on item
-              const reviewCount = 28 + ((p.id.charCodeAt(p.id.length - 1) * 3) % 25);
+              const stockCondition = getStockCondition(p);
 
               return (
                 <Link
@@ -254,13 +253,33 @@ export default function ProductSection({
                     )}
                   </div>
 
-                  {/* Product Title (Clean, Prominent, Matching Reference) */}
-                  <h3 className="text-sm sm:text-base font-medium text-[#1c1917] truncate mb-1 group-hover:text-[#7a1c3b] transition-colors">
+                  {/* Product Category */}
+                  <div className="text-[10px] text-[#8C827A] uppercase font-semibold tracking-wider truncate mb-0.5">
+                    {p.categoryName || p.realmName || 'Handcrafted'}
+                  </div>
+
+                  {/* Product Title */}
+                  <h3 className="font-heading font-normal text-sm sm:text-base text-[#1c1917] truncate mb-1 group-hover:text-[#7a1c3b] transition-colors">
                     {p.name}
                   </h3>
 
+                  {/* Product Stock Condition */}
+                  <div className="mb-1.5">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        stockCondition.status === 'out_of_stock'
+                          ? 'bg-rose-50 text-[#B3261E] border-rose-200'
+                          : stockCondition.status === 'limited_stock'
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {stockCondition.label}
+                    </span>
+                  </div>
+
                   {/* Price */}
-                  <div className="text-base sm:text-lg font-bold text-[#1c1917] mb-1.5 tabular-nums">
+                  <div className="text-base sm:text-lg font-bold text-[#1c1917] mt-auto tabular-nums">
                     {p.price == null || p.priceType === 'on_request' ? (
                       <span className="text-xs font-normal text-[#78716c]">Price on chat</span>
                     ) : (
@@ -271,21 +290,6 @@ export default function ProductSection({
                         ₹{p.price.toLocaleString('en-IN')}
                       </>
                     )}
-                  </div>
-
-                  {/* 5 Amber/Gold Rating Stars & Review Count (Matching Reference: ★★★★★ (31)) */}
-                  <div className="flex items-center gap-1 text-[#C59A34] text-xs font-medium mt-auto">
-                    <div className="flex gap-0.5">
-                      {[...Array(5)].map((_, starIdx) => (
-                        <Star
-                          key={starIdx}
-                          className="w-3.5 h-3.5 fill-[#C59A34] text-[#C59A34]"
-                        />
-                      ))}
-                    </div>
-                    <span className="text-[#78716c] font-normal ml-1 tabular-nums">
-                      ({reviewCount})
-                    </span>
                   </div>
                 </Link>
               );

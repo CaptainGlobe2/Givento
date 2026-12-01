@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Heart,
-  Star,
   ShoppingBag,
   ArrowLeft,
   SlidersHorizontal,
@@ -16,12 +15,20 @@ import {
   Check,
   ChevronRight,
   ChevronDown,
+  Minus,
+  Plus,
 } from 'lucide-react';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
 import { Product, Category } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../../../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
+import {
+  db,
+  getAvailableStock,
+  getStockCondition,
+  isProductOutOfStock,
+  subscribeStoreUpdates,
+} from '../../../lib/database';
 import { useWebsiteImages } from '../../../hooks/useWebsiteImages';
 import { resolveWebsiteImage } from '../../../lib/websiteImages';
 import { useWishlist } from '../../../context/WishlistContext';
@@ -50,10 +57,11 @@ export default function CategoryPageClient({
   );
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>(initialSearch);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc'>('featured');
   const [isSortOpen, setIsSortOpen] = useState(false);
   const sortDropdownRef = React.useRef<HTMLDivElement>(null);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
+  const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
 
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { addToBasket } = useBasket();
@@ -188,20 +196,29 @@ export default function CategoryPageClient({
         return list.sort((a, b) => (a.price ?? a.priceFrom ?? 0) - (b.price ?? b.priceFrom ?? 0));
       case 'price-desc':
         return list.sort((a, b) => (b.price ?? b.priceFrom ?? 0) - (a.price ?? a.priceFrom ?? 0));
-      case 'rating':
-        return list.sort((a, b) => (b.rating ?? 5) - (a.rating ?? 5));
       case 'featured':
       default:
         return list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
     }
   }, [categoryProducts, sortBy]);
 
-  // Quick 1-tap add to cart handler
-  const handleAddToCart = (product: Product, e: React.MouseEvent) => {
+  const adjustCardQuantity = (product: Product, delta: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const maxStock = Math.max(1, getAvailableStock(product));
+    setCardQuantities((prev) => {
+      const current = prev[product.id] ?? 1;
+      const next = Math.min(maxStock, Math.max(1, current + delta));
+      return { ...prev, [product.id]: next };
+    });
+  };
+
+  // Add selected quantity to cart handler
+  const handleAddToCart = (product: Product, qty: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (isProductOutOfStock(product)) return;
-    const added = addToBasket(product, 1);
+    const added = addToBasket(product, qty);
     if (!added) return;
     setAddedProductId(product.id);
     setTimeout(() => {
@@ -314,7 +331,6 @@ export default function CategoryPageClient({
                   {sortBy === 'featured' && 'Featured'}
                   {sortBy === 'price-asc' && 'Price: Low to High'}
                   {sortBy === 'price-desc' && 'Price: High to Low'}
-                  {sortBy === 'rating' && 'Top Rated'}
                 </span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-200 ${
@@ -340,7 +356,6 @@ export default function CategoryPageClient({
                       { id: 'featured', label: 'Featured' },
                       { id: 'price-asc', label: 'Price: Low to High' },
                       { id: 'price-desc', label: 'Price: High to Low' },
-                      { id: 'rating', label: 'Top Rated' },
                     ] as const).map((option) => {
                       const isSelected = sortBy === option.id;
                       return (
@@ -433,6 +448,8 @@ export default function CategoryPageClient({
               const isAdded = addedProductId === p.id;
               const stock = getAvailableStock(p);
               const outOfStock = isProductOutOfStock(p);
+              const stockCondition = getStockCondition(p);
+              const cardQty = outOfStock ? 0 : Math.min(cardQuantities[p.id] ?? 1, Math.max(1, stock));
               const hasPrice = p.price !== undefined && p.price !== null;
               const priceDisplay = hasPrice
                 ? `₹${p.price}`
@@ -449,7 +466,7 @@ export default function CategoryPageClient({
                   className="group bg-white rounded-2xl sm:rounded-3xl border border-[#EFE8E1] overflow-hidden hover:border-[#DFD5CB] hover:shadow-md transition-all duration-300 flex flex-col justify-between animate-card-rise"
                 >
                   <div>
-                    {/* Image Container with Floating Action Badges */}
+                    {/* Image Container */}
                     <Link href={`/product/${p.slug}`} className="block relative aspect-square bg-[#FAF7F2] overflow-hidden">
                       <img
                         src={mainImage}
@@ -461,27 +478,13 @@ export default function CategoryPageClient({
                         }}
                       />
 
-                      {/* Top Badges */}
-                      <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
-                        {p.badge && (
+                      {p.badge && (
+                        <div className="absolute top-2 left-2 z-10">
                           <span className="px-2 py-0.5 rounded-full bg-[#1C1917]/80 backdrop-blur-xs text-white text-[9px] font-bold tracking-wider uppercase">
                             {p.badge}
                           </span>
-                        )}
-                        {outOfStock ? (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-[#B3261E] border border-rose-200 text-[9px] font-bold">
-                            Out of Stock
-                          </span>
-                        ) : stock <= 5 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-bold">
-                            Only {stock} left
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-[#FBF3E4] text-[#855D10] border border-[#E9DFD0] text-[9px] font-bold">
-                            {stock} in stock
-                          </span>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {/* Wishlist Button */}
                       <button
@@ -502,40 +505,38 @@ export default function CategoryPageClient({
                       </button>
                     </Link>
 
-                    {/* Card Body */}
-                    <div className="p-3.5 sm:p-4">
-                      {/* Subcategory / Realm tag */}
-                      <div className="text-[10px] text-[#8C827A] uppercase font-semibold tracking-wider mb-1 truncate">
+                    {/* Card Body: Category -> Name -> Stock Condition -> Price */}
+                    <div className="p-3 sm:p-4 pb-2 space-y-1.5">
+                      {/* 1. Product Category */}
+                      <div className="text-[10px] font-body text-[#8C827A] uppercase font-semibold tracking-wider truncate">
                         {p.subcategoryName || p.categoryName || currentCategory?.name || 'Handcrafted'}
                       </div>
 
-                      {/* Product Name */}
-                      <Link href={`/product/${p.slug}`}>
-                        <h3 className="font-sans font-semibold text-xs sm:text-sm text-[#1C1917] group-hover:text-[#7A1C3B] transition-colors line-clamp-1 mb-1">
+                      {/* 2. Product Name */}
+                      <Link href={`/product/${p.slug}`} className="block">
+                        <h3 className="font-heading font-normal text-sm sm:text-base text-[#1C1917] group-hover:text-[#7A1C3B] transition-colors line-clamp-1">
                           {p.name}
                         </h3>
                       </Link>
 
-                      {/* Rating Stars */}
-                      <div className="flex items-center gap-1 mb-2">
-                        <div className="flex items-center text-amber-500">
-                          {[...Array(5)].map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${
-                                i < Math.floor(p.rating || 5) ? 'fill-amber-400 stroke-amber-400' : 'stroke-amber-300'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-[10px] text-[#78716C] tabular-nums">
-                          ({p.reviewCount || 24})
+                      {/* 3. Product Stock Condition */}
+                      <div>
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-body font-bold border ${
+                            stockCondition.status === 'out_of_stock'
+                              ? 'bg-rose-50 text-[#B3261E] border-rose-200'
+                              : stockCondition.status === 'limited_stock'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                          }`}
+                        >
+                          {stockCondition.label}
                         </span>
                       </div>
 
-                      {/* Price Row */}
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-sans font-bold text-sm sm:text-base text-[#1C1917] tabular-nums">
+                      {/* 4. Product Price */}
+                      <div className="flex items-baseline gap-2 pt-0.5">
+                        <span className="font-body font-bold text-sm sm:text-base text-[#1C1917] tabular-nums">
                           {priceDisplay}
                         </span>
                         {p.originalPrice && (
@@ -547,35 +548,61 @@ export default function CategoryPageClient({
                     </div>
                   </div>
 
-                  {/* Card Bottom Actions */}
-                  <div className="p-3.5 sm:p-4 pt-0">
-                    {/* 1-Tap Add to Bag */}
-                    <button
-                      type="button"
-                      disabled={outOfStock}
-                      onClick={(e) => handleAddToCart(p, e)}
-                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-                        outOfStock
-                          ? 'bg-[#E7E5E4] text-[#78716C] cursor-not-allowed'
-                          : isAdded
-                            ? 'bg-[#7A1C3B] text-white shadow-2xs active:scale-95 cursor-pointer'
-                            : 'bg-[#7A1C3B] hover:bg-[#5a1230] text-white shadow-xs active:scale-95 cursor-pointer'
-                      }`}
-                    >
-                      {outOfStock ? (
-                        <span>Out of Stock</span>
-                      ) : isAdded ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Added to Bag!</span>
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingBag className="w-3.5 h-3.5" />
-                          <span>Add to Bag</span>
-                        </>
-                      )}
-                    </button>
+                  {/* 5. Quantity Stepper + Add Button */}
+                  <div className="p-3 sm:p-4 pt-1">
+                    {outOfStock ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-[#E7E5E4] text-[#78716C] cursor-not-allowed flex items-center justify-center"
+                      >
+                        Out of Stock
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5 sm:gap-2">
+                        <div className="inline-flex items-center border border-[#EFE8E1] rounded-xl bg-[#FAF7F2] h-9 px-0.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={cardQty <= 1}
+                            onClick={(e) => adjustCardQuantity(p, -1, e)}
+                            aria-label={`Decrease quantity for ${p.name}`}
+                            className="w-6 h-7 rounded-lg flex items-center justify-center text-[#1C1917] hover:bg-white disabled:opacity-40 cursor-pointer transition"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="px-1.5 min-w-[20px] text-center font-body font-bold text-xs text-[#1C1917] tabular-nums">
+                            {cardQty}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={cardQty >= stock}
+                            onClick={(e) => adjustCardQuantity(p, 1, e)}
+                            aria-label={`Increase quantity for ${p.name}`}
+                            className="w-6 h-7 rounded-lg flex items-center justify-center text-[#1C1917] hover:bg-white disabled:opacity-40 cursor-pointer transition"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => handleAddToCart(p, cardQty, e)}
+                          className="flex-1 h-9 px-2.5 rounded-xl text-xs font-bold bg-[#7A1C3B] hover:bg-[#5a1230] text-white shadow-xs active:scale-95 transition-all flex items-center justify-center gap-1 cursor-pointer"
+                        >
+                          {isAdded ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Added</span>
+                            </>
+                          ) : (
+                            <>
+                              <ShoppingBag className="w-3.5 h-3.5" />
+                              <span>Add</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
