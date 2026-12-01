@@ -242,9 +242,6 @@ export default function AdminDashboard() {
   const [newProductCustomNotesEnabled, setNewProductCustomNotesEnabled] = useState(false);
   const [newProductBadge, setNewProductBadge] = useState('New');
   const [newProductImage, setNewProductImage] = useState('');
-  const [newProductBouquetEnabled, setNewProductBouquetEnabled] = useState(false);
-  const [newProductBouquetPrice, setNewProductBouquetPrice] = useState<number | ''>(35);
-  const [newProductBouquetGroup, setNewProductBouquetGroup] = useState<'choc' | 'photo' | 'flower' | 'jewel' | 'more'>('more');
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -258,9 +255,6 @@ export default function AdminDashboard() {
   const [editProductCustomNotesEnabled, setEditProductCustomNotesEnabled] = useState(false);
   const [editProductBadge, setEditProductBadge] = useState('');
   const [editProductImage, setEditProductImage] = useState('');
-  const [editProductBouquetEnabled, setEditProductBouquetEnabled] = useState(false);
-  const [editProductBouquetPrice, setEditProductBouquetPrice] = useState<number | ''>(35);
-  const [editProductBouquetGroup, setEditProductBouquetGroup] = useState<'choc' | 'photo' | 'flower' | 'jewel' | 'more'>('more');
 
   // Category Management State
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
@@ -534,9 +528,6 @@ export default function AdminDashboard() {
         badge: newProductBadge.trim() || undefined,
         images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
         featured: true,
-        bouquetEnabled: newProductBouquetEnabled,
-        bouquetPrice: newProductBouquetEnabled && newProductBouquetPrice ? Number(newProductBouquetPrice) : undefined,
-        bouquetGroup: newProductBouquetEnabled ? newProductBouquetGroup : undefined,
       });
       setIsNewProductOpen(false);
       setNewProductName('');
@@ -548,7 +539,6 @@ export default function AdminDashboard() {
       setNewProductOriginalPrice('');
       setNewProductBadge('New');
       setNewProductImage('');
-      setNewProductBouquetEnabled(false);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create product.');
@@ -567,9 +557,6 @@ export default function AdminDashboard() {
     setEditProductCustomNotesEnabled(Boolean(p.isPersonalised));
     setEditProductBadge(p.badge || '');
     setEditProductImage(p.images?.[0] || '/images/sunflower-bouquet.svg');
-    setEditProductBouquetEnabled(!!p.bouquetEnabled);
-    setEditProductBouquetPrice(p.bouquetPrice ?? 35);
-    setEditProductBouquetGroup(p.bouquetGroup || 'more');
   };
 
   const handleSaveEditProduct = async (e: React.FormEvent) => {
@@ -600,9 +587,6 @@ export default function AdminDashboard() {
         isPersonalised: editProductCustomNotesEnabled,
         badge: editProductBadge.trim() || undefined,
         images: [editProductImage.trim()],
-        bouquetEnabled: editProductBouquetEnabled,
-        bouquetPrice: editProductBouquetEnabled && editProductBouquetPrice ? Number(editProductBouquetPrice) : undefined,
-        bouquetGroup: editProductBouquetEnabled ? editProductBouquetGroup : undefined,
       });
       setEditingProduct(null);
       await loadAllData();
@@ -5205,47 +5189,6 @@ export default function AdminDashboard() {
                 label="Product Image"
               />
 
-              {/* Bouquet Integration */}
-              <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#1c1917]">
-                  <input
-                    type="checkbox"
-                    checked={newProductBouquetEnabled}
-                    onChange={(e) => setNewProductBouquetEnabled(e.target.checked)}
-                    className="rounded text-[#7a1c3b]"
-                  />
-                  <span>Can go in a bouquet 💐</span>
-                </label>
-
-                {newProductBouquetEnabled && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <div>
-                      <label className="block text-[10px] text-[#78716c] font-semibold">Bouquet Price (₹)</label>
-                      <input
-                        type="number"
-                        value={newProductBouquetPrice}
-                        onChange={(e) => setNewProductBouquetPrice(e.target.value ? Number(e.target.value) : '')}
-                        className="w-full px-2 py-1 border border-[#EFE8E1] rounded text-xs bg-white tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-[#78716c] font-semibold">Bouquet Group</label>
-                      <select
-                        value={newProductBouquetGroup}
-                        onChange={(e) => setNewProductBouquetGroup(e.target.value as BouquetGroup)}
-                        className="w-full px-2 py-1 border border-[#EFE8E1] rounded text-xs bg-white"
-                      >
-                        <option value="choc">Chocolates</option>
-                        <option value="photo">Photos</option>
-                        <option value="flower">Flowers</option>
-                        <option value="jewel">Bracelets &amp; Chains</option>
-                        <option value="more">More Treats</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               <button
                 type="submit"
                 className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-sm rounded-lg shadow-xs transition mt-4"
@@ -5434,47 +5377,6 @@ export default function AdminDashboard() {
                 onChange={setEditProductImage}
                 label="Product Image"
               />
-
-              {/* Bouquet Integration */}
-              <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
-                <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#1c1917]">
-                  <input
-                    type="checkbox"
-                    checked={editProductBouquetEnabled}
-                    onChange={(e) => setEditProductBouquetEnabled(e.target.checked)}
-                    className="rounded text-[#7a1c3b]"
-                  />
-                  <span>Can go in a bouquet 💐</span>
-                </label>
-
-                {editProductBouquetEnabled && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <div>
-                      <label className="block text-[10px] text-[#78716c] font-semibold">Bouquet Price (₹)</label>
-                      <input
-                        type="number"
-                        value={editProductBouquetPrice}
-                        onChange={(e) => setEditProductBouquetPrice(e.target.value ? Number(e.target.value) : '')}
-                        className="w-full px-2 py-1 border border-[#EFE8E1] rounded text-xs bg-white tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-[#78716c] font-semibold">Bouquet Group</label>
-                      <select
-                        value={editProductBouquetGroup}
-                        onChange={(e) => setEditProductBouquetGroup(e.target.value as BouquetGroup)}
-                        className="w-full px-2 py-1 border border-[#EFE8E1] rounded text-xs bg-white"
-                      >
-                        <option value="choc">Chocolates</option>
-                        <option value="photo">Photos</option>
-                        <option value="flower">Flowers</option>
-                        <option value="jewel">Bracelets &amp; Chains</option>
-                        <option value="more">More Treats</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-              </div>
 
               <div className="flex gap-2 pt-2">
                 <button
