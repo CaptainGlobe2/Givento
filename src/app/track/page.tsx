@@ -7,6 +7,8 @@ import { db, AdminOrder, subscribeStoreUpdates } from '../../lib/database';
 import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { useWebsiteImages } from '../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
   Package,
   Search,
@@ -26,6 +28,9 @@ import {
 export default function OrdersTrackPage() {
   const router = useRouter();
   const { customerEmail, customerPhone } = useAuth();
+  const websiteImages = useWebsiteImages();
+  const orderFallback = resolveWebsiteImage(websiteImages, 'other.orderFallback');
+  const catalogFallback = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -405,9 +410,7 @@ export default function OrdersTrackPage() {
 
                     <div className="space-y-2.5">
                       {order.items.map((it, idx) => {
-                        const itemImage =
-                          it.image ||
-                          'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=400&q=80';
+                        const itemImage = it.image || orderFallback;
                         const itemTotal = it.price * it.quantity;
 
                         return (
@@ -422,8 +425,7 @@ export default function OrdersTrackPage() {
                                 alt={it.productName}
                                 className="w-full h-full object-cover"
                                 onError={(e) => {
-                                  (e.target as HTMLImageElement).src =
-                                    'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=400&q=80';
+                                  (e.target as HTMLImageElement).src = catalogFallback;
                                 }}
                               />
                             </div>

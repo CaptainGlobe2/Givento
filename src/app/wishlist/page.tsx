@@ -6,12 +6,16 @@ import { useWishlist } from '../../context/WishlistContext';
 import { useBasket } from '../../context/BasketContext';
 import { useAuth } from '../../context/AuthContext';
 import Navbar from '../../components/Navbar';
+import { useWebsiteImages } from '../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../lib/websiteImages';
 import { Heart, ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 
 export default function WishlistPage() {
   const { user, requireAuth } = useAuth();
   const { wishlist, removeFromWishlist } = useWishlist();
   const { addToBasket } = useBasket();
+  const websiteImages = useWebsiteImages();
+  const fallbackImage = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
   const [movedProductName, setMovedProductName] = useState<string | null>(null);
 
   const handleMoveToBag = (product: (typeof wishlist)[number]) => {
@@ -132,9 +136,7 @@ export default function WishlistPage() {
                   ? `from ₹${product.priceFrom.toLocaleString('en-IN')}`
                   : 'Price on chat';
 
-              const mainImage =
-                product.images?.[0] ||
-                'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
+              const mainImage = product.images?.[0] || fallbackImage;
 
               return (
                 <div

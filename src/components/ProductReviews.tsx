@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { Star, Upload, CheckCircle2, MessageSquare } from 'lucide-react';
+import { useWebsiteImages } from '../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../lib/websiteImages';
 
 interface ReviewItem {
   id: string;
@@ -37,6 +39,7 @@ const INITIAL_PRODUCT_REVIEWS: ReviewItem[] = [
 ];
 
 export default function ProductReviews({ productName }: { productName: string }) {
+  const websiteImages = useWebsiteImages();
   const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_PRODUCT_REVIEWS);
   const [showForm, setShowForm] = useState(false);
   const [rating, setRating] = useState(5);
@@ -241,11 +244,19 @@ export default function ProductReviews({ productName }: { productName: string })
                 <span className="text-[11px] text-[#8C827A] ml-1.5">· {rev.city}</span>
               </div>
 
-              {rev.photoUrl && (
-                <div className="w-9 h-9 relative rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] overflow-hidden shrink-0">
-                  <img src={rev.photoUrl} alt="Customer photo" className="w-full h-full object-cover" />
-                </div>
-              )}
+              {(() => {
+                const resolvedPhoto =
+                  rev.id === 'pr-1'
+                    ? resolveWebsiteImage(websiteImages, 'other.reviewSample1', rev.photoUrl)
+                    : rev.id === 'pr-2'
+                      ? resolveWebsiteImage(websiteImages, 'other.reviewSample2', rev.photoUrl)
+                      : rev.photoUrl;
+                return resolvedPhoto ? (
+                  <div className="w-9 h-9 relative rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] overflow-hidden shrink-0">
+                    <img src={resolvedPhoto} alt="Customer photo" className="w-full h-full object-cover" />
+                  </div>
+                ) : null;
+              })()}
             </div>
           </div>
         ))}

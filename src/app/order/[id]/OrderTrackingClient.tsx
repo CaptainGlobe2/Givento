@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { db, AdminOrder, subscribeStoreUpdates } from '../../../lib/database';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
+import { useWebsiteImages } from '../../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../../lib/websiteImages';
 import {
   CheckCircle2,
   Clock,
@@ -23,6 +25,8 @@ export default function OrderTrackingClient({
   paramsPromise: Promise<{ id: string }>;
 }) {
   const { id: orderId } = use(paramsPromise);
+  const websiteImages = useWebsiteImages();
+  const catalogFallback = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -279,8 +283,7 @@ export default function OrderTrackingClient({
                         alt={it.productName}
                         className="w-12 h-12 rounded-lg object-cover bg-white border border-[#EFE8E1] shrink-0"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=400&q=80';
+                          (e.target as HTMLImageElement).src = catalogFallback;
                         }}
                       />
                     ) : (

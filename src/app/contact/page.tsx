@@ -4,9 +4,12 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { useWebsiteImages } from '../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../lib/websiteImages';
 import { MapPin, Phone, ArrowLeft, Send, Mail, CheckCircle2 } from 'lucide-react';
 
 export default function ContactPage() {
+  const websiteImages = useWebsiteImages();
   const [name, setName] = useState('');
   const [phoneOrEmail, setPhoneOrEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -49,8 +52,7 @@ export default function ContactPage() {
         <div
           className="absolute inset-0 bg-cover bg-center opacity-25 mix-blend-luminosity scale-105"
           style={{
-            backgroundImage:
-              'url(https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1600&q=80)',
+            backgroundImage: `url(${resolveWebsiteImage(websiteImages, 'contact.heroBg')})`,
           }}
           aria-hidden="true"
         />

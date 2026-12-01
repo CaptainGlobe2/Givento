@@ -19,9 +19,6 @@ import {
   Heart,
   ShoppingBag,
   Sparkles,
-  ShieldCheck,
-  Truck,
-  CheckCircle2,
   ZoomIn,
   X,
   Upload,
@@ -252,15 +249,15 @@ export default function ProductDetailClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#1C1917] font-sans selection:bg-[#F6E9EE] selection:text-[#7A1C3B] pb-28">
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#1C1917] font-body selection:bg-[#F6E9EE] selection:text-[#7A1C3B] pb-28">
       <Navbar />
 
-      <main className="flex-1 max-w-xl mx-auto w-full px-0 sm:px-4 sm:py-6">
-        {/* Top Product Hero Showcase */}
+      <main className="flex-1 max-w-2xl mx-auto w-full px-0 sm:px-6 sm:py-6">
+        {/* Top Product Hero Showcase — Full-Frame Complete View */}
         <div
           onTouchStart={handleGalleryTouchStart}
           onTouchEnd={handleGalleryTouchEnd}
-          className="relative w-full bg-[#F2ECE6] sm:rounded-3xl overflow-hidden aspect-[4/4.5] sm:aspect-square flex items-center justify-center touch-pan-y"
+          className="relative w-full bg-[#F7F3EE] sm:rounded-3xl overflow-hidden touch-pan-y"
         >
           {/* Floating Top Navigation Header Buttons */}
           <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
@@ -304,7 +301,11 @@ export default function ProductDetailClient({
           {/* Hero Visual */}
           <div
             onClick={() => setIsZoomOpen(true)}
-            className="w-full h-full flex items-center justify-center p-8 sm:p-12 cursor-zoom-in group"
+            className={`w-full cursor-zoom-in group ${
+              hasUploadedPhoto && currentImage
+                ? 'block'
+                : 'aspect-[4/3] flex items-center justify-center p-8 sm:p-10'
+            }`}
           >
             {hasUploadedPhoto && currentImage ? (
               <img
@@ -315,7 +316,7 @@ export default function ProductDetailClient({
                   target.onerror = null;
                   target.src = '/images/sunflower-bouquet.svg';
                 }}
-                className="max-w-full max-h-full object-contain drop-shadow-md transition-transform duration-500 group-hover:scale-105"
+                className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]"
               />
             ) : (
               <div className="w-64 h-64 sm:w-72 sm:h-72 transition-transform duration-500 group-hover:scale-105">
@@ -328,7 +329,7 @@ export default function ProductDetailClient({
           <button
             type="button"
             onClick={() => setIsZoomOpen(true)}
-            className="absolute bottom-10 right-4 z-10 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-[#EFE8E1] text-[#1C1917] hover:text-[#7A1C3B] text-xs font-medium flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
+            className="absolute bottom-8 right-4 z-10 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-[#EFE8E1] text-[#1C1917] hover:text-[#7A1C3B] text-xs font-medium flex items-center gap-1.5 shadow-xs active:scale-95 transition-all cursor-pointer"
           >
             <ZoomIn className="w-3.5 h-3.5" />
             <span>Zoom</span>
@@ -336,7 +337,7 @@ export default function ProductDetailClient({
 
           {/* Multiple Images Dots indicator */}
           {product.images && product.images.length > 1 && (
-            <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-black/20 backdrop-blur-xs px-2.5 py-1 rounded-full">
+            <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-black/25 backdrop-blur-xs px-2.5 py-1 rounded-full">
               {product.images.map((_, idx) => (
                 <button
                   key={idx}
@@ -639,26 +640,6 @@ export default function ProductDetailClient({
               ✓ Added to your cart!
             </div>
           )}
-
-          {/* Trust Guarantees */}
-          <div className="grid grid-cols-2 gap-3 pt-5 border-t border-[#EFE8E1]">
-            <div className="flex items-center gap-2 text-xs text-[#78716C] font-medium">
-              <Truck className="w-4 h-4 text-[#7A1C3B] flex-shrink-0" />
-              <span>Pan-India express delivery</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#78716C] font-medium">
-              <ShieldCheck className="w-4 h-4 text-[#7A1C3B] flex-shrink-0" />
-              <span>Handcrafted quality guarantee</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#78716C] font-medium">
-              <Sparkles className="w-4 h-4 text-[#7A1C3B] flex-shrink-0" />
-              <span>Bespoke custom finishes</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#78716C] font-medium">
-              <CheckCircle2 className="w-4 h-4 text-[#7A1C3B] flex-shrink-0" />
-              <span>Confirmed directly on chat</span>
-            </div>
-          </div>
         </div>
 
         {/* Extended Product Story & Reviews */}

@@ -157,6 +157,27 @@
   animation: giventoCardRise 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+@keyframes giventoReviewsMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.givento-reviews-track {
+  display: flex;
+  width: max-content;
+  animation: giventoReviewsMarquee 42s linear infinite;
+  will-change: transform;
+}
+
+.givento-reviews-viewport:hover .givento-reviews-track,
+.givento-reviews-viewport:active .givento-reviews-track {
+  animation-play-state: paused;
+}
+
 .givento-foil-light {
   color: #ffffff;
 }
@@ -243,7 +264,8 @@
   font-family: var(--font-handwriting);
 }
 
-.font-body {
+.font-body,
+.font-sans {
   font-family: var(--font-body);
 }
 

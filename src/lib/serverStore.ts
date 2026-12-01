@@ -192,6 +192,7 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       builderSettings: { ...base.settings.builderSettings },
       aiAssistantInstructions: base.settings.aiAssistantInstructions,
       aiAssistantGuidelines: base.settings.aiAssistantGuidelines,
+      websiteImages: base.settings.websiteImages ? { ...base.settings.websiteImages } : {},
     },
   };
 

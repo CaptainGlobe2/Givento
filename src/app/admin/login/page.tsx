@@ -3,11 +3,14 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import { Lock, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
+import { useWebsiteImages } from '../../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../../lib/websiteImages';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const websiteImages = useWebsiteImages();
+  const brandLogoUrl = resolveWebsiteImage(websiteImages, 'other.brandLogo', '/images/givento-logo.png');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,13 +59,10 @@ export default function AdminLoginPage() {
       <div className="relative bg-white border border-[#EFE8E1] rounded-3xl p-8 max-w-sm w-full shadow-lg overflow-hidden">
         <div className="text-center space-y-3 pt-2">
           <div className="relative w-16 h-16 rounded-2xl border border-[#EFE8E1] shadow-2xs overflow-hidden bg-[#FAF7F2] mx-auto p-1">
-            <Image
-              src="/images/givento-logo.png"
+            <img
+              src={brandLogoUrl}
               alt="Givento.in Logo"
-              width={64}
-              height={64}
               className="w-full h-full object-cover rounded-xl"
-              priority
             />
           </div>
 

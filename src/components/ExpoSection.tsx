@@ -21,7 +21,7 @@ export default function ExpoSection() {
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
               Meet Us at Local Expos
             </h2>
-            <p className="font-sans text-xs sm:text-sm text-[#78716C] mt-1 max-w-xl">
+            <p className="font-body text-xs sm:text-sm text-[#78716C] mt-1 max-w-xl">
               We love setting up pop-up studio stalls at community fairs and exhibitions across Tamil Nadu so you can touch the petals, try on jewellery, and see custom frames in person.
             </p>
           </div>

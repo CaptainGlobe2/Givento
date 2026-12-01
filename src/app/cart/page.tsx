@@ -25,52 +25,8 @@ import {
   Feather,
   Truck,
   Lock,
-  Check,
   CreditCard,
 } from 'lucide-react';
-
-// Curated 1-tap add-on items
-const FINISHING_TOUCHES: Array<{
-  id: string;
-  name: string;
-  subtitle: string;
-  badge: string;
-  price: number;
-  image: string;
-}> = [
-  {
-    id: 'addon-pouch',
-    name: 'Velvet Jewellery Pouch',
-    subtitle: 'Anti-tarnish lining',
-    badge: 'Cute',
-    price: 49,
-    image: 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'addon-polaroid',
-    name: 'Mini Polaroid Memory Print',
-    subtitle: 'Fuji Instax Glossy',
-    badge: 'Custom',
-    price: 39,
-    image: 'https://images.unsplash.com/photo-1526047932273-341f2a7631f9?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'addon-clip',
-    name: 'Crochet Flower Hair Clip',
-    subtitle: 'Hand-knitted blossom',
-    badge: 'Handmade',
-    price: 79,
-    image: 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    id: 'addon-charm',
-    name: 'Resin Gold Flake Charm',
-    subtitle: '24k gold leaf & pearl',
-    badge: 'Artisan',
-    price: 99,
-    image: 'https://images.unsplash.com/photo-1611591475155-4284ec28d351?auto=format&fit=crop&w=400&q=80',
-  },
-];
 
 export default function CartPage() {
   const {
@@ -85,7 +41,6 @@ export default function CartPage() {
     setGiftNote,
     giftWrapFee,
     itemCount,
-    addToBasket,
   } = useBasket();
 
   const { addToWishlist } = useWishlist();
@@ -158,7 +113,6 @@ export default function CartPage() {
   const [couponError, setCouponError] = useState('');
   const [couponSuccess, setCouponSuccess] = useState('');
   const [savedAllNotice, setSavedAllNotice] = useState(false);
-  const [addedAddonIds, setAddedAddonIds] = useState<Record<string, boolean>>({});
 
   // Free delivery threshold (from live Admin settings)
   const FREE_SHIPPING_THRESHOLD = deliveryRules.freeThreshold;
@@ -255,28 +209,6 @@ export default function CartPage() {
     setAppliedCoupon(null);
     setCouponError('');
     setCouponSuccess('');
-  };
-
-  // Add-on instant 1-tap add handler
-  const handleAddFinishingTouch = (addon: typeof FINISHING_TOUCHES[0]) => {
-    const productObj: Product = {
-      id: addon.id,
-      name: addon.name,
-      slug: addon.id,
-      realmId: 'accessories',
-      realmName: 'Accessories',
-      priceType: 'fixed',
-      price: addon.price,
-      shortDescription: addon.subtitle,
-      description: addon.subtitle,
-      images: [addon.image],
-      inStock: true,
-    };
-    addToBasket(productObj, 1);
-    setAddedAddonIds((prev) => ({ ...prev, [addon.id]: true }));
-    setTimeout(() => {
-      setAddedAddonIds((prev) => ({ ...prev, [addon.id]: false }));
-    }, 1500);
   };
 
   // Save all items to wishlist
@@ -701,123 +633,26 @@ export default function CartPage() {
             </div>
 
             {giftWrap && (
-              <div className="pt-2 space-y-3 border-t border-[#EFE8E1] animate-in fade-in duration-200">
-                <div className="bg-[#FAF7F2] rounded-2xl p-3 border border-[#EFE8E1] flex gap-3 items-center">
-                  <div className="w-14 h-14 rounded-xl bg-white overflow-hidden shrink-0 border border-[#EFE8E1]">
-                    <img
-                      src="https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=300&q=80"
-                      alt="Gift presentation"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="text-[11px] text-[#57534E] space-y-0.5">
-                    <div className="font-bold text-[#1C1917]">Included in Deluxe Hamper:</div>
-                    <div>• Rigid blush gift box with metallic gold foil logo</div>
-                    <div>• Dried natural floral sprig &amp; satin silk ribbon</div>
-                    <div>• Wax-sealed handmade calligraphy envelope</div>
-                  </div>
+              <div className="pt-2.5 border-t border-[#EFE8E1] space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <label htmlFor="calligraphyNote" className="font-semibold text-[#1C1917]">
+                    Calligraphy Message Note
+                  </label>
+                  <span className="text-[10px] text-[#8C827A] tabular-nums">
+                    {giftNote.length} / 150
+                  </span>
                 </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor="calligraphyNote" className="font-semibold text-[#1C1917] flex items-center gap-1.5">
-                      <span>✍️ Calligraphy Message Note</span>
-                    </label>
-                    <span className="text-[10px] text-[#8C827A] tabular-nums">
-                      {giftNote.length} / 150
-                    </span>
-                  </div>
-                  <textarea
-                    id="calligraphyNote"
-                    rows={2}
-                    maxLength={150}
-                    value={giftNote}
-                    onChange={(e) => setGiftNote(e.target.value)}
-                    placeholder="Write a personal note for our studio card (e.g. Happy Nikah! Wishing you endless joy ✨)"
-                    className="w-full text-xs p-3 rounded-2xl border border-[#EFE8E1] bg-[#FAF7F2] focus:outline-none focus:ring-2 focus:ring-[#7A1C3B]/20 text-[#1C1917] resize-none leading-relaxed placeholder-[#A39992]"
-                  />
-                </div>
+                <input
+                  id="calligraphyNote"
+                  type="text"
+                  maxLength={150}
+                  value={giftNote}
+                  onChange={(e) => setGiftNote(e.target.value)}
+                  placeholder="Optional note for our wax-sealed card..."
+                  className="w-full text-xs px-3 py-2 rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] focus:outline-none focus:ring-2 focus:ring-[#7A1C3B]/20 text-[#1C1917] placeholder-[#A39992]"
+                />
               </div>
             )}
-          </section>
-        )}
-
-        {/* 6. Sweet Finishing Touches 1-Tap Add */}
-        {items.length > 0 && (
-          <section aria-label="Finishing touches add-ons" className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="font-heading font-normal text-base sm:text-lg text-[#1C1917] flex items-center gap-1.5">
-                <span>🪄 Sweet Finishing Touches</span>
-              </h3>
-              <span className="text-[10px] font-bold text-[#7A1C3B] uppercase tracking-wide">
-                1-tap add
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-              {FINISHING_TOUCHES.map((touch, idx) => {
-                const isAdded = addedAddonIds[touch.id];
-                return (
-                  <div
-                    key={touch.id}
-                    style={{ animationDelay: `${idx * 45}ms` }}
-                    className="bg-white rounded-3xl p-3 border border-[#EFE8E1] shadow-xs flex flex-col justify-between hover:border-[#DFD5CB] active:scale-[0.98] transition-all animate-card-rise"
-                  >
-                    <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-[#FAF7F2] mb-2 border border-[#EFE8E1]">
-                      <img
-                        src={touch.image}
-                        alt={touch.name}
-                        onError={(e) => {
-                          const target = e.target as HTMLImageElement;
-                          target.onerror = null;
-                          target.src = '/images/gift-for-her.svg';
-                        }}
-                        className="w-full h-full object-cover"
-                      />
-                      <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-white/95 text-[9px] font-bold text-[#7A1C3B] shadow-2xs">
-                        {touch.badge}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h4 className="font-semibold text-xs text-[#1C1917] line-clamp-1 leading-snug">
-                        {touch.name}
-                      </h4>
-                      <p className="text-[10px] text-[#8C827A] line-clamp-1 mt-0.5">
-                        {touch.subtitle}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between mt-2 pt-1 border-t border-[#FAF2EB]">
-                      <span className="font-sans font-bold text-xs sm:text-sm text-[#1C1917]">
-                        ₹{touch.price}
-                      </span>
-
-                      <button
-                        type="button"
-                        onClick={() => handleAddFinishingTouch(touch)}
-                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold transition-all cursor-pointer ${isAdded
-                            ? 'bg-[#7A1C3B] text-white shadow-2xs'
-                            : 'bg-[#F6E9EE] text-[#7A1C3B] hover:bg-[#7A1C3B] hover:text-white active:scale-95'
-                          }`}
-                      >
-                        {isAdded ? (
-                          <>
-                            <Check className="w-3 h-3" />
-                            <span>Added</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="w-3 h-3" />
-                            <span>Add</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </section>
         )}
 

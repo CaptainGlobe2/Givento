@@ -4,7 +4,7 @@ import React, { useId } from 'react';
 
 interface BrandWordmarkProps {
   variant?: 'light' | 'dark';
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   className?: string;
 }
 
@@ -16,27 +16,26 @@ export default function BrandWordmark({
   const uid = useId().replace(/:/g, '');
   const isLight = variant === 'light';
   const isSmall = size === 'sm';
+  const isLarge = size === 'lg';
 
   const foilClass = isLight ? 'givento-foil-light' : 'givento-foil-dark';
   const goldFoilClass = isLight ? 'givento-foil-gold-light' : 'givento-foil-gold-dark';
-  const goldMain = isLight ? '#F7D983' : '#B98A2E';
-  const goldSoft = isLight ? '#FFF4D2' : '#7A1C3B';
+  const goldAccent = isLight ? '#F7D983' : '#B98A2E';
+  const sealFill = isLight ? 'rgba(247, 217, 131, 0.14)' : 'rgba(122, 28, 59, 0.08)';
+  const sealStroke = isLight ? 'rgba(247, 217, 131, 0.55)' : 'rgba(185, 138, 46, 0.5)';
 
-  const crescentGradId = `givento-crescent-${uid}`;
-  const arcGradId = `givento-arc-${uid}`;
-  const ribbonGradId = `givento-ribbon-${uid}`;
+  const gradId = `givento-crest-${uid}`;
+  const lineGradId = `givento-line-${uid}`;
 
   return (
     <span
-      className={`group relative inline-flex items-baseline select-none leading-none active:scale-95 transition-transform duration-200 font-brand ${
-        isSmall ? 'text-[21px]' : 'text-[22px] sm:text-[27px]'
-      } ${className}`}
+      className={`group relative inline-flex items-center gap-2 select-none leading-none active:scale-[0.97] transition-transform duration-200 ${className}`}
     >
-      {/* Subtle Ambient Candlelight Aura (on burgundy backgrounds) */}
+      {/* Subtle Ambient Aura on dark/burgundy surfaces */}
       {isLight && (
         <span
           aria-hidden="true"
-          className="absolute -inset-x-4 -inset-y-1.5 rounded-full pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity duration-500"
+          className="absolute -inset-x-4 -inset-y-2 rounded-full pointer-events-none opacity-75 group-hover:opacity-100 transition-opacity duration-500"
           style={{
             background:
               'radial-gradient(ellipse at center, rgba(247, 217, 131, 0.16) 0%, rgba(247, 217, 131, 0) 72%)',
@@ -44,135 +43,104 @@ export default function BrandWordmark({
         />
       )}
 
-      {/* Unified Signature Wordmark with Matching-Size .in */}
-      <span className="relative inline-flex items-baseline font-semibold tracking-[0.015em]">
-        {/* Architectural G cradled by a bespoke gold filigree crescent */}
-        <span className="relative inline-block leading-none mr-[0.5px]">
-          <svg
-            viewBox="0 0 28 30"
-            fill="none"
-            aria-hidden="true"
-            className="absolute -left-[0.22em] -bottom-[0.08em] w-[1.12em] h-[1.16em] pointer-events-none transition-transform duration-500 group-hover:scale-105 group-hover:-rotate-6"
-          >
-            <defs>
-              <linearGradient id={crescentGradId} x1="2" y1="26" x2="22" y2="4" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor={goldMain} stopOpacity="0.95" />
-                <stop offset="65%" stopColor={goldSoft} stopOpacity="0.7" />
-                <stop offset="100%" stopColor={goldMain} stopOpacity="0.1" />
-              </linearGradient>
-            </defs>
-            {/* Outer delicate filigree crescent cradling the G */}
-            <path
-              d="M17.5 3.5C9.5 4.2 3.2 10.5 3.8 18.2C4.3 24.4 9.6 28.4 16.5 27.6"
-              stroke={`url(#${crescentGradId})`}
-              strokeWidth="1.25"
-              strokeLinecap="round"
-            />
-            {/* Tiny jewel pearl accent at crescent tips */}
-            <circle cx="17.8" cy="3.6" r="1.35" fill={goldMain} />
-            <circle cx="16.8" cy="27.5" r="1" fill={goldSoft} opacity="0.85" />
-          </svg>
+      {/* Bespoke Studio Medallion Emblem */}
+      <svg
+        viewBox="0 0 36 36"
+        fill="none"
+        aria-hidden="true"
+        className={`shrink-0 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-105 ${
+          isSmall
+            ? 'w-5 h-5'
+            : isLarge
+              ? 'w-8 h-8 sm:w-9 sm:h-9'
+              : 'w-6 h-6 sm:w-7 sm:h-7'
+        }`}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor={goldAccent} stopOpacity="1" />
+            <stop offset="55%" stopColor={isLight ? '#FFF5D6' : '#7A1C3B'} stopOpacity="0.95" />
+            <stop offset="100%" stopColor={goldAccent} stopOpacity="0.65" />
+          </linearGradient>
+        </defs>
+        {/* Outer Scalloped Studio Seal */}
+        <circle cx="18" cy="18" r="16" fill={sealFill} stroke={sealStroke} strokeWidth="1.2" />
+        <circle cx="18" cy="18" r="12.5" stroke={sealStroke} strokeWidth="0.7" strokeDasharray="1.8 2.2" />
+        {/* Delicate 4-Petal Floral Star */}
+        <path
+          d="M18 8.5C19.6 13.6 22.4 16.4 27.5 18C22.4 19.6 19.6 22.4 18 27.5C16.4 22.4 13.6 19.6 8.5 18C13.6 16.4 16.4 13.6 18 8.5Z"
+          stroke={`url(#${gradId})`}
+          strokeWidth="1.35"
+          strokeLinejoin="round"
+        />
+        <circle cx="18" cy="18" r="2.2" fill={goldAccent} />
+      </svg>
 
-          <span className={`relative z-10 font-bold text-[1.08em] leading-none ${foilClass}`}>
-            G
+      {/* Architectural Editorial Typographic Lockup */}
+      <span className="relative flex flex-col items-start">
+        <span
+          className={`relative inline-flex items-center font-brand font-semibold tracking-[0.015em] ${
+            isSmall
+              ? 'text-[19px]'
+              : isLarge
+                ? 'text-[26px] sm:text-[32px]'
+                : 'text-[21px] sm:text-[26px]'
+          }`}
+        >
+          {/* Dotless i crowned with animated North Star + clean serif flow */}
+          <span className={`relative z-10 font-bold leading-none ${foilClass}`}>G</span>
+          <span className="relative inline-block leading-none">
+            <span className={foilClass}>{'\u0131'}</span>
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+              className="absolute left-1/2 -translate-x-1/2 -top-[0.05em] w-[0.38em] h-[0.38em] pointer-events-none givento-star-twinkle"
+            >
+              <path
+                d="M8 0.6L9.4 6.1L15.4 8L9.4 9.9L8 15.4L6.6 9.9L0.6 8L6.6 6.1L8 0.6Z"
+                fill={goldAccent}
+              />
+            </svg>
           </span>
-        </span>
+          <span className={foilClass}>ven</span>
+          <span className={`italic font-semibold pr-[1.5px] ${foilClass}`}>to</span>
 
-        {/* Dotless i crowned with an 8-ray faceted studio star + calligraphy ribbon bridge */}
-        <span className="relative inline-block leading-none">
-          <span className={foilClass}>{'\u0131'}</span>
-
-          {/* Multi-facet Atelier North Star replacing dot */}
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            aria-hidden="true"
-            className="absolute left-1/2 -translate-x-1/2 -top-[0.04em] w-[0.44em] h-[0.44em] pointer-events-none givento-star-twinkle group-hover:rotate-90 group-hover:scale-125 transition-transform duration-500"
-          >
-            <path
-              d="M10 0.8L11.7 7.6L18.8 10L11.7 12.4L10 19.2L8.3 12.4L1.2 10L8.3 7.6L10 0.8Z"
-              fill={goldMain}
-            />
-            <path
-              d="M10 4.5L13.5 10L10 15.5L6.5 10L10 4.5Z"
-              fill={goldSoft}
-              opacity="0.7"
-            />
-          </svg>
-
-          {/* Hairline Silk Thread Arch sweeping delicately across 'iven' toward 't' */}
-          <svg
-            viewBox="0 0 72 16"
-            fill="none"
-            aria-hidden="true"
-            className="absolute left-[0.22em] -top-[0.14em] w-[2.7em] h-[0.6em] pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity duration-300"
-          >
-            <defs>
-              <linearGradient id={arcGradId} x1="0" y1="8" x2="72" y2="8" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor={goldMain} stopOpacity="0.85" />
-                <stop offset="50%" stopColor={goldSoft} stopOpacity="0.65" />
-                <stop offset="100%" stopColor={goldMain} stopOpacity="0.1" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M2 10.5C22 1.5 48 1.5 68 8.5"
-              stroke={`url(#${arcGradId})`}
-              strokeWidth="1.05"
-              strokeLinecap="round"
-              strokeDasharray="1.5 2.5"
-            />
-            <circle cx="44" cy="4.2" r="0.9" fill={goldMain} opacity="0.85" />
-          </svg>
-        </span>
-
-        {/* Upright sculpted middle into silky italic cadence */}
-        <span className={foilClass}>ven</span>
-        <span className={`italic font-semibold pr-[1px] ${foilClass}`}>to</span>
-
-        {/* Matching-Size Champagne Gold .in with Subtle Silk Bow Below */}
-        <span className="relative inline-flex items-baseline leading-none ml-[1px]">
+          {/* Refined Couture Domain Capsule Badge (.in) */}
           <span
-            className={`font-semibold italic pr-[2px] ${goldFoilClass}`}
-            style={{ WebkitTextFillColor: undefined }}
+            className={`ml-1.5 inline-flex items-center justify-center rounded-full border font-body font-bold uppercase tracking-[0.2em] transition-all duration-300 group-hover:tracking-[0.24em] ${
+              isSmall
+                ? 'px-1.5 py-[2px] text-[9px]'
+                : isLarge
+                  ? 'px-2 py-[3px] text-[10px] sm:text-[11px]'
+                  : 'px-1.5 py-[2px] text-[9px] sm:text-[10px]'
+            } ${
+              isLight
+                ? 'bg-white/10 border-[#F7D983]/45'
+                : 'bg-[#7A1C3B]/[0.06] border-[#B98A2E]/45'
+            }`}
           >
-            .in
+            <span className={goldFoilClass}>.in</span>
           </span>
-
-          <svg
-            viewBox="0 0 28 11"
-            fill="none"
-            aria-hidden="true"
-            className="absolute left-1/2 -translate-x-1/2 -bottom-[0.26em] w-[0.95em] h-[0.36em] overflow-visible givento-ribbon-breathe transition-transform duration-300 group-hover:scale-110 pointer-events-none"
-          >
-            <defs>
-              <linearGradient id={ribbonGradId} x1="0" y1="5" x2="28" y2="5" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor={goldMain} stopOpacity="0.65" />
-                <stop offset="50%" stopColor={goldSoft} stopOpacity="1" />
-                <stop offset="100%" stopColor={goldMain} stopOpacity="0.65" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M14 5.5C11 1.5 5 1.8 5.2 4.8C5.4 7.3 10.6 7 14 5.5Z"
-              stroke={`url(#${ribbonGradId})`}
-              strokeWidth="1.2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M14 5.5C17 1.5 23 1.8 22.8 4.8C22.6 7.3 17.4 7 14 5.5Z"
-              stroke={`url(#${ribbonGradId})`}
-              strokeWidth="1.2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M12.5 6.2L9.5 10M15.5 6.2L18.5 10"
-              stroke={goldMain}
-              strokeWidth="1.1"
-              strokeLinecap="round"
-              opacity="0.85"
-            />
-            <circle cx="14" cy="5.5" r="1.45" fill={goldMain} />
-          </svg>
         </span>
+
+        {/* Tapered Champagne-Gold Signature Underline */}
+        <svg
+          viewBox="0 0 120 4"
+          fill="none"
+          aria-hidden="true"
+          className="w-full h-[3px] mt-[2px] opacity-80 group-hover:opacity-100 transition-opacity duration-300"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <linearGradient id={lineGradId} x1="0" y1="2" x2="120" y2="2" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor={goldAccent} stopOpacity="0.9" />
+              <stop offset="55%" stopColor={goldAccent} stopOpacity="0.55" />
+              <stop offset="100%" stopColor={goldAccent} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 2H118" stroke={`url(#${lineGradId})`} strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
       </span>
     </span>
   );

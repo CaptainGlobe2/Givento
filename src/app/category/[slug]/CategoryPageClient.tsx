@@ -22,6 +22,8 @@ import Footer from '../../../components/Footer';
 import { Product, Category } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES } from '../../../data/sampleData';
 import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
+import { useWebsiteImages } from '../../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../../lib/websiteImages';
 import { useWishlist } from '../../../context/WishlistContext';
 import { useBasket } from '../../../context/BasketContext';
 
@@ -55,6 +57,8 @@ export default function CategoryPageClient({
 
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { addToBasket } = useBasket();
+  const websiteImages = useWebsiteImages();
+  const catalogFallbackImage = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
 
   // Close sort dropdown when clicking outside
   useEffect(() => {
@@ -436,7 +440,7 @@ export default function CategoryPageClient({
                 ? `from ₹${p.priceFrom}`
                 : 'Price on chat';
 
-              const mainImage = p.images?.[0] || 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
+              const mainImage = p.images?.[0] || catalogFallbackImage;
 
               return (
                 <div
@@ -453,8 +457,7 @@ export default function CategoryPageClient({
                         loading="lazy"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                         onError={(e) => {
-                          (e.target as HTMLImageElement).src =
-                            'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
+                          (e.target as HTMLImageElement).src = catalogFallbackImage;
                         }}
                       />
 
