@@ -8,6 +8,7 @@ import { WishlistProvider } from '../context/WishlistContext';
 import ProfileDrawer from '../components/ProfileDrawer';
 import BottomNav from '../components/BottomNav';
 import AuthPromptModal from '../components/AuthPromptModal';
+import GiftQnAChat from '../components/GiftQnAChat';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -23,6 +24,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
               onClose={() => setIsProfileOpen(false)}
             />
             <BottomNav onOpenProfile={() => setIsProfileOpen(true)} />
+            <GiftQnAChat />
             <AuthPromptModal />
           </WishlistProvider>
         </BasketProvider>

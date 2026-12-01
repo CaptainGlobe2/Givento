@@ -1,5 +1,12 @@
 import { AdminOrder, AdminOrderItem } from './storeTypes';
-import { Expense, ProfitSummary } from '../types';
+import { Expense, Product, ProfitSummary } from '../types';
+import {
+  buildProductLookupMaps,
+  computeDashboardTotals,
+  computeOrderFinancialRow,
+  formatOrderItemCustomString,
+  resolveProductForOrderItem,
+} from './orderMetrics';
 
 function escapeCsvCell(val: unknown): string {
   if (val === null || val === undefined) return '';
@@ -11,39 +18,7 @@ function escapeCsvCell(val: unknown): string {
 }
 
 export function formatItemCustomDetails(item: AdminOrderItem): string {
-  const parts: string[] = [];
-
-  if (item.variants) {
-    Object.entries(item.variants).forEach(([k, v]) => {
-      if (v) parts.push(`${k}: ${v}`);
-    });
-  }
-  if (item.personalisation) {
-    Object.entries(item.personalisation).forEach(([k, v]) => {
-      if (v) parts.push(`${k}: ${v}`);
-    });
-  }
-  if (item.customizationDetails) {
-    Object.entries(item.customizationDetails).forEach(([k, v]) => {
-      if (v === null || v === undefined || v === '') return;
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-        parts.push(`${k}: ${String(v)}`);
-      }
-    });
-  }
-
-  return parts.join(' | ');
-}
-
-export function formatOrderCustomDetails(order: AdminOrder): string {
-  const entries = (order.items || [])
-    .map((it) => {
-      const detail = formatItemCustomDetails(it);
-      if (!detail) return '';
-      return order.items.length > 1 ? `${it.productName} [${detail}]` : detail;
-    })
-    .filter(Boolean);
-  return entries.join('; ');
+  return formatOrderItemCustomString(item);
 }
 
 export interface WorkshopReportMetrics {
@@ -126,71 +101,67 @@ export function computeWorkshopReportMetrics(
 }
 
 const ORDERS_HEADERS = [
-  'Order ID',
+  'Order Num',
   'Date',
+  'Cus Name',
+  'Phn Num',
+  'Category',
+  'Actual Price (INR)',
+  'Selling Price (INR)',
+  'Discount (INR)',
+  'Shipping (INR)',
+  'Total Amount (INR)',
+  'Profit (INR)',
+  'Payment',
+  'Order Status',
+  'Notes',
   'Channel',
-  'Customer Name',
-  'Phone',
-  'Alt / Recipient Phone',
-  'Email',
-  'City',
-  'State',
-  'Pincode',
-  'Address',
-  'Delivery Method',
-  'Status',
-  'Payment Method',
-  'Payment Status',
   'Items Count',
   'Items Summary',
   'Custom & Personalisation Details',
-  'Gift / Custom Note',
-  'Internal Studio Note',
-  'Subtotal (INR)',
-  'Discount (INR)',
-  'Delivery Fee (INR)',
-  'Total Amount (INR)',
+  'Address',
+  'City',
+  'State',
+  'Pincode',
+  'Delivery Method',
   'Promise Date',
   'Tracking Number',
   'Courier',
 ];
 
-function mapOrderRow(o: AdminOrder): Array<string | number> {
-  const itemsSummary = (o.items || [])
-    .map((it) => `${it.productName} (x${it.quantity} @ ₹${it.price})`)
-    .join('; ');
-  const itemsCount = (o.items || []).reduce((sum, it) => sum + (it.quantity || 1), 0);
-  const altPhone =
-    o.recipientPhone && o.recipientPhone !== o.customerPhone ? o.recipientPhone : '';
-
+function mapOrderRow(
+  o: AdminOrder,
+  products: Product[] = [],
+  maps?: ReturnType<typeof buildProductLookupMaps>
+): Array<string | number> {
+  const f = computeOrderFinancialRow(o, products, maps);
   return [
-    o.id || '',
-    o.createdAt ? o.createdAt.split('T')[0] : '',
-    o.channel || 'website',
-    o.customerName || '',
-    o.customerPhone || '',
-    altPhone,
-    o.customerEmail || '',
-    o.city || '',
-    o.state || '',
-    o.pincode || '',
-    o.address || '',
-    o.deliveryRule || 'Standard Delivery',
-    o.status || '',
-    o.paymentMethod || '',
-    o.paymentStatus || '',
-    itemsCount,
-    itemsSummary,
-    formatOrderCustomDetails(o),
-    o.giftNote || '',
-    o.adminNotes || '',
-    o.subtotal ?? o.total ?? 0,
-    o.discount ?? 0,
-    o.deliveryFee ?? 0,
-    o.total ?? 0,
-    o.promiseDate || '',
-    o.trackingNumber || '',
-    o.trackingCourier || '',
+    f.orderNum,
+    f.date,
+    f.customerName,
+    f.phone,
+    f.category,
+    f.actualPrice,
+    f.sellingPrice,
+    f.discount,
+    f.shipping,
+    f.totalAmount,
+    f.profit,
+    f.payment,
+    f.orderStatus,
+    f.notes,
+    f.channel,
+    f.itemsCount,
+    f.itemsSummary,
+    f.customDetails,
+    f.address,
+    f.city,
+    f.state,
+    f.pincode,
+    f.deliveryMethod,
+    f.promiseDate,
+    f.trackingNumber,
+    f.courier,
   ];
 }
 
@@ -219,8 +190,9 @@ function mapExpenseRow(e: Expense): Array<string | number> {
 /**
  * Generates CSV content for Orders
  */
-export function generateOrdersCsv(orders: AdminOrder[]): string {
-  const rows = orders.map((o) => mapOrderRow(o).map(escapeCsvCell).join(','));
+export function generateOrdersCsv(orders: AdminOrder[], products: Product[] = []): string {
+  const maps = buildProductLookupMaps(products);
+  const rows = orders.map((o) => mapOrderRow(o, products, maps).map(escapeCsvCell).join(','));
   return [ORDERS_HEADERS.join(','), ...rows].join('\r\n');
 }
 
@@ -651,21 +623,28 @@ export function exportWorkshopReportExcel(
   filename: string,
   orders: AdminOrder[],
   expenses: Expense[] = [],
-  profitSummary?: ProfitSummary | null
+  profitSummary?: ProfitSummary | null,
+  products: Product[] = []
 ): void {
   const metrics = computeWorkshopReportMetrics(orders, expenses);
+  const totals = computeDashboardTotals(orders, products, expenses);
+  const maps = buildProductLookupMaps(products);
 
   const overviewRows: XlsxCellValue[][] = [
     ['Report Generated On', new Date().toLocaleString(), ''],
-    ['Total Orders', metrics.totalOrders, ''],
-    ['Total Orders Revenue (INR)', metrics.totalRevenue, ''],
+    ['Total Orders', totals.totalOrders, ''],
+    ['Total Revenue (INR)', totals.totalRevenue, ''],
+    ['Actual Product Cost (INR)', totals.totalActualProductCost, 'Sum of item actual cost'],
+    ['Selling Subtotal (INR)', totals.totalSellingSubtotal, ''],
+    ['Total Discounts Given (INR)', totals.totalDiscounts, ''],
+    ['Total Shipping Collected (INR)', totals.totalShippingCollected, ''],
+    ['Total Product Profit (INR)', totals.totalProductProfit, 'Selling - Discount - Actual Cost'],
+    ['Total Studio Expenses (INR)', totals.totalExpense, `${expenses.length} entries`],
+    ['Net Profit After Expenses (INR)', totals.netProfitAfterExpenses, ''],
     ['Paid / Collected Revenue (INR)', metrics.paidRevenue, ''],
     ['Pending / COD Receivables (INR)', metrics.pendingRevenue, ''],
-    ['Total Discounts Given (INR)', metrics.totalDiscounts, ''],
-    ['Total Delivery Fees (INR)', metrics.totalDeliveryFees, ''],
-    ['Unique Customers', metrics.uniqueCustomers, ''],
-    ['Average Order Value (INR)', metrics.avgOrderValue, ''],
-    ['Total Recorded Expenses (INR)', metrics.totalExpenses, ''],
+    ['Unique Customers', totals.uniqueCustomers, ''],
+    ['Average Order Value (INR)', totals.avgOrderValue, ''],
   ];
 
   if (profitSummary) {
@@ -701,18 +680,27 @@ export function exportWorkshopReportExcel(
   orders.forEach((o) => {
     const orderDate = o.createdAt ? o.createdAt.split('T')[0] : '';
     (o.items || []).forEach((it) => {
-      const qty = it.quantity || 1;
-      const unitPrice = it.price || 0;
+      const qty = Math.max(1, Number(it.quantity || 1));
+      const matched = resolveProductForOrderItem(it, maps);
+      const category = it.category || matched?.categoryName || matched?.realmName || 'General';
+      const unitActual =
+        typeof it.actualPrice === 'number' && !Number.isNaN(it.actualPrice)
+          ? it.actualPrice
+          : Number(matched?.originalPrice ?? 0);
+      const unitSelling = Number(it.price ?? matched?.price ?? matched?.priceFrom ?? 0);
+      const actualTotal = Math.round(unitActual * qty);
+      const sellingTotal = Math.round(unitSelling * qty);
       itemizedRows.push([
         o.id || '',
         orderDate,
         o.customerName || '',
         o.customerPhone || '',
-        o.city || '',
+        category,
         it.productName || '',
         qty,
-        unitPrice,
-        qty * unitPrice,
+        actualTotal,
+        sellingTotal,
+        sellingTotal - actualTotal,
         formatItemCustomDetails(it),
         o.status || '',
         o.paymentStatus || '',
@@ -729,21 +717,22 @@ export function exportWorkshopReportExcel(
     {
       name: 'Orders Details',
       headers: ORDERS_HEADERS,
-      rows: orders.map(mapOrderRow),
+      rows: orders.map((o) => mapOrderRow(o, products, maps)),
     },
     {
       name: 'Itemized Products',
       headers: [
-        'Order ID',
-        'Order Date',
-        'Customer Name',
-        'Phone',
-        'City',
+        'Order Num',
+        'Date',
+        'Cus Name',
+        'Phn Num',
+        'Category',
         'Product Name',
-        'Quantity',
-        'Unit Price (INR)',
-        'Line Total (INR)',
-        'Custom & Personalisation Details',
+        'Qty',
+        'Actual Price (INR)',
+        'Selling Price (INR)',
+        'Item Profit (INR)',
+        'Custom & Personalisation',
         'Order Status',
         'Payment Status',
       ],

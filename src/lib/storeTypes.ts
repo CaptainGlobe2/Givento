@@ -13,6 +13,7 @@ import {
   Expense,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
+import { AiQnaNode } from './aiQnaConfig';
 import {
   PRODUCTS as DEFAULT_PRODUCTS,
   CATEGORIES as DEFAULT_CATEGORIES,
@@ -48,6 +49,8 @@ export type OrderPaymentStatus =
 export interface AdminOrderItem {
   productId?: string;
   productName: string;
+  category?: string;
+  actualPrice?: number;
   quantity: number;
   price: number;
   image?: string;
@@ -140,6 +143,10 @@ export interface SiteSettings {
   };
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
+  aiQnaEnabled?: boolean;
+  aiQnaTitle?: string;
+  aiQnaSubtitle?: string;
+  aiQnaNodes?: AiQnaNode[];
   websiteImages?: Record<string, string>;
 }
 

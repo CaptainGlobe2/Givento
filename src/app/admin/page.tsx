@@ -8,6 +8,9 @@ import WebsiteImageManager from '../../components/admin/WebsiteImageManager';
 import PrintablePackingSlipsModal, {
   isDeliverySlipEligible,
 } from '../../components/admin/PrintablePackingSlipsModal';
+import ManualOrderModal from '../../components/admin/ManualOrderModal';
+import AdminAiQnaTab from '../../components/admin/AdminAiQnaTab';
+import { computeDashboardTotals } from '../../lib/orderMetrics';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
   db,
@@ -37,6 +40,7 @@ import {
   OrderStatusHistory,
   SalesSummary,
   ProfitSummary,
+  ShippingRule,
 } from '../../types';
 import { WrappingSheet, BouquetItem, BouquetGroup } from '../../types/bouquet';
 import {
@@ -114,6 +118,7 @@ export default function AdminDashboard() {
     | 'images'
     | 'inventory'
     | 'analytics'
+    | 'ai_qna'
   >('dashboard');
 
   // Master Data state
@@ -134,6 +139,7 @@ export default function AdminDashboard() {
   const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [analytics, setAnalytics] = useState<SalesSummary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [shippingRules, setShippingRules] = useState<ShippingRule[]>([]);
   const [profitSummary, setProfitSummary] = useState<ProfitSummary | null>(null);
 
   // New Decoration Modal State
@@ -213,38 +219,6 @@ export default function AdminDashboard() {
   const [detailPaymentStatus, setDetailPaymentStatus] = useState<OrderPaymentStatus>('Unpaid');
   const [detailPromiseDate, setDetailPromiseDate] = useState('');
   const [detailAdminNotes, setDetailAdminNotes] = useState('');
-
-  // Manual Order Form State (Omnichannel)
-  const [manualCustomerName, setManualCustomerName] = useState('');
-  const [manualCustomerPhone, setManualCustomerPhone] = useState('');
-  const [manualChannel, setManualChannel] = useState<OrderChannel>('whatsapp');
-  const [manualAddress, setManualAddress] = useState('Studio Handover / Adirampattinam');
-  const [manualCity, setManualCity] = useState('Adirampattinam');
-  const [manualState, setManualState] = useState('Tamil Nadu');
-  const [manualPincode, setManualPincode] = useState('614701');
-  const [manualDeliveryFee, setManualDeliveryFee] = useState(0);
-  const [manualDiscount, setManualDiscount] = useState(0);
-  const [manualPaymentMethod, setManualPaymentMethod] = useState<'whatsapp' | 'cash' | 'gpay_direct' | 'cod' | 'razorpay'>('whatsapp');
-  const [manualPaymentStatus, setManualPaymentStatus] = useState<OrderPaymentStatus>('Fully Paid');
-  const [manualPromiseDate, setManualPromiseDate] = useState('');
-  const [manualAdminNotes, setManualAdminNotes] = useState('');
-  const [manualItems, setManualItems] = useState<
-    Array<{
-      productId: string;
-      productName: string;
-      quantity: number;
-      price: number;
-      notes: string;
-    }>
-  >([
-    {
-      productId: '',
-      productName: '',
-      quantity: 1,
-      price: 249,
-      notes: '',
-    },
-  ]);
 
   // Product Filter State
   const [productSearch, setProductSearch] = useState('');
@@ -392,7 +366,7 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async (opts?: { silentAi?: boolean }) => {
-    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, localUsersList, apiUsersRes] = await Promise.all([
+    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, shipRules, localUsersList, apiUsersRes] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
@@ -407,6 +381,7 @@ export default function AdminDashboard() {
       db.getAiConversations(),
       db.getExpenses(),
       db.getCustomizationOptions(),
+      db.getShippingRules(),
       db.getCustomerUsers(),
       fetch('/api/users', { cache: 'no-store' })
         .then((res) => (res.ok ? res.json() : { users: [] }))
@@ -446,6 +421,7 @@ export default function AdminDashboard() {
     setExpenses(exps);
     setProfitSummary(prof);
     setCustOptions(cOpts);
+    setShippingRules(shipRules);
   };
 
   const runAdminMutation = async (fn: () => Promise<unknown>, fallbackErr = 'Failed to save changes.') => {
@@ -1110,99 +1086,6 @@ export default function AdminDashboard() {
     });
   };
 
-  // Manual Order Dynamic Items
-  const handleAddManualItemRow = () => {
-    setManualItems([
-      ...manualItems,
-      {
-        productId: '',
-        productName: '',
-        quantity: 1,
-        price: 249,
-        notes: '',
-      },
-    ]);
-  };
-
-  const handleRemoveManualItemRow = (idx: number) => {
-    if (manualItems.length <= 1) return;
-    setManualItems(manualItems.filter((_, i) => i !== idx));
-  };
-
-  const handleSelectProductForManualItem = (idx: number, productId: string) => {
-    const updated = [...manualItems];
-    if (!productId) {
-      updated[idx].productId = '';
-      setManualItems(updated);
-      return;
-    }
-    const found = products.find((p) => p.id === productId || p.slug === productId);
-    if (found) {
-      updated[idx].productId = found.id;
-      updated[idx].productName = found.name;
-      updated[idx].price = found.price || found.priceFrom || 249;
-    }
-    setManualItems(updated);
-  };
-
-  const handleUpdateManualItemField = (idx: number, field: 'productId' | 'productName' | 'quantity' | 'price' | 'notes', val: string | number) => {
-    const updated = [...manualItems];
-    const item = { ...updated[idx] };
-    if (field === 'quantity' || field === 'price') { item[field] = Number(val); } else { item[field] = String(val); }
-    updated[idx] = item;
-    setManualItems(updated);
-  };
-
-  const handleCreateManualOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!manualCustomerName.trim()) {
-      alert('Please enter customer name.');
-      return;
-    }
-    const validItems = manualItems.filter((it) => it.productName.trim());
-    if (validItems.length === 0) {
-      alert('Please provide at least one item with a name.');
-      return;
-    }
-
-    const subtotal = validItems.reduce((acc, it) => acc + Number(it.price) * Number(it.quantity), 0);
-    const total = Math.max(0, subtotal + Number(manualDeliveryFee) - Number(manualDiscount));
-
-    await runAdminMutation(async () => {
-      await db.createManualOrder({
-        customerName: manualCustomerName.trim(),
-        customerPhone: manualCustomerPhone.trim() || '9344013255',
-        channel: manualChannel,
-        paymentMethod: manualPaymentMethod,
-        paymentStatus: manualPaymentStatus,
-        address: manualAddress.trim() || 'Studio Handover / Adirampattinam',
-        city: manualCity.trim() || 'Adirampattinam',
-        state: manualState.trim() || 'Tamil Nadu',
-        pincode: manualPincode.trim() || '614701',
-        status: 'Received',
-        subtotal,
-        discount: Number(manualDiscount) || 0,
-        deliveryFee: Number(manualDeliveryFee) || 0,
-        total,
-        promiseDate: manualPromiseDate || undefined,
-        adminNotes: manualAdminNotes.trim() || undefined,
-        items: validItems.map((it) => ({
-          productId: it.productId || undefined,
-          productName: it.productName.trim(),
-          quantity: Number(it.quantity),
-          price: Number(it.price),
-          personalisation: it.notes.trim() ? { 'Customisation Notes': it.notes.trim() } : undefined,
-        })),
-      });
-
-      setIsManualOrderOpen(false);
-      setManualCustomerName('');
-      setManualCustomerPhone('');
-      setManualAdminNotes('');
-      setManualItems([{ productId: '', productName: '', quantity: 1, price: 249, notes: '' }]);
-    });
-  };
-
   // ----------------------------------------------------
   // EXPENSE ACTIONS
   // ----------------------------------------------------
@@ -1260,7 +1143,7 @@ export default function AdminDashboard() {
   };
 
   const handleExportOrdersCsv = () => {
-    const csv = generateOrdersCsv(orders);
+    const csv = generateOrdersCsv(orders, products);
     triggerCsvDownload(`givento-orders-${new Date().toISOString().split('T')[0]}.csv`, csv);
   };
 
@@ -1277,13 +1160,13 @@ export default function AdminDashboard() {
 
   const handleExportReportExcel = () => {
     const dateStamp = new Date().toISOString().split('T')[0];
-    exportWorkshopReportExcel(`givento-report-${dateStamp}.xlsx`, orders, expenses, profitSummary);
+    exportWorkshopReportExcel(`givento-report-${dateStamp}.xlsx`, orders, expenses, profitSummary, products);
     setIsReportMenuOpen(false);
   };
 
   const handleExportReportPdf = () => {
     const dateStamp = new Date().toISOString().split('T')[0];
-    exportWorkshopReportPdf(`givento-report-${dateStamp}.pdf`, orders, expenses, profitSummary);
+    exportWorkshopReportPdf(`givento-report-${dateStamp}.pdf`, orders, expenses, profitSummary, products);
     setIsReportMenuOpen(false);
   };
 
@@ -1404,6 +1287,8 @@ export default function AdminDashboard() {
     }
     return true;
   });
+
+  const dashboardTotals = computeDashboardTotals(orders, products, expenses);
 
   if (!isAuthenticated) return null;
 
@@ -1627,6 +1512,17 @@ export default function AdminDashboard() {
               <BarChart3 className="w-4 h-4" />
               <span>Profit &amp; Analytics</span>
             </button>
+
+            <button
+              onClick={() => setActiveTab('ai_qna')}
+              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'ai_qna'
+                ? 'bg-[#7A1C3B] text-white shadow-xs'
+                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
+                }`}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>AI Q&amp;A Chat</span>
+            </button>
           </div>
 
           <button
@@ -1746,6 +1642,16 @@ export default function AdminDashboard() {
                   )}
                 </div>
 
+                {/* Manual Order Button */}
+                <button
+                  type="button"
+                  onClick={() => setIsManualOrderOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#7A1C3B] hover:bg-[#5a1230] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Manual Order</span>
+                </button>
+
                 {/* Add Product Button */}
                 <button
                   type="button"
@@ -1758,8 +1664,8 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* 4 Top KPI Stat Cards with Sparklines */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* 6 Top KPI Stat Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {/* Card 1: Total Revenue */}
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-start justify-between">
@@ -1772,7 +1678,7 @@ export default function AdminDashboard() {
                         Total Revenue
                       </span>
                       <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
-                        ₹{(orders.reduce((sum, o) => sum + (o.total || 0), 0) || 32450).toLocaleString('en-IN')}
+                        ₹{dashboardTotals.totalRevenue.toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
@@ -1789,15 +1695,77 @@ export default function AdminDashboard() {
                   </svg>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs">
-                  <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                    ↑ 8.2%
-                  </span>
-                  <span className="text-[#8C827A]">vs Yesterday</span>
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs text-[#8C827A]">
+                  <span>Selling: ₹{dashboardTotals.totalSellingSubtotal.toLocaleString('en-IN')}</span>
+                  <span>Shipping: ₹{dashboardTotals.totalShippingCollected.toLocaleString('en-IN')}</span>
                 </div>
               </div>
 
-              {/* Card 2: Total Orders */}
+              {/* Card 2: Actual Product Cost */}
+              <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 flex items-center justify-center text-[#7A1C3B] shadow-2xs">
+                      <Layers className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-[#8C827A] uppercase tracking-wider block">
+                        Actual Product Cost
+                      </span>
+                      <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
+                        ₹{dashboardTotals.totalActualProductCost.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                    COGS Base
+                  </span>
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs">
+                  <span className="text-[#8C827A]">Product Profit:</span>
+                  <strong className={dashboardTotals.totalProductProfit >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                    ₹{dashboardTotals.totalProductProfit.toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Card 3: Total Expense */}
+              <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-700 shadow-2xs">
+                      <Receipt className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-[#8C827A] uppercase tracking-wider block">
+                        Total Expense
+                      </span>
+                      <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
+                        ₹{dashboardTotals.totalExpense.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('analytics')}
+                    className="text-[11px] font-semibold text-[#7A1C3B] hover:underline cursor-pointer"
+                  >
+                    Manage ({expenses.length})
+                  </button>
+                </div>
+
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs">
+                  <span className="text-[#8C827A]">Net After Expenses:</span>
+                  <strong className={dashboardTotals.netProfitAfterExpenses >= 0 ? 'text-emerald-700 font-bold' : 'text-rose-700 font-bold'}>
+                    ₹{dashboardTotals.netProfitAfterExpenses.toLocaleString('en-IN')}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Card 4: Total Orders */}
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -1809,7 +1777,7 @@ export default function AdminDashboard() {
                         Total Orders
                       </span>
                       <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
-                        {orders.length || 168}
+                        {dashboardTotals.totalOrders}
                       </span>
                     </div>
                   </div>
@@ -1826,15 +1794,19 @@ export default function AdminDashboard() {
                   </svg>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs">
-                  <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                    ↑ 6.2%
-                  </span>
-                  <span className="text-[#8C827A]">vs Yesterday</span>
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs text-[#8C827A]">
+                  <span>Active Workshop &amp; Delivered</span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className="font-semibold text-[#7A1C3B] hover:underline cursor-pointer"
+                  >
+                    View Orders
+                  </button>
                 </div>
               </div>
 
-              {/* Card 3: New Customers */}
+              {/* Card 5: New Customers */}
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -1846,7 +1818,7 @@ export default function AdminDashboard() {
                         New Customers
                       </span>
                       <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
-                        {new Set(orders.map((o) => o.customerPhone).filter(Boolean)).size || 52}
+                        {dashboardTotals.uniqueCustomers}
                       </span>
                     </div>
                   </div>
@@ -1863,15 +1835,12 @@ export default function AdminDashboard() {
                   </svg>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs">
-                  <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                    ↑ 4.1%
-                  </span>
-                  <span className="text-[#8C827A]">vs Yesterday</span>
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs text-[#8C827A]">
+                  <span>Distinct customer phone records</span>
                 </div>
               </div>
 
-              {/* Card 4: Average Order Value */}
+              {/* Card 6: Average Order Value */}
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-5 shadow-xs flex flex-col justify-between">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -1883,10 +1852,7 @@ export default function AdminDashboard() {
                         Avg Order Value
                       </span>
                       <span className="text-2xl font-bold font-heading text-[#1C1917] tabular-nums">
-                        ₹{Math.round(
-                          (orders.reduce((sum, o) => sum + (o.total || 0), 0) || 32450) /
-                          Math.max(1, orders.length || 168)
-                        ) || 193}
+                        ₹{dashboardTotals.avgOrderValue.toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
@@ -1903,11 +1869,9 @@ export default function AdminDashboard() {
                   </svg>
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs">
-                  <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded-full">
-                    ↑ 3.7%
-                  </span>
-                  <span className="text-[#8C827A]">vs Yesterday</span>
+                <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs text-[#8C827A]">
+                  <span>Discounts Given:</span>
+                  <span>₹{dashboardTotals.totalDiscounts.toLocaleString('en-IN')}</span>
                 </div>
               </div>
             </div>
@@ -2462,7 +2426,7 @@ export default function AdminDashboard() {
                   className="px-4 py-2 bg-[#7A1C3B] hover:bg-[#5a1230] text-white rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 shadow-xs transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Log Manual Sale</span>
+                  <span>Manual Order</span>
                 </button>
 
                 <button
@@ -5073,6 +5037,21 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {/* ==================================================== */}
+        {/* TAB 10: CUSTOM Q&A AI CHAT */}
+        {/* ==================================================== */}
+        {activeTab === 'ai_qna' && (
+          <AdminAiQnaTab
+            settings={settings}
+            products={products}
+            onSaveSettings={async (nextSettings) => {
+              await runAdminMutation(async () => {
+                await db.updateSettings(nextSettings);
+                setSettings(nextSettings);
+              });
+            }}
+          />
+        )}
 
       </div>
 
@@ -6306,306 +6285,17 @@ export default function AdminDashboard() {
       {/* MODAL: MANUAL ORDER ENTRY (OMNICHANNEL RECORDING) */}
       {/* ==================================================== */}
       {isManualOrderOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl my-4">
-            <button
-              onClick={() => setIsManualOrderOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
-            >
-              <X className="w-5 h-5 text-[#1c1917]" />
-            </button>
-
-            <h3 className="font-display text-2xl text-[#1c1917] mb-1">
-              Log Manual Sale
-            </h3>
-            <p className="font-sans text-xs text-[#78716c] mb-5">
-              Direct omnichannel order recording for WhatsApp, Instagram DM, Expo stall, or phone calls. Linked items automatically decrement studio inventory.
-            </p>
-
-            <form onSubmit={handleCreateManualOrder} className="space-y-4 text-xs font-sans">
-              {/* Channel and Payment Method */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Order Channel:</label>
-                  <select
-                    value={manualChannel}
-                    onChange={(e) => setManualChannel(e.target.value as OrderChannel)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  >
-                    <option value="whatsapp">💬 WhatsApp Direct Chat</option>
-                    <option value="instagram">📸 Instagram DM</option>
-                    <option value="walkin_expo">🎪 Expo Stall / Pop-up</option>
-                    <option value="phone">📞 Phone Call</option>
-                    <option value="in_person">Studio Walk-in / In Person</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Payment Status:</label>
-                  <select
-                    value={manualPaymentStatus}
-                    onChange={(e) => setManualPaymentStatus(e.target.value as OrderPaymentStatus)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  >
-                    <option value="Fully Paid">Fully Paid</option>
-                    <option value="Advance Paid">Advance Paid</option>
-                    <option value="Unpaid">Unpaid</option>
-                    <option value="Cash on Delivery">Cash on Delivery</option>
-                    <option value="Expo Cash / UPI">Expo Cash / UPI</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Customer Details */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Customer Name:</label>
-                  <input
-                    type="text"
-                    required
-                    value={manualCustomerName}
-                    onChange={(e) => setManualCustomerName(e.target.value)}
-                    placeholder="e.g. Ayesha Rahman"
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">WhatsApp Phone:</label>
-                  <input
-                    type="tel"
-                    value={manualCustomerPhone}
-                    onChange={(e) => setManualCustomerPhone(e.target.value)}
-                    placeholder="e.g. 9840012345"
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Delivery Address */}
-              <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Delivery Address / Location:</label>
-                <input
-                  type="text"
-                  value={manualAddress}
-                  onChange={(e) => setManualAddress(e.target.value)}
-                  placeholder="Street / Flat / Expo Booth Handover"
-                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">City:</label>
-                  <input
-                    type="text"
-                    value={manualCity}
-                    onChange={(e) => setManualCity(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">State:</label>
-                  <input
-                    type="text"
-                    value={manualState}
-                    onChange={(e) => setManualState(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Pincode:</label>
-                  <input
-                    type="text"
-                    value={manualPincode}
-                    onChange={(e) => setManualPincode(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Dynamic Items Entry */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-[#1c1917]">
-                    Craft Items ({manualItems.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleAddManualItemRow}
-                    className="text-xs font-semibold text-[#7a1c3b] hover:underline flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Item</span>
-                  </button>
-                </div>
-
-                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                  {manualItems.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-xl space-y-2 relative"
-                    >
-                      {manualItems.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveManualItemRow(idx)}
-                          className="absolute top-2.5 right-2.5 text-rose-600 hover:text-rose-800 p-1"
-                          title="Remove item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      {/* Pick from database or custom */}
-                      <div className="space-y-1 pr-6">
-                        <label className="block text-[10px] text-[#78716c] font-semibold">
-                          Pick from Catalogue (Auto-links Stock) OR Type Custom:
-                        </label>
-                        <select
-                          value={item.productId}
-                          onChange={(e) => handleSelectProductForManualItem(idx, e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-white border border-[#EFE8E1] rounded-lg text-xs"
-                        >
-                          <option value="">-- Custom item (type name below) --</option>
-                          {products.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} · ₹{p.price || p.priceFrom || 0} ({p.stockQuantity ?? 15} in stock)
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="grid grid-cols-12 gap-2">
-                        <div className="col-span-6 space-y-1">
-                          <label className="block text-[10px] text-[#78716c] font-semibold">Item Title:</label>
-                          <input
-                            type="text"
-                            required
-                            value={item.productName}
-                            onChange={(e) => handleUpdateManualItemField(idx, 'productName', e.target.value)}
-                            placeholder="e.g. 7 Roses Sunflower Mixed Bouquet"
-                            className="w-full px-2.5 py-1.5 bg-white border border-[#EFE8E1] rounded-lg text-xs"
-                          />
-                        </div>
-
-                        <div className="col-span-3 space-y-1">
-                          <label className="block text-[10px] text-[#78716c] font-semibold">Qty:</label>
-                          <input
-                            type="number"
-                            min={1}
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateManualItemField(idx, 'quantity', Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 bg-white border border-[#EFE8E1] rounded-lg text-xs tabular-nums text-center"
-                          />
-                        </div>
-
-                        <div className="col-span-3 space-y-1">
-                          <label className="block text-[10px] text-[#78716c] font-semibold">Price (₹):</label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={item.price}
-                            onChange={(e) => handleUpdateManualItemField(idx, 'price', Number(e.target.value))}
-                            className="w-full px-2.5 py-1.5 bg-white border border-[#EFE8E1] rounded-lg text-xs tabular-nums font-bold"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block text-[10px] text-[#78716c] font-semibold">Customisation Notes:</label>
-                        <input
-                          type="text"
-                          value={item.notes}
-                          onChange={(e) => handleUpdateManualItemField(idx, 'notes', e.target.value)}
-                          placeholder="e.g. Gold initial K, pink ribbon, gift card note..."
-                          className="w-full px-2.5 py-1 bg-white border border-[#EFE8E1] rounded text-xs"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Financial Adjustments: Delivery Fee, Discount, Promise Date */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Delivery Fee (₹):</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDeliveryFee}
-                    onChange={(e) => setManualDeliveryFee(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Discount (₹):</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={manualDiscount}
-                    onChange={(e) => setManualDiscount(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Promise Date:</label>
-                  <input
-                    type="date"
-                    value={manualPromiseDate}
-                    onChange={(e) => setManualPromiseDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                  />
-                </div>
-              </div>
-
-              {/* Total Calculation Display */}
-              <div className="p-3 bg-[#fbf3e4]/60 border border-[#c5a059]/30 rounded-xl flex justify-between items-center text-xs">
-                <span>
-                  Calculated Bill:{' '}
-                  <span className="text-[#78716c]">
-                    (Subtotal ₹{manualItems.reduce((acc, it) => acc + Number(it.price) * Number(it.quantity), 0)} + Delivery ₹{manualDeliveryFee} - Disc ₹{manualDiscount})
-                  </span>
-                </span>
-                <span className="font-display text-lg font-bold text-[#7a1c3b] tabular-nums">
-                  ₹{Math.max(0, manualItems.reduce((acc, it) => acc + Number(it.price) * Number(it.quantity), 0) + Number(manualDeliveryFee) - Number(manualDiscount))}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block font-semibold text-[#1c1917]">Internal Studio Note:</label>
-                <input
-                  type="text"
-                  value={manualAdminNotes}
-                  onChange={(e) => setManualAdminNotes(e.target.value)}
-                  placeholder="Optional internal note (write 'received' to skip dispatch slip)"
-                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
-                />
-                <label className="flex items-center gap-2 text-xs text-[#7a1c3b] font-semibold cursor-pointer pt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={manualAdminNotes.toLowerCase().includes('received')}
-                    onChange={(e) =>
-                      setManualAdminNotes(toggleReceivedNoteText(manualAdminNotes, e.target.checked))
-                    }
-                    className="rounded border-[#EFE8E1] accent-[#7a1c3b]"
-                  />
-                  <span>Noted on Received (Do not create slip)</span>
-                </label>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition mt-2"
-              >
-                Save Order Record ✨
-              </button>
-            </form>
-          </div>
-        </div>
+        <ManualOrderModal
+          products={products}
+          categories={realms}
+          shippingRules={shippingRules}
+          onClose={() => setIsManualOrderOpen(false)}
+          onSaveOrder={async (orderData) => {
+            await runAdminMutation(async () => {
+              await db.createManualOrder(orderData);
+            });
+          }}
+        />
       )}
 
       {/* ==================================================== */}

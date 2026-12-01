@@ -187,11 +187,10 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
   const snap: StoreSnapshot = {
     ...base,
     settings: {
+      ...base.settings,
       festivalBanner: { ...base.settings.festivalBanner },
       deliveryFeeRules: { ...base.settings.deliveryFeeRules },
       builderSettings: { ...base.settings.builderSettings },
-      aiAssistantInstructions: base.settings.aiAssistantInstructions,
-      aiAssistantGuidelines: base.settings.aiAssistantGuidelines,
       websiteImages: base.settings.websiteImages ? { ...base.settings.websiteImages } : {},
     },
   };
