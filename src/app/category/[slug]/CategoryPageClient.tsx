@@ -478,13 +478,24 @@ export default function CategoryPageClient({
                         }}
                       />
 
-                      {p.badge && (
-                        <div className="absolute top-2 left-2 z-10">
-                          <span className="px-2 py-0.5 rounded-full bg-[#1C1917]/80 backdrop-blur-xs text-white text-[9px] font-bold tracking-wider uppercase">
+                      <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
+                        {p.badge && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#1C1917]/80 backdrop-blur-xs text-white text-[9px] font-bold tracking-wider uppercase w-fit">
                             {p.badge}
                           </span>
-                        </div>
-                      )}
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs border shadow-2xs w-fit ${
+                            stockCondition.status === 'out_of_stock'
+                              ? 'bg-rose-50/95 text-[#B3261E] border-rose-200'
+                              : stockCondition.status === 'limited_stock'
+                                ? 'bg-amber-50/95 text-amber-800 border-amber-200'
+                                : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
+                          }`}
+                        >
+                          {stockCondition.label}
+                        </span>
+                      </div>
 
                       {/* Wishlist Button */}
                       <button
@@ -505,7 +516,7 @@ export default function CategoryPageClient({
                       </button>
                     </Link>
 
-                    {/* Card Body: Category -> Name -> Stock Condition -> Price */}
+                    {/* Card Body: Category -> Name -> Price */}
                     <div className="p-3 sm:p-4 pb-2 space-y-1.5">
                       {/* 1. Product Category */}
                       <div className="text-[10px] font-body text-[#8C827A] uppercase font-semibold tracking-wider truncate">
@@ -519,22 +530,7 @@ export default function CategoryPageClient({
                         </h3>
                       </Link>
 
-                      {/* 3. Product Stock Condition */}
-                      <div>
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-body font-bold border ${
-                            stockCondition.status === 'out_of_stock'
-                              ? 'bg-rose-50 text-[#B3261E] border-rose-200'
-                              : stockCondition.status === 'limited_stock'
-                                ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          }`}
-                        >
-                          {stockCondition.label}
-                        </span>
-                      </div>
-
-                      {/* 4. Product Price */}
+                      {/* 3. Product Price */}
                       <div className="flex items-baseline gap-2 pt-0.5">
                         <span className="font-body font-bold text-sm sm:text-base text-[#1C1917] tabular-nums">
                           {priceDisplay}

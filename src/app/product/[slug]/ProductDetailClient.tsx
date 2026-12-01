@@ -6,7 +6,7 @@ import { notFound, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Product } from '../../../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
-import { db, getAvailableStock, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
+import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
 import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
@@ -357,7 +357,7 @@ export default function ProductDetailClient({
           {/* Drag Handle Bar Pill */}
           <div className="w-12 h-1.5 rounded-full bg-[#7A1C3B]/25 mx-auto mb-2 sm:hidden" />
 
-          {/* Header Block: 1. Category -> 2. Name -> 3. Stock Condition -> 4. Price */}
+          {/* Header Block: Category -> Name -> Price */}
           <div className="space-y-2">
             <div className="inline-block px-2.5 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] font-bold uppercase tracking-wider">
               {product.categoryName || product.realmName || 'Handcrafted Studio'}
@@ -370,26 +370,6 @@ export default function ProductDetailClient({
             <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
               {product.shortDescription || product.description}
             </p>
-
-            {/* Stock Condition Badge (In Stock / Limited Stock Only / Out of Stock) */}
-            {(() => {
-              const cond = getStockCondition(product);
-              return (
-                <div className="pt-0.5">
-                  <span
-                    className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${
-                      cond.status === 'out_of_stock'
-                        ? 'bg-rose-50 border-rose-200 text-[#B3261E]'
-                        : cond.status === 'limited_stock'
-                          ? 'bg-amber-50 border-amber-200 text-amber-800'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    }`}
-                  >
-                    {cond.label}
-                  </span>
-                </div>
-              );
-            })()}
           </div>
 
           {/* Product Price */}

@@ -232,6 +232,19 @@ export default function ProductSection({
                       />
                     </button>
 
+                    {/* Stock Condition Pill (on Image) */}
+                    <span
+                      className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs border shadow-2xs z-10 ${
+                        stockCondition.status === 'out_of_stock'
+                          ? 'bg-rose-50/95 text-[#B3261E] border-rose-200'
+                          : stockCondition.status === 'limited_stock'
+                            ? 'bg-amber-50/95 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {stockCondition.label}
+                    </span>
+
                     {/* Image Fills the Full Image Container Cleanly */}
                     {p.images && p.images.length > 0 && p.images[0] ? (
                       <img
@@ -262,21 +275,6 @@ export default function ProductSection({
                   <h3 className="font-heading font-normal text-sm sm:text-base text-[#1c1917] truncate mb-1 group-hover:text-[#7a1c3b] transition-colors">
                     {p.name}
                   </h3>
-
-                  {/* Product Stock Condition */}
-                  <div className="mb-1.5">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        stockCondition.status === 'out_of_stock'
-                          ? 'bg-rose-50 text-[#B3261E] border-rose-200'
-                          : stockCondition.status === 'limited_stock'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                      }`}
-                    >
-                      {stockCondition.label}
-                    </span>
-                  </div>
 
                   {/* Price */}
                   <div className="text-base sm:text-lg font-bold text-[#1c1917] mt-auto tabular-nums">

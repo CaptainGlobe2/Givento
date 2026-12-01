@@ -333,6 +333,19 @@ export default function FeaturedSection({
                       />
                     </button>
 
+                    {/* Stock Condition Pill (on Image) */}
+                    <span
+                      className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs border shadow-2xs ${
+                        stockCondition.status === 'out_of_stock'
+                          ? 'bg-rose-50/95 text-[#B3261E] border-rose-200'
+                          : stockCondition.status === 'limited_stock'
+                            ? 'bg-amber-50/95 text-amber-800 border-amber-200'
+                            : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
+                      }`}
+                    >
+                      {stockCondition.label}
+                    </span>
+
                     {/* Personalisation tag */}
                     {p.isPersonalised && (
                       <span className="absolute top-2.5 left-2.5 bg-white/95 backdrop-blur-xs text-[#7a1c3b] border border-[#e8dcdc] px-2 py-0.5 rounded-full text-[10px] font-bold shadow-xs">
@@ -341,7 +354,7 @@ export default function FeaturedSection({
                     )}
                   </div>
 
-                  {/* Body Details: Category -> Name -> Stock Condition -> Price -> Add */}
+                  {/* Body Details */}
                   <div className="p-3 sm:p-3.5 flex flex-col flex-1">
                     <span className="text-[11px] text-[#6a5b60] font-medium uppercase tracking-wider line-clamp-1 mb-1">
                       {p.categoryName || 'Boutique Craft'}
@@ -349,25 +362,10 @@ export default function FeaturedSection({
 
                     <Link
                       href={`/product/${p.slug}`}
-                      className="font-medium text-xs sm:text-sm text-[#231a1d] group-hover:text-[#7a1c3b] line-clamp-2 leading-snug transition-colors mb-1.5"
+                      className="font-medium text-xs sm:text-sm text-[#231a1d] group-hover:text-[#7a1c3b] line-clamp-2 leading-snug transition-colors mb-2"
                     >
                       {p.name}
                     </Link>
-
-                    {/* Stock Condition Pill */}
-                    <div className="mb-2">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          stockCondition.status === 'out_of_stock'
-                            ? 'bg-rose-50 text-[#B3261E] border-rose-200'
-                            : stockCondition.status === 'limited_stock'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                        }`}
-                      >
-                        {stockCondition.label}
-                      </span>
-                    </div>
 
                     {/* Price and Add button */}
                     <div className="mt-auto pt-2 flex items-center justify-between border-t border-[#f0e6e2]">
