@@ -10,7 +10,6 @@ import {
   db,
   AdminOrder,
   Coupon,
-  CustomRequest,
   CustomerUser,
   SiteSettings,
   OrderChannel,
@@ -50,7 +49,6 @@ import {
   Layers,
   ClipboardList,
   Tag,
-  MessageSquare,
   BarChart3,
   Plus,
   Trash2,
@@ -104,7 +102,6 @@ export default function AdminDashboard() {
     | 'orders'
     | 'products'
     | 'realms'
-    | 'requests'
     | 'users'
     | 'coupons'
     | 'sheets'
@@ -123,7 +120,6 @@ export default function AdminDashboard() {
   const [customerUsers, setCustomerUsers] = useState<CustomerUser[]>([]);
   const [userSearch, setUserSearch] = useState('');
   const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [requests, setRequests] = useState<CustomRequest[]>([]);
   const [sheets, setSheets] = useState<WrappingSheet[]>([]);
   const [bItems, setBItems] = useState<BouquetItem[]>([]);
   const [bouquetSizes, setBouquetSizes] = useState<BouquetSize[]>([]);
@@ -371,12 +367,11 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async (opts?: { silentAi?: boolean }) => {
-    const [p, r, o, c, req, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, localUsersList, apiUsersRes] = await Promise.all([
+    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, localUsersList, apiUsersRes] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
       db.getAdminCoupons(),
-      db.getCustomRequests(),
       db.getWrappingSheets(),
       db.getBouquetItems(),
       db.getSettings(),
@@ -411,7 +406,6 @@ export default function AdminDashboard() {
     setRealms(r);
     setOrders(o);
     setCoupons(c);
-    setRequests(req);
     setSheets(sh);
     setBItems(bi);
     setSettings(s);
@@ -1511,23 +1505,6 @@ export default function AdminDashboard() {
                   }`}
               >
                 {sheets.length + custOptions.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('requests')}
-              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'requests'
-                ? 'bg-[#7A1C3B] text-white shadow-xs'
-                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
-                }`}
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Bulk Requests</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'requests' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
-                  }`}
-              >
-                {requests.length}
               </span>
             </button>
 
@@ -3535,61 +3512,6 @@ export default function AdminDashboard() {
                   </tbody>
                 </table>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* ==================================================== */}
-        {/* TAB 5: CUSTOM BULK REQUESTS */}
-        {/* ==================================================== */}
-        {activeTab === 'requests' && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="font-display text-2xl text-[#1c1917]">
-                Custom Order &amp; Bulk Favours Requests ({requests.length})
-              </h2>
-              <p className="font-sans text-xs text-[#78716c]">
-                Customer inquiries for wedding favours, birthday return hampers, and custom creations.
-              </p>
-            </div>
-
-            <div className="space-y-4">
-              {requests.map((req) => (
-                <div
-                  key={req.id}
-                  className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f5f5f4] pb-2">
-                    <div className="flex items-center gap-3">
-                      <span className="font-display text-base text-[#1c1917] font-semibold">
-                        {req.customerName}
-                      </span>
-                      <span className="text-xs text-[#78716c] font-mono">
-                        {req.customerPhone}
-                      </span>
-                    </div>
-
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fbf3e4] text-[#7a1c3b]">
-                      {req.status}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <span className="text-[#a8a29e] font-semibold text-[10px]">Event Type:</span>
-                      <p className="font-medium text-[#1c1917] capitalize">{req.eventType.replace('_', ' ')}</p>
-                    </div>
-                    <div>
-                      <span className="text-[#a8a29e] font-semibold text-[10px]">Quantity / Budget:</span>
-                      <p className="font-medium text-[#1c1917]">{req.quantity} pcs · {req.budgetRange || (req.budget ? `₹${req.budget}` : 'Flexible')}</p>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-[#44403c] bg-[#faf7f2] p-3 rounded-lg border border-[#EFE8E1]">
-                    &ldquo;{req.notes || req.description || 'Special custom request'}&rdquo;
-                  </p>
-                </div>
-              ))}
             </div>
           </div>
         )}
