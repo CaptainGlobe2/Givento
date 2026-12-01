@@ -21,8 +21,8 @@ export default function ExpoSection() {
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
               Meet Us at Local Expos
             </h2>
-            <p className="font-body text-xs sm:text-sm text-[#78716C] mt-1 max-w-xl">
-              We love setting up pop-up studio stalls at community fairs and exhibitions across Tamil Nadu so you can touch the petals, try on jewellery, and see custom frames in person.
+            <p className="font-body text-xs sm:text-sm text-[#78716C] mt-1 max-w-lg">
+              See our bouquets, frames, and jewellery in person at stalls and studio pickups.
             </p>
           </div>
 
@@ -63,8 +63,8 @@ export default function ExpoSection() {
                 Adirai Handcraft &amp; Boutique Fair
               </h3>
 
-              <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
-                Catch our full range of waterproof stainless steel chains, custom gold-foiled Nikah celebration frames, and everlasting crepe paper flower bouquets live at our booth.
+              <p className="font-body text-xs sm:text-sm text-[#78716C] leading-relaxed">
+                Shop our bouquets, Nikah frames, and stainless steel jewellery live.
               </p>
             </div>
 
@@ -107,8 +107,8 @@ export default function ExpoSection() {
                 Direct Studio Visits &amp; Pickups
               </h3>
 
-              <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
-                Can&apos;t wait for an expo? You are always welcome to pick up orders directly or consult on custom bridal frames and everlasting bouquets at our studio workspace.
+              <p className="font-body text-xs sm:text-sm text-[#78716C] leading-relaxed">
+                Pick up orders or discuss custom gifts directly at our studio desk.
               </p>
             </div>
 
