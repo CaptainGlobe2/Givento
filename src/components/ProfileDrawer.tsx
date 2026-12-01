@@ -13,7 +13,6 @@ import {
   Shield,
   MapPin,
   ChevronRight,
-  Sparkles,
   LogIn,
   LogOut,
   CheckCircle2,
@@ -218,21 +217,6 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                 transition={{ duration: 0.26, delay: 0.24 }}
                 className="space-y-1"
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    window.dispatchEvent(new Event('open-welcome-modal'));
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium text-[#1C1917] hover:bg-white active:scale-[0.98] transition-all cursor-pointer text-left"
-                >
-                  <span className="flex items-center gap-2.5 text-[#44403C]">
-                    <Sparkles className="w-4 h-4 text-[#7A1C3B]" />
-                    Explore Welcome Story
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#A8A29E]" />
-                </button>
-
                 <Link
                   href="/faq"
                   onClick={onClose}

@@ -7,7 +7,6 @@ import { BasketProvider } from '../context/BasketContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import ProfileDrawer from '../components/ProfileDrawer';
 import BottomNav from '../components/BottomNav';
-import WelcomeModal from '../components/WelcomeModal';
 import AuthPromptModal from '../components/AuthPromptModal';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -24,7 +23,6 @@ export default function Providers({ children }: { children: React.ReactNode }) {
               onClose={() => setIsProfileOpen(false)}
             />
             <BottomNav onOpenProfile={() => setIsProfileOpen(true)} />
-            <WelcomeModal />
             <AuthPromptModal />
           </WishlistProvider>
         </BasketProvider>

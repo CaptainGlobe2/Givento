@@ -57,7 +57,7 @@ export const WEBSITE_IMAGE_SECTIONS: WebsiteImageSectionMeta[] = [
   {
     id: 'banner',
     title: 'Banner Images',
-    description: 'Welcome modal showcase visuals and fallback storefront banner photography.',
+    description: 'Storefront banner and default product backdrop photography.',
   },
   {
     id: 'other',
@@ -274,33 +274,6 @@ export const WEBSITE_IMAGE_SLOTS: WebsiteImageSlot[] = [
   },
 
   // Banner Images
-  {
-    key: 'banner.welcomeHeroMain',
-    section: 'banner',
-    label: 'Welcome Screen — Center Showcase Banner',
-    description: 'Primary centerpiece image displayed in the Welcome modal.',
-    location: 'Welcome Screen (Center Featured Card)',
-    defaultUrl:
-      'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=500&q=80',
-  },
-  {
-    key: 'banner.welcomeLeft',
-    section: 'banner',
-    label: 'Welcome Screen — Left Floral Showcase',
-    description: 'Left editorial photo displayed inside the Welcome modal.',
-    location: 'Welcome Screen (Left Feature Card)',
-    defaultUrl:
-      'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=400&q=80',
-  },
-  {
-    key: 'banner.welcomeRight',
-    section: 'banner',
-    label: 'Welcome Screen — Right Jewellery Showcase',
-    description: 'Right editorial photo displayed inside the Welcome modal.',
-    location: 'Welcome Screen (Right Feature Card)',
-    defaultUrl:
-      'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=400&q=80',
-  },
   {
     key: 'banner.catalogBackdrop',
     section: 'banner',
