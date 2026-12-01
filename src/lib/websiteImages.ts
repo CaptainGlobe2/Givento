@@ -321,22 +321,6 @@ export const WEBSITE_IMAGE_SLOTS: WebsiteImageSlot[] = [
     defaultUrl: '/images/givento-logo.png',
   },
   {
-    key: 'other.reviewSample1',
-    section: 'other',
-    label: 'Product Review Sample Photo 1',
-    description: 'Customer unboxing sample image attached to resin reviews.',
-    location: '/product/[slug] (Customer Reviews #1)',
-    defaultUrl: '/images/resin-keychain.svg',
-  },
-  {
-    key: 'other.reviewSample2',
-    section: 'other',
-    label: 'Product Review Sample Photo 2',
-    description: 'Customer unboxing sample image attached to Nikah frame reviews.',
-    location: '/product/[slug] (Customer Reviews #2)',
-    defaultUrl: '/images/nikah-frame.svg',
-  },
-  {
     key: 'other.orderFallback',
     section: 'other',
     label: 'Order Tracking Default Thumbnail',

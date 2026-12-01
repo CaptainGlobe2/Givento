@@ -11,7 +11,6 @@ import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
-import ProductReviews from '../../../components/ProductReviews';
 import { CategoryArt } from '../../../components/PrototypeArt';
 import {
   ArrowLeft,
@@ -707,9 +706,6 @@ export default function ProductDetailClient({
               </div>
             </div>
           )}
-
-          {/* Reviews */}
-          <ProductReviews productName={product.name} />
         </div>
       </main>
 
