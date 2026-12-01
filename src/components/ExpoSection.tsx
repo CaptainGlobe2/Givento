@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Calendar, ArrowRight } from 'lucide-react';
+import { MapPin, Calendar, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { InstagramIcon } from './Icons';
 
 export default function ExpoSection() {
@@ -38,9 +38,9 @@ export default function ExpoSection() {
           </a>
         </div>
 
-        {/* 2 Expo Feature Cards */}
+        {/* 2 Side-by-Side Expo Cards: First Upcoming Expo, Next Attended Expo */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          {/* Card 1: Upcoming Stall */}
+          {/* Card 1: Upcoming Expo */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -51,7 +51,7 @@ export default function ExpoSection() {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="px-3 py-1 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] font-bold tracking-wider uppercase">
-                  Upcoming Pop-Up
+                  Upcoming Expo
                 </span>
                 <span className="text-xs text-[#8C827A] flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-[#7A1C3B]" />
@@ -84,7 +84,7 @@ export default function ExpoSection() {
             </div>
           </motion.div>
 
-          {/* Card 2: Studio Workshop Desk */}
+          {/* Card 2: Already Attended Expo */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -94,33 +94,36 @@ export default function ExpoSection() {
           >
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#F3ECE2] text-[#8C827A] text-[10px] font-bold tracking-wider uppercase">
-                  Permanent Workshop
+                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold tracking-wider uppercase">
+                  Attended Expo
                 </span>
                 <span className="text-xs text-[#8C827A] flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                  <span>Workshop Desk</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Completed Exhibition</span>
                 </span>
               </div>
 
               <h3 className="font-heading font-medium text-xl text-[#1C1917]">
-                Direct Studio Visits &amp; Pickups
+                Thanjavur Artisan &amp; Gift Pop-Up
               </h3>
 
               <p className="font-body text-xs sm:text-sm text-[#78716C] leading-relaxed">
-                Pick up orders or discuss custom gifts directly at our studio desk.
+                Thank you to everyone who visited our booth for custom bouquets and frames.
               </p>
             </div>
 
             <div className="pt-3 border-t border-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C827A]">
-              <span className="text-[#8C827A]">
-                East Coast Road, Adirampattinam
-              </span>
+              <div className="flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                <span>Thanjavur, Tamil Nadu</span>
+              </div>
               <a
-                href="tel:9344013255"
+                href="https://www.instagram.com/givento.in/"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="font-bold text-[#7A1C3B] hover:underline active:scale-95 transition-transform"
               >
-                Call Studio Desk →
+                See Expo Highlights →
               </a>
             </div>
           </motion.div>
