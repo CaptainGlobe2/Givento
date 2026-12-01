@@ -1,4 +1,4 @@
-import { AdminOrder } from './database';
+import { AdminOrder, AdminOrderItem } from './storeTypes';
 import { Expense, ProfitSummary } from '../types';
 
 function escapeCsvCell(val: unknown): string {
@@ -10,24 +10,147 @@ function escapeCsvCell(val: unknown): string {
   return str;
 }
 
+export function formatItemCustomDetails(item: AdminOrderItem): string {
+  const parts: string[] = [];
+
+  if (item.variants) {
+    Object.entries(item.variants).forEach(([k, v]) => {
+      if (v) parts.push(`${k}: ${v}`);
+    });
+  }
+  if (item.personalisation) {
+    Object.entries(item.personalisation).forEach(([k, v]) => {
+      if (v) parts.push(`${k}: ${v}`);
+    });
+  }
+  if (item.customizationDetails) {
+    Object.entries(item.customizationDetails).forEach(([k, v]) => {
+      if (v === null || v === undefined || v === '') return;
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+        parts.push(`${k}: ${String(v)}`);
+      }
+    });
+  }
+
+  return parts.join(' | ');
+}
+
+export function formatOrderCustomDetails(order: AdminOrder): string {
+  const entries = (order.items || [])
+    .map((it) => {
+      const detail = formatItemCustomDetails(it);
+      if (!detail) return '';
+      return order.items.length > 1 ? `${it.productName} [${detail}]` : detail;
+    })
+    .filter(Boolean);
+  return entries.join('; ');
+}
+
+export interface WorkshopReportMetrics {
+  totalOrders: number;
+  totalRevenue: number;
+  totalSubtotal: number;
+  totalDiscounts: number;
+  totalDeliveryFees: number;
+  paidRevenue: number;
+  pendingRevenue: number;
+  totalExpenses: number;
+  uniqueCustomers: number;
+  avgOrderValue: number;
+  statusBreakdown: Array<{ status: string; count: number; revenue: number }>;
+  channelBreakdown: Array<{ channel: string; count: number; revenue: number }>;
+}
+
+const PAID_STATUS_SET = new Set(['Fully Paid', 'Advance Paid', 'Paid', 'Expo Cash / UPI']);
+
+export function computeWorkshopReportMetrics(
+  orders: AdminOrder[],
+  expenses: Expense[] = []
+): WorkshopReportMetrics {
+  let totalRevenue = 0;
+  let totalSubtotal = 0;
+  let totalDiscounts = 0;
+  let totalDeliveryFees = 0;
+  let paidRevenue = 0;
+  let pendingRevenue = 0;
+
+  const statusMap = new Map<string, { count: number; revenue: number }>();
+  const channelMap = new Map<string, { count: number; revenue: number }>();
+
+  orders.forEach((o) => {
+    const total = Number(o.total || 0);
+    totalRevenue += total;
+    totalSubtotal += Number(o.subtotal ?? o.total ?? 0);
+    totalDiscounts += Number(o.discount || 0);
+    totalDeliveryFees += Number(o.deliveryFee || 0);
+
+    if (PAID_STATUS_SET.has(o.paymentStatus)) {
+      paidRevenue += total;
+    } else if (o.status !== 'Cancelled') {
+      pendingRevenue += total;
+    }
+
+    const statusKey = o.status || 'Unknown';
+    const prevS = statusMap.get(statusKey) || { count: 0, revenue: 0 };
+    statusMap.set(statusKey, { count: prevS.count + 1, revenue: prevS.revenue + total });
+
+    const channelKey = (o.channel || 'website').toUpperCase();
+    const prevC = channelMap.get(channelKey) || { count: 0, revenue: 0 };
+    channelMap.set(channelKey, { count: prevC.count + 1, revenue: prevC.revenue + total });
+  });
+
+  const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  const uniqueCustomers = new Set(orders.map((o) => o.customerPhone).filter(Boolean)).size;
+  const avgOrderValue = orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0;
+
+  return {
+    totalOrders: orders.length,
+    totalRevenue,
+    totalSubtotal,
+    totalDiscounts,
+    totalDeliveryFees,
+    paidRevenue,
+    pendingRevenue,
+    totalExpenses,
+    uniqueCustomers,
+    avgOrderValue,
+    statusBreakdown: Array.from(statusMap.entries()).map(([status, val]) => ({
+      status,
+      ...val,
+    })),
+    channelBreakdown: Array.from(channelMap.entries()).map(([channel, val]) => ({
+      channel,
+      ...val,
+    })),
+  };
+}
+
 const ORDERS_HEADERS = [
   'Order ID',
   'Date',
   'Channel',
   'Customer Name',
   'Phone',
+  'Alt / Recipient Phone',
+  'Email',
   'City',
   'State',
   'Pincode',
   'Address',
+  'Delivery Method',
   'Status',
   'Payment Method',
   'Payment Status',
   'Items Count',
   'Items Summary',
+  'Custom & Personalisation Details',
+  'Gift / Custom Note',
+  'Internal Studio Note',
   'Subtotal (INR)',
+  'Discount (INR)',
   'Delivery Fee (INR)',
   'Total Amount (INR)',
+  'Promise Date',
   'Tracking Number',
   'Courier',
 ];
@@ -37,6 +160,8 @@ function mapOrderRow(o: AdminOrder): Array<string | number> {
     .map((it) => `${it.productName} (x${it.quantity} @ ₹${it.price})`)
     .join('; ');
   const itemsCount = (o.items || []).reduce((sum, it) => sum + (it.quantity || 1), 0);
+  const altPhone =
+    o.recipientPhone && o.recipientPhone !== o.customerPhone ? o.recipientPhone : '';
 
   return [
     o.id || '',
@@ -44,18 +169,26 @@ function mapOrderRow(o: AdminOrder): Array<string | number> {
     o.channel || 'website',
     o.customerName || '',
     o.customerPhone || '',
+    altPhone,
+    o.customerEmail || '',
     o.city || '',
     o.state || '',
     o.pincode || '',
     o.address || '',
+    o.deliveryRule || 'Standard Delivery',
     o.status || '',
     o.paymentMethod || '',
     o.paymentStatus || '',
     itemsCount,
     itemsSummary,
+    formatOrderCustomDetails(o),
+    o.giftNote || '',
+    o.adminNotes || '',
     o.subtotal ?? o.total ?? 0,
+    o.discount ?? 0,
     o.deliveryFee ?? 0,
     o.total ?? 0,
+    o.promiseDate || '',
     o.trackingNumber || '',
     o.trackingCourier || '',
   ];
@@ -166,7 +299,7 @@ export function generateProfitSummaryCsv(summary: ProfitSummary): string {
   return lines.join('\r\n');
 }
 
-function triggerBlobDownload(filename: string, blob: Blob): void {
+export function triggerBlobDownload(filename: string, blob: Blob): void {
   if (typeof window === 'undefined') return;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -512,7 +645,7 @@ export function triggerXlsxDownload(filename: string, sheets: XlsxSheet[]): void
 }
 
 /**
- * Exports a multi-sheet Givento Workshop Report in Excel (.xlsx) format
+ * Exports a detailed multi-sheet Givento Workshop Report in Excel (.xlsx) format
  */
 export function exportWorkshopReportExcel(
   filename: string,
@@ -520,39 +653,101 @@ export function exportWorkshopReportExcel(
   expenses: Expense[] = [],
   profitSummary?: ProfitSummary | null
 ): void {
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
-  const uniqueCustomers = new Set(orders.map((o) => o.customerPhone).filter(Boolean)).size;
-  const avgOrderValue = orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0;
+  const metrics = computeWorkshopReportMetrics(orders, expenses);
 
   const overviewRows: XlsxCellValue[][] = [
-    ['Report Generated On', new Date().toLocaleString()],
-    ['Total Orders', orders.length],
-    ['Total Orders Revenue (INR)', totalRevenue],
-    ['Unique Customers', uniqueCustomers],
-    ['Average Order Value (INR)', avgOrderValue],
+    ['Report Generated On', new Date().toLocaleString(), ''],
+    ['Total Orders', metrics.totalOrders, ''],
+    ['Total Orders Revenue (INR)', metrics.totalRevenue, ''],
+    ['Paid / Collected Revenue (INR)', metrics.paidRevenue, ''],
+    ['Pending / COD Receivables (INR)', metrics.pendingRevenue, ''],
+    ['Total Discounts Given (INR)', metrics.totalDiscounts, ''],
+    ['Total Delivery Fees (INR)', metrics.totalDeliveryFees, ''],
+    ['Unique Customers', metrics.uniqueCustomers, ''],
+    ['Average Order Value (INR)', metrics.avgOrderValue, ''],
+    ['Total Recorded Expenses (INR)', metrics.totalExpenses, ''],
   ];
 
   if (profitSummary) {
     overviewRows.push(
-      ['Gross Revenue (INR)', profitSummary.grossRevenue || 0],
-      ['Cost of Goods Sold - COGS (INR)', profitSummary.cogs || 0],
-      ['Gross Artisan Profit (INR)', profitSummary.grossProfit || 0],
-      ['Operating Overhead Expenses (INR)', profitSummary.operatingExpenses || 0],
-      ['Net Artisan Profit (INR)', profitSummary.netProfit || 0],
-      ['Net Profit Margin (%)', profitSummary.profitMarginPercentage ?? profitSummary.profitMargin ?? 0]
+      ['', '', ''],
+      ['PROFIT & ACCOUNTING SUMMARY', 'Amount / Value', 'Notes'],
+      ['Gross Revenue (INR)', profitSummary.grossRevenue || 0, ''],
+      ['Cost of Goods Sold - COGS (INR)', profitSummary.cogs || 0, 'Materials & packaging'],
+      ['Gross Artisan Profit (INR)', profitSummary.grossProfit || 0, ''],
+      ['Operating Overhead Expenses (INR)', profitSummary.operatingExpenses || 0, ''],
+      ['Net Artisan Profit (INR)', profitSummary.netProfit || 0, ''],
+      ['Net Profit Margin (%)', profitSummary.profitMarginPercentage ?? profitSummary.profitMargin ?? 0, '%']
     );
   }
+
+  if (metrics.statusBreakdown.length > 0) {
+    overviewRows.push(
+      ['', '', ''],
+      ['ORDER STATUS BREAKDOWN', 'Orders Count', 'Revenue (INR)'],
+      ...metrics.statusBreakdown.map((s) => [s.status, s.count, s.revenue])
+    );
+  }
+
+  if (metrics.channelBreakdown.length > 0) {
+    overviewRows.push(
+      ['', '', ''],
+      ['SALES CHANNEL BREAKDOWN', 'Orders Count', 'Revenue (INR)'],
+      ...metrics.channelBreakdown.map((c) => [c.channel, c.count, c.revenue])
+    );
+  }
+
+  const itemizedRows: XlsxCellValue[][] = [];
+  orders.forEach((o) => {
+    const orderDate = o.createdAt ? o.createdAt.split('T')[0] : '';
+    (o.items || []).forEach((it) => {
+      const qty = it.quantity || 1;
+      const unitPrice = it.price || 0;
+      itemizedRows.push([
+        o.id || '',
+        orderDate,
+        o.customerName || '',
+        o.customerPhone || '',
+        o.city || '',
+        it.productName || '',
+        qty,
+        unitPrice,
+        qty * unitPrice,
+        formatItemCustomDetails(it),
+        o.status || '',
+        o.paymentStatus || '',
+      ]);
+    });
+  });
 
   const sheets: XlsxSheet[] = [
     {
       name: 'Overview',
-      headers: ['Metric', 'Value'],
+      headers: ['Metric / Section', 'Value / Count', 'Details / Revenue'],
       rows: overviewRows,
     },
     {
-      name: 'Orders',
+      name: 'Orders Details',
       headers: ORDERS_HEADERS,
       rows: orders.map(mapOrderRow),
+    },
+    {
+      name: 'Itemized Products',
+      headers: [
+        'Order ID',
+        'Order Date',
+        'Customer Name',
+        'Phone',
+        'City',
+        'Product Name',
+        'Quantity',
+        'Unit Price (INR)',
+        'Line Total (INR)',
+        'Custom & Personalisation Details',
+        'Order Status',
+        'Payment Status',
+      ],
+      rows: itemizedRows,
     },
     {
       name: 'Expenses',

@@ -97,6 +97,7 @@ import {
   triggerCsvDownload,
   exportWorkshopReportExcel,
 } from '../../lib/csvExport';
+import { exportWorkshopReportPdf } from '../../lib/pdfExport';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -1280,6 +1281,12 @@ export default function AdminDashboard() {
     setIsReportMenuOpen(false);
   };
 
+  const handleExportReportPdf = () => {
+    const dateStamp = new Date().toISOString().split('T')[0];
+    exportWorkshopReportPdf(`givento-report-${dateStamp}.pdf`, orders, expenses, profitSummary);
+    setIsReportMenuOpen(false);
+  };
+
   const handleSelectAiConversation = async (conv: AiConversation) => {
     setSelectedAiConv(conv);
     const msgs = await db.getAiMessages(conv.id);
@@ -1691,7 +1698,26 @@ export default function AdminDashboard() {
                           </span>
                         </span>
                         <span className="text-[11px] text-[#78716C]">
-                          Overview, Orders &amp; Expenses sheets
+                          Overview, Orders, Itemized Crafts &amp; Expenses
+                        </span>
+                      </button>
+
+                      <div className="my-1 border-t border-[#F5EFE8]" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleExportReportPdf}
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-[#FAF7F2] transition flex flex-col gap-0.5 cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-[#1C1917] flex items-center justify-between">
+                          <span>PDF Document (.pdf)</span>
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">
+                            .pdf
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-[#78716C]">
+                          Full Summary, Orders, Customizations &amp; Expenses
                         </span>
                       </button>
 
@@ -4500,10 +4526,20 @@ export default function AdminDashboard() {
                   type="button"
                   onClick={handleExportReportExcel}
                   className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
-                  title="Export multi-sheet Overview, Orders, Expenses, and Profit workbook to Excel (.xlsx)"
+                  title="Export multi-sheet Overview, Orders, Itemized Products, Expenses, and Profit workbook to Excel (.xlsx)"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-700" />
                   <span>Full Excel (.xlsx)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportReportPdf}
+                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                  title="Export detailed multi-page Studio Summary, Orders & Expenses report to PDF (.pdf)"
+                >
+                  <Download className="w-3.5 h-3.5 text-rose-700" />
+                  <span>Full PDF (.pdf)</span>
                 </button>
 
                 <button
