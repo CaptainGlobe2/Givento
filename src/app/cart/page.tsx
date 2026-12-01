@@ -14,17 +14,10 @@ import {
   ArrowRight,
   Trash2,
   Heart,
-  Gift,
-  CheckCircle2,
-  Sparkles,
   X,
   Plus,
   Minus,
   Tag,
-  ShieldCheck,
-  Feather,
-  Truck,
-  Lock,
   CreditCard,
 } from 'lucide-react';
 
@@ -35,11 +28,6 @@ export default function CartPage() {
     removeFromBasket,
     clearBasket,
     subtotal,
-    giftWrap,
-    setGiftWrap,
-    giftNote,
-    setGiftNote,
-    giftWrapFee,
     itemCount,
   } = useBasket();
 
@@ -118,8 +106,6 @@ export default function CartPage() {
   const FREE_SHIPPING_THRESHOLD = deliveryRules.freeThreshold;
   const isFreeDelivery = liveSubtotal >= FREE_SHIPPING_THRESHOLD;
   const deliveryCharge = isFreeDelivery || items.length === 0 ? 0 : deliveryRules.standardFee;
-  const progressPercent = Math.min(100, Math.round((liveSubtotal / FREE_SHIPPING_THRESHOLD) * 100));
-  const amountNeededForFree = Math.max(0, FREE_SHIPPING_THRESHOLD - liveSubtotal);
 
   // Apply Coupon Object Helper
   const applyCouponObject = (coupon: Coupon) => {
@@ -221,7 +207,6 @@ export default function CartPage() {
   };
 
   // Cost calculations
-  const packagingFee = giftWrap ? giftWrapFee : 0;
   const couponDiscount = useMemo(() => {
     if (!appliedCoupon) return 0;
     if (appliedCoupon.minOrder && liveSubtotal < appliedCoupon.minOrder) return 0;
@@ -230,7 +215,7 @@ export default function CartPage() {
     }
     return Math.min(liveSubtotal, appliedCoupon.discount);
   }, [appliedCoupon, liveSubtotal]);
-  const finalTotal = Math.max(0, liveSubtotal + packagingFee + deliveryCharge - couponDiscount);
+  const finalTotal = Math.max(0, liveSubtotal + deliveryCharge - couponDiscount);
 
   // Handle confirmed Razorpay order post-verification
   const handleRazorpayOrderConfirmed = (savedOrder: import('../../lib/database').AdminOrder) => {
@@ -278,63 +263,6 @@ export default function CartPage() {
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
           </span>
         </div>
-        {/* 2. Free Delivery & Packaging Progress Card */}
-        <section
-          aria-label="Free packaging and delivery progress"
-          className="bg-white rounded-3xl p-4 sm:p-5 border border-[#EFE8E1] shadow-xs space-y-2.5 relative overflow-hidden"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-2xl bg-[#F6E9EE] border border-[#FADDE3] flex items-center justify-center text-sm">
-                🎁
-              </div>
-              <div>
-                <h2 className="font-heading font-normal text-sm sm:text-base text-[#1C1917] leading-tight">
-                  Sweet Packaging Perk
-                </h2>
-                <p className="text-[11px] text-[#8C827A] mt-0.5">
-                  {isFreeDelivery
-                    ? 'Unlocked: Free Gift Wrapping & Express Shipping'
-                    : `Add ₹${amountNeededForFree} more for Free Shipping & Gift Box`}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              {isFreeDelivery ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] sm:text-xs font-bold border border-[#FADDE3]">
-                  <CheckCircle2 className="w-3 h-3 text-[#7A1C3B]" />
-                  <span>Unlocked</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#7A1C3B] text-[10px] sm:text-xs font-bold border border-[#EFE8E1]">
-                  <span>₹{subtotal} / ₹{FREE_SHIPPING_THRESHOLD}</span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Brand Maroon & Gold Progress Bar */}
-          <div className="space-y-1">
-            <div className="h-1.5 w-full bg-[#FAF2EB] rounded-full overflow-hidden p-0.5 border border-[#EFE8E1]">
-              <div
-                className="h-full rounded-full transition-all duration-700 ease-out"
-                style={{
-                  width: `${progressPercent}%`,
-                  background:
-                    progressPercent >= 100
-                      ? 'linear-gradient(90deg, #E0607E 0%, #B98A2E 50%, #7A1C3B 100%)'
-                      : 'linear-gradient(90deg, #E0607E 0%, #B98A2E 100%)',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[10px] text-[#8C827A] pt-0.5">
-            <Truck className="w-3 h-3 text-[#7A1C3B] shrink-0" />
-            <span>Pan-India express delivery · <strong>2 - 4 business days</strong></span>
-          </div>
-        </section>
 
         {/* 3. Main Item Cards (Matching Photo Reference Layout) */}
         {items.length === 0 ? (
@@ -595,67 +523,6 @@ export default function CartPage() {
           </section>
         )}
 
-        {/* 5. Bespoke Gift Hamper Wrap Section */}
-        {items.length > 0 && (
-          <section
-            aria-label="Gift Packaging Customization"
-            className="bg-white rounded-3xl p-4 sm:p-5 border border-[#EFE8E1] shadow-xs space-y-3"
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-2xl bg-[#F6E9EE] border border-[#FADDE3] flex items-center justify-center text-[#7A1C3B]">
-                  <Feather className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-heading font-normal text-sm sm:text-base text-[#1C1917] leading-tight">
-                    Bespoke Gift Hamper Wrap
-                  </h3>
-                  <p className="text-[11px] text-[#8C827A] mt-0.5">
-                    +₹{giftWrapFee} · Artisanal Presentation with Burgundy Wax Seal
-                  </p>
-                </div>
-              </div>
-
-              {/* Toggle Switch in Brand UI Color */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={giftWrap}
-                onClick={() => setGiftWrap(!giftWrap)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${giftWrap ? 'bg-[#7A1C3B]' : 'bg-[#E5DCD4]'
-                  }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${giftWrap ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                />
-              </button>
-            </div>
-
-            {giftWrap && (
-              <div className="pt-2.5 border-t border-[#EFE8E1] space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <label htmlFor="calligraphyNote" className="font-semibold text-[#1C1917]">
-                    Calligraphy Message Note
-                  </label>
-                  <span className="text-[10px] text-[#8C827A] tabular-nums">
-                    {giftNote.length} / 150
-                  </span>
-                </div>
-                <input
-                  id="calligraphyNote"
-                  type="text"
-                  maxLength={150}
-                  value={giftNote}
-                  onChange={(e) => setGiftNote(e.target.value)}
-                  placeholder="Optional note for our wax-sealed card..."
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] focus:outline-none focus:ring-2 focus:ring-[#7A1C3B]/20 text-[#1C1917] placeholder-[#A39992]"
-                />
-              </div>
-            )}
-          </section>
-        )}
-
         {/* 7. Cost Breakdown & PROMINENT ORDER CONFIRM BUTTON (Matching Reference Layout) */}
         {items.length > 0 && (
           <section
@@ -687,15 +554,6 @@ export default function CartPage() {
                   <span>Promo Discount ({appliedCoupon.code})</span>
                   <span className="font-bold tabular-nums">
                     −₹{couponDiscount.toLocaleString('en-IN')}
-                  </span>
-                </div>
-              )}
-
-              {giftWrap && (
-                <div className="flex justify-between items-center text-[#57534E]">
-                  <span>Gift Hamper Wrap &amp; Note</span>
-                  <span className="font-semibold text-[#1C1917] tabular-nums">
-                    ₹{packagingFee}
                   </span>
                 </div>
               )}
@@ -747,48 +605,6 @@ export default function CartPage() {
             </p>
           </section>
         )}
-
-        {/* 8. Trust Badges Row */}
-        <section
-          aria-label="Artisan trust commitments"
-          className="grid grid-cols-3 gap-2 text-center pt-1"
-        >
-          <div className="bg-white rounded-3xl p-3 border border-[#EFE8E1] shadow-2xs space-y-1">
-            <div className="w-7 h-7 rounded-full bg-[#F6E9EE] text-[#7A1C3B] flex items-center justify-center mx-auto text-sm">
-              🛡️
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold text-[#1C1917] leading-tight">
-              100% Quality
-            </div>
-            <div className="text-[9px] text-[#8C827A]">
-              Handcrafted Studio
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-3 border border-[#EFE8E1] shadow-2xs space-y-1">
-            <div className="w-7 h-7 rounded-full bg-[#F6E9EE] text-[#7A1C3B] flex items-center justify-center mx-auto text-sm">
-              ✨
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold text-[#1C1917] leading-tight">
-              Artisan Touch
-            </div>
-            <div className="text-[9px] text-[#8C827A]">
-              Personalised details
-            </div>
-          </div>
-
-          <div className="bg-white rounded-3xl p-3 border border-[#EFE8E1] shadow-2xs space-y-1">
-            <div className="w-7 h-7 rounded-full bg-[#F6E9EE] text-[#7A1C3B] flex items-center justify-center mx-auto text-sm">
-              🌸
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold text-[#1C1917] leading-tight">
-              Gift-Ready
-            </div>
-            <div className="text-[9px] text-[#8C827A]">
-              Safe express parcel
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* Order Info & Razorpay Checkout Modal */}
@@ -797,8 +613,8 @@ export default function CartPage() {
         onClose={() => setOrderModalOpen(false)}
         totalAmount={finalTotal}
         checkoutContext={{
-          giftWrap,
-          giftNote,
+          giftWrap: false,
+          giftNote: '',
           couponCode: appliedCoupon?.code,
           items: items.map((it) => ({
             productId: it.product.id,

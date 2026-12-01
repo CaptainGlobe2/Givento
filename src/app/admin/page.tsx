@@ -240,6 +240,7 @@ export default function AdminDashboard() {
   const [newProductPrice, setNewProductPrice] = useState<number | ''>(249);
   const [newProductPriceType, setNewProductPriceType] = useState<PriceType>('fixed');
   const [newProductDesc, setNewProductDesc] = useState('');
+  const [newProductCustomNotesEnabled, setNewProductCustomNotesEnabled] = useState(false);
   const [newProductBadge, setNewProductBadge] = useState('New');
   const [newProductImage, setNewProductImage] = useState('');
   const [newProductBouquetEnabled, setNewProductBouquetEnabled] = useState(false);
@@ -255,6 +256,7 @@ export default function AdminDashboard() {
   const [editProductPrice, setEditProductPrice] = useState<number | ''>(249);
   const [editProductPriceType, setEditProductPriceType] = useState<PriceType>('fixed');
   const [editProductDesc, setEditProductDesc] = useState('');
+  const [editProductCustomNotesEnabled, setEditProductCustomNotesEnabled] = useState(false);
   const [editProductBadge, setEditProductBadge] = useState('');
   const [editProductImage, setEditProductImage] = useState('');
   const [editProductBouquetEnabled, setEditProductBouquetEnabled] = useState(false);
@@ -526,6 +528,7 @@ export default function AdminDashboard() {
         from: newProductPriceType === 'from' ? true : undefined,
         shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
         description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
+        isPersonalised: newProductCustomNotesEnabled,
         badge: newProductBadge.trim() || undefined,
         images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
         featured: true,
@@ -536,6 +539,7 @@ export default function AdminDashboard() {
       setIsNewProductOpen(false);
       setNewProductName('');
       setNewProductDesc('');
+      setNewProductCustomNotesEnabled(false);
       setNewProductSubcat('');
       setNewProductStock(20);
       setNewProductPrice(249);
@@ -558,6 +562,7 @@ export default function AdminDashboard() {
     setEditProductPriceType(p.priceType || (p.priceFrom ? 'from' : p.price ? 'fixed' : 'on_request'));
     setEditProductPrice(p.price ?? p.priceFrom ?? '');
     setEditProductDesc(p.shortDescription || p.description || '');
+    setEditProductCustomNotesEnabled(Boolean(p.isPersonalised));
     setEditProductBadge(p.badge || '');
     setEditProductImage(p.images?.[0] || '/images/sunflower-bouquet.svg');
     setEditProductBouquetEnabled(!!p.bouquetEnabled);
@@ -587,6 +592,7 @@ export default function AdminDashboard() {
         from: editProductPriceType === 'from' ? true : undefined,
         shortDescription: editProductDesc.trim(),
         description: editProductDesc.trim(),
+        isPersonalised: editProductCustomNotesEnabled,
         badge: editProductBadge.trim() || undefined,
         images: [editProductImage.trim()],
         bouquetEnabled: editProductBouquetEnabled,
@@ -5134,6 +5140,50 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-semibold text-[#1c1917]">
+                    Custom Notes (Customer Input):
+                  </label>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      newProductCustomNotesEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-white text-[#8C827A] border-[#EFE8E1]'
+                    }`}
+                  >
+                    {newProductCustomNotesEnabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNewProductCustomNotesEnabled(true)}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      newProductCustomNotesEnabled
+                        ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
+                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
+                    }`}
+                  >
+                    Enable
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewProductCustomNotesEnabled(false)}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      !newProductCustomNotesEnabled
+                        ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
+                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
+                    }`}
+                  >
+                    Disable
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#78716C]">
+                  When enabled, customers can add custom notes on this product&apos;s page.
+                </p>
+              </div>
+
               <div className="space-y-1">
                 <label className="block font-semibold text-[#1c1917]">Badge Tag (Optional):</label>
                 <input
@@ -5320,6 +5370,50 @@ export default function AdminDashboard() {
                   onChange={(e) => setEditProductDesc(e.target.value)}
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
+              </div>
+
+              <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block font-semibold text-[#1c1917]">
+                    Custom Notes (Customer Input):
+                  </label>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      editProductCustomNotesEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-white text-[#8C827A] border-[#EFE8E1]'
+                    }`}
+                  >
+                    {editProductCustomNotesEnabled ? 'Enabled' : 'Disabled'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditProductCustomNotesEnabled(true)}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      editProductCustomNotesEnabled
+                        ? 'bg-[#7a1c3b] text-white border-[#7a1c3b] shadow-2xs'
+                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#7a1c3b]/40'
+                    }`}
+                  >
+                    Enable
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditProductCustomNotesEnabled(false)}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                      !editProductCustomNotesEnabled
+                        ? 'bg-[#1c1917] text-white border-[#1c1917] shadow-2xs'
+                        : 'bg-white text-[#57534E] border-[#EFE8E1] hover:border-[#1c1917]/40'
+                    }`}
+                  >
+                    Disable
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#78716C]">
+                  When enabled, customers can add custom notes on this product&apos;s page.
+                </p>
               </div>
 
               <div className="space-y-1">
