@@ -21,7 +21,10 @@ interface SlipAddressOverride {
   num2: string;
 }
 
-type PrintSheetMode = 'a5_two_copies' | 'a4_two_addresses';
+interface SlipCopyEntry {
+  key: string;
+  order: AdminOrder;
+}
 
 const DEFAULT_FROM_NUMBER = '+91 93440 13255';
 
@@ -164,7 +167,7 @@ export default function PrintablePackingSlipsModal({
   onClose,
 }: PrintablePackingSlipsModalProps) {
   const [fromNumber, setFromNumber] = useState(DEFAULT_FROM_NUMBER);
-  const [sheetMode, setSheetMode] = useState<PrintSheetMode>('a5_two_copies');
+  const [pairedOrderId, setPairedOrderId] = useState('');
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, SlipAddressOverride>>({});
   const [deletedSlipKeys, setDeletedSlipKeys] = useState<string[]>([]);
@@ -178,37 +181,47 @@ export default function PrintablePackingSlipsModal({
 
   const deliveryOrders = useMemo(() => orders.filter(isDeliverySlipEligible), [orders]);
   const excludedCount = orders.length - deliveryOrders.length;
+  const isSingleOrderMode = packingSlipFilter !== 'active' && packingSlipFilter !== 'all';
 
-  const filteredOrders = useMemo(() => {
-    return deliveryOrders.filter((o) => {
-      if (packingSlipFilter === 'all') return true;
-      if (packingSlipFilter === 'active') return ACTIVE_WORKSHOP_STATUSES.has(o.status);
-      return o.id === packingSlipFilter;
-    });
-  }, [deliveryOrders, packingSlipFilter]);
+  const selectedOrders = useMemo(() => {
+    if (isSingleOrderMode) {
+      const primary = deliveryOrders.find((o) => o.id === packingSlipFilter);
+      const list = primary ? [primary] : [];
+      if (pairedOrderId && pairedOrderId !== packingSlipFilter) {
+        const secondary = deliveryOrders.find((o) => o.id === pairedOrderId);
+        if (secondary) list.push(secondary);
+      }
+      return list;
+    }
 
-  const slipEntries = useMemo(() => {
-    const raw =
-      sheetMode === 'a5_two_copies'
-        ? filteredOrders.flatMap((order) =>
-            [1, 2].map((copyNum) => ({
-              key: `${order.id}-copy-${copyNum}`,
-              order,
-            }))
-          )
-        : filteredOrders.map((order) => ({
-            key: order.id,
-            order,
-          }));
+    return deliveryOrders.filter((o) =>
+      packingSlipFilter === 'all' ? true : ACTIVE_WORKSHOP_STATUSES.has(o.status)
+    );
+  }, [deliveryOrders, packingSlipFilter, pairedOrderId, isSingleOrderMode]);
 
-    if (deletedSlipKeys.length === 0) return raw;
+  // Each order takes one A5 half row (2 copies of the same address side by side)
+  const a5Rows = useMemo(() => {
     const deletedSet = new Set(deletedSlipKeys);
-    return raw.filter((entry) => !deletedSet.has(entry.key));
-  }, [filteredOrders, sheetMode, deletedSlipKeys]);
+    return selectedOrders
+      .map((order) => {
+        const copies: SlipCopyEntry[] = [1, 2]
+          .map((copyNum) => ({
+            key: `${order.id}-copy-${copyNum}`,
+            order,
+          }))
+          .filter((entry) => !deletedSet.has(entry.key));
+        return copies;
+      })
+      .filter((row) => row.length > 0);
+  }, [selectedOrders, deletedSlipKeys]);
 
-  const sheetPages = useMemo(() => chunkIntoPages(slipEntries, 2), [slipEntries]);
-  const isA5Mode = sheetMode === 'a5_two_copies';
-  const paperLabel = isA5Mode ? 'A5' : 'A4';
+  // Pair every 2 A5 rows onto 1 A4 Portrait sheet (Top A5 half + Bottom A5 half)
+  const a4Pages = useMemo(() => chunkIntoPages(a5Rows, 2), [a5Rows]);
+
+  const otherDeliveryOrders = useMemo(
+    () => deliveryOrders.filter((o) => o.id !== packingSlipFilter),
+    [deliveryOrders, packingSlipFilter]
+  );
 
   const getOrderFields = (order: AdminOrder): SlipAddressOverride => {
     return overrides[order.id] ?? parseOrderAddressFields(order);
@@ -228,17 +241,10 @@ export default function PrintablePackingSlipsModal({
     }));
   };
 
-  const handleSelectSheetMode = (mode: PrintSheetMode) => {
-    setSheetMode(mode);
+  const handleFilterChange = (nextFilter: string) => {
+    setPairedOrderId('');
     setDeletedSlipKeys([]);
-    if (
-      mode === 'a4_two_addresses' &&
-      packingSlipFilter !== 'active' &&
-      packingSlipFilter !== 'all'
-    ) {
-      const activeCount = deliveryOrders.filter((o) => ACTIVE_WORKSHOP_STATUSES.has(o.status)).length;
-      onChangeFilter(activeCount >= 2 ? 'active' : 'all');
-    }
+    onChangeFilter(nextFilter);
   };
 
   const handleDeleteSlip = (slipKey: string) => {
@@ -247,24 +253,16 @@ export default function PrintablePackingSlipsModal({
 
   return (
     <div className="packing-print-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      {/* Dynamic @page size: A5 landscape for 1 address (2 copies) or A4 landscape for 2 addresses */}
-      <style>{`@media print { @page { size: ${isA5Mode ? 'A5 landscape' : 'A4 landscape'}; margin: 4mm; } }`}</style>
-
-      <div className="packing-print-modal-card relative bg-white border border-[#EFE8E1] rounded-2xl p-4 sm:p-6 max-w-6xl w-full max-h-[94vh] overflow-y-auto shadow-2xl my-2 space-y-4">
+      <div className="packing-print-modal-card relative bg-white border border-[#EFE8E1] rounded-2xl p-4 sm:p-6 max-w-5xl w-full max-h-[94vh] overflow-y-auto shadow-2xl my-2 space-y-4">
         {/* Top Toolbar (Hidden on print) */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f5f5f4] pb-3 print:hidden">
           <div>
             <h3 className="font-display text-2xl text-[#1c1917] flex items-center gap-2">
               <Printer className="w-5 h-5 text-[#7a1c3b]" />
-              <span>
-                {isA5Mode
-                  ? 'A5 Vertical Dispatch Slips (2 Copies / 1 Address)'
-                  : 'A4 Dual Dispatch Sheet (2 Addresses / Sheet)'}
-              </span>
+              <span>A4 Dispatch Sheet (Top A5 + Bottom A5 · 2 Copies Each)</span>
             </h3>
             <p className="font-sans text-xs text-[#78716c]">
-              Website &amp; delivery orders only ({sheetPages.length} {paperLabel}{' '}
-              {sheetPages.length === 1 ? 'sheet' : 'sheets'}
+              1 address prints 2 copies on the top A5 half of A4; 2 addresses fill top &amp; bottom A5 halves on 1 A4 sheet ({a4Pages.length} A4 {a4Pages.length === 1 ? 'sheet' : 'sheets'}
               {excludedCount > 0 ? ` · ${excludedCount} studio visit / received-noted skipped` : ''}).
             </p>
           </div>
@@ -297,11 +295,11 @@ export default function PrintablePackingSlipsModal({
             <button
               type="button"
               onClick={() => window.print()}
-              disabled={sheetPages.length === 0}
+              disabled={a4Pages.length === 0}
               className="px-4 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <Printer className="w-4 h-4" />
-              <span>Print {paperLabel} (Ctrl+P)</span>
+              <span>Print A4 (Ctrl+P)</span>
             </button>
 
             <button
@@ -315,16 +313,13 @@ export default function PrintablePackingSlipsModal({
           </div>
         </div>
 
-        {/* Paper Size & Order Filter Bar (Hidden on print) */}
+        {/* Order Filter & Combine 2nd Address on Same A4 Bar (Hidden on print) */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-sans print:hidden">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[#78716c] font-medium">Delivery Orders:</span>
             <button
               type="button"
-              onClick={() => {
-                onChangeFilter('active');
-                setDeletedSlipKeys([]);
-              }}
+              onClick={() => handleFilterChange('active')}
               className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                 packingSlipFilter === 'active'
                   ? 'bg-[#7a1c3b] text-white font-semibold'
@@ -335,10 +330,7 @@ export default function PrintablePackingSlipsModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                onChangeFilter('all');
-                setDeletedSlipKeys([]);
-              }}
+              onClick={() => handleFilterChange('all')}
               className={`px-3 py-1 rounded-lg transition cursor-pointer ${
                 packingSlipFilter === 'all'
                   ? 'bg-[#7a1c3b] text-white font-semibold'
@@ -349,31 +341,29 @@ export default function PrintablePackingSlipsModal({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[#78716c] font-medium">Sheet Option:</span>
-            <button
-              type="button"
-              onClick={() => handleSelectSheetMode('a5_two_copies')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                sheetMode === 'a5_two_copies'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-              }`}
-            >
-              A5 · 1 Address (2 Slips)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectSheetMode('a4_two_addresses')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                sheetMode === 'a4_two_addresses'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-              }`}
-            >
-              A4 · 2 Addresses / Sheet
-            </button>
-          </div>
+          {isSingleOrderMode && otherDeliveryOrders.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label htmlFor="pairBottomOrder" className="text-[#78716c] font-medium whitespace-nowrap">
+                2nd Address (Bottom A5):
+              </label>
+              <select
+                id="pairBottomOrder"
+                value={pairedOrderId}
+                onChange={(e) => {
+                  setPairedOrderId(e.target.value);
+                  setDeletedSlipKeys([]);
+                }}
+                className="px-2.5 py-1 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs text-[#1c1917] max-w-[240px]"
+              >
+                <option value="">None (Top A5 Half Only)</option>
+                {otherDeliveryOrders.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.customerName} — {o.city || o.id}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Optional Address Field Editor (Hidden on print) */}
@@ -394,7 +384,7 @@ export default function PrintablePackingSlipsModal({
               </div>
             </div>
 
-            {filteredOrders.slice(0, 4).map((order) => {
+            {selectedOrders.slice(0, 4).map((order) => {
               const fields = getOrderFields(order);
               return (
                 <div key={order.id} className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -482,8 +472,8 @@ export default function PrintablePackingSlipsModal({
           </div>
         )}
 
-        {/* Print Sheets Preview & Output — Zero Gap Between Left & Right Slips */}
-        {sheetPages.length === 0 ? (
+        {/* A4 Portrait Sheets — Each Row = 1 A5 Half (2 Copies Same Address, Zero Gap) */}
+        {a4Pages.length === 0 ? (
           <div className="p-8 text-center text-xs text-[#78716c] border border-dashed border-[#EFE8E1] rounded-xl space-y-2">
             <p>No slips selected for printing.</p>
             {deletedSlipKeys.length > 0 && (
@@ -498,124 +488,130 @@ export default function PrintablePackingSlipsModal({
           </div>
         ) : (
           <div className="space-y-6 print:space-y-0">
-            {sheetPages.map((pageEntries, pageIdx) => (
+            {a4Pages.map((pageRows, pageIdx) => (
               <div
-                key={`sheet-${pageIdx}`}
-                data-sheet-mode={sheetMode}
-                className={`print-sheet w-full mx-auto bg-white border border-[#EFE8E1] rounded-xl p-2 shadow-xs grid grid-cols-2 gap-0 items-stretch print:p-0 print:border-0 print:rounded-none print:shadow-none ${
-                  isA5Mode ? 'max-w-[210mm]' : 'max-w-[297mm]'
-                }`}
+                key={`a4-sheet-${pageIdx}`}
+                className="a4-portrait-sheet w-full max-w-[210mm] mx-auto bg-white border border-[#EFE8E1] rounded-xl p-2 shadow-xs flex flex-col justify-start print:p-0 print:border-0 print:rounded-none print:shadow-none"
               >
-                {pageEntries.map(({ key, order }, colIdx) => {
-                  const fields = getOrderFields(order);
-                  const addressLine1 = [fields.doorNum, fields.nearbyLocation]
-                    .filter(Boolean)
-                    .join(', ');
-                  const addressLine2 = [fields.city, fields.dt].filter(Boolean).join(', ');
-                  const phoneLine = [fields.num1, fields.num2].filter(Boolean).join(' / ');
-                  const customMessages = collectCustomMessages(order);
+                {pageRows.map((rowEntries, rowIdx) => (
+                  <div
+                    key={`a5-row-${pageIdx}-${rowIdx}`}
+                    className={`a5-half-row grid grid-cols-2 gap-0 items-stretch ${
+                      rowIdx === 1 ? '-mt-px' : ''
+                    }`}
+                  >
+                    {rowEntries.map(({ key, order }, colIdx) => {
+                      const fields = getOrderFields(order);
+                      const addressLine1 = [fields.doorNum, fields.nearbyLocation]
+                        .filter(Boolean)
+                        .join(', ');
+                      const addressLine2 = [fields.city, fields.dt].filter(Boolean).join(', ');
+                      const phoneLine = [fields.num1, fields.num2].filter(Boolean).join(' / ');
+                      const customMessages = collectCustomMessages(order);
 
-                  return (
-                    <div
-                      key={key}
-                      className={`packing-slip-vertical relative border border-black/80 bg-white flex flex-col justify-between text-black box-border ${
-                        colIdx === 1 ? '-ml-px' : ''
-                      } ${isA5Mode ? 'p-2.5' : 'p-4'}`}
-                    >
-                      {/* Non-printed Delete Slip action button */}
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSlip(key)}
-                        title="Delete this slip from print sheet"
-                        className="print:hidden absolute top-1.5 right-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold transition cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Delete Slip</span>
-                      </button>
+                      return (
+                        <div
+                          key={key}
+                          className={`packing-slip-quadrant relative border border-black/80 bg-white p-3 flex flex-col justify-between text-black box-border ${
+                            colIdx === 1 ? '-ml-px' : ''
+                          }`}
+                        >
+                          {/* Non-printed Delete Slip button */}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSlip(key)}
+                            title="Delete this slip from print sheet"
+                            className="print:hidden absolute top-1.5 right-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[9.5px] font-semibold transition cursor-pointer"
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                            <span>Delete</span>
+                          </button>
 
-                      {/* TOP SECTION: ADDRESS (Medium Size Text, Pure Info Without Field Labels) */}
-                      <div className={`border-b border-dashed border-black/45 ${isA5Mode ? 'space-y-1.5 pb-2' : 'space-y-2.5 pb-2.5'}`}>
-                        {/* From */}
-                        <div className={`leading-snug pr-20 ${isA5Mode ? 'text-[11px]' : 'text-[12.5px]'}`}>
-                          <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block">
-                            From
-                          </span>
-                          <p className={`font-bold text-black mt-0.5 ${isA5Mode ? 'text-[12px]' : 'text-[13.5px]'}`}>
-                            givento.in
-                          </p>
-                          <p className={`font-mono font-medium text-black ${isA5Mode ? 'text-[11px]' : 'text-[12.5px]'}`}>
-                            {fromNumber || DEFAULT_FROM_NUMBER}
-                          </p>
-                        </div>
+                          {/* TOP SECTION: ADDRESS (Medium Size Text, Clean Info Only) */}
+                          <div className="space-y-1.5 pb-2 border-b border-dashed border-black/45">
+                            {/* From */}
+                            <div className="text-[11px] leading-snug pr-14">
+                              <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block">
+                                From
+                              </span>
+                              <p className="font-bold text-[12px] text-black mt-0.5">givento.in</p>
+                              <p className="font-mono font-medium text-[11px] text-black">
+                                {fromNumber || DEFAULT_FROM_NUMBER}
+                              </p>
+                            </div>
 
-                        {/* To */}
-                        <div className={`leading-snug pt-1.5 border-t border-black/15 ${isA5Mode ? 'text-[11px]' : 'text-[12.5px]'}`}>
-                          <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block">
-                            To
-                          </span>
-                          {fields.customerName && (
-                            <p className={`font-bold text-black mt-0.5 ${isA5Mode ? 'text-[12.5px]' : 'text-[14px]'}`}>
-                              {fields.customerName}
-                            </p>
+                            {/* To */}
+                            <div className="text-[11px] leading-snug pt-1.5 border-t border-black/15">
+                              <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block">
+                                To
+                              </span>
+                              {fields.customerName && (
+                                <p className="font-bold text-[12.5px] text-black mt-0.5">
+                                  {fields.customerName}
+                                </p>
+                              )}
+                              {addressLine1 && <p className="text-black mt-0.5">{addressLine1}</p>}
+                              {addressLine2 && <p className="text-black">{addressLine2}</p>}
+                              {phoneLine && (
+                                <p className="font-mono font-semibold text-black mt-0.5">
+                                  {phoneLine}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* MIDDLE SECTION: ORDERED PRODUCT DETAILS WITH QTY & PRICE */}
+                          <div className="py-1.5 flex-1">
+                            <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block mb-1">
+                              Order Details
+                            </span>
+
+                            <table className="w-full text-left border-collapse text-[10px] leading-snug">
+                              <thead>
+                                <tr className="border-b border-black/25 text-[8.5px] uppercase text-black/70">
+                                  <th className="pb-0.5 font-semibold">Item</th>
+                                  <th className="pb-0.5 font-semibold text-center w-7">Qty</th>
+                                  <th className="pb-0.5 font-semibold text-right w-14">Price</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-black/10">
+                                {order.items.map((it, idx) => (
+                                  <tr key={`${key}-item-${idx}`}>
+                                    <td className="py-0.5 pr-1 font-medium text-black align-top">
+                                      {it.productName}
+                                    </td>
+                                    <td className="py-0.5 text-center font-mono font-bold align-top">
+                                      {it.quantity}
+                                    </td>
+                                    <td className="py-0.5 text-right font-mono font-semibold align-top whitespace-nowrap">
+                                      ₹{((it.price || 0) * (it.quantity || 1)).toLocaleString('en-IN')}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+
+                            <div className="flex items-center justify-between pt-1 mt-1 border-t border-black/25 text-[10.5px] font-bold text-black">
+                              <span>Total</span>
+                              <span className="font-mono">
+                                ₹{(order.total || 0).toLocaleString('en-IN')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* BOTTOM SECTION: CUSTOM MESSAGE (Small Size Text) */}
+                          {customMessages.length > 0 && (
+                            <div className="pt-1.5 border-t border-dashed border-black/35 text-[8.5px] leading-tight text-black/85 space-y-0.5">
+                              {customMessages.map((msg, idx) => (
+                                <p key={`${key}-msg-${idx}`}>{msg}</p>
+                              ))}
+                            </div>
                           )}
-                          {addressLine1 && <p className="text-black mt-0.5">{addressLine1}</p>}
-                          {addressLine2 && <p className="text-black">{addressLine2}</p>}
-                          {phoneLine && (
-                            <p className="font-mono font-semibold text-black mt-0.5">{phoneLine}</p>
-                          )}
                         </div>
-                      </div>
-
-                      {/* MIDDLE SECTION: ORDERED PRODUCT DETAILS WITH QTY & PRICE */}
-                      <div className={isA5Mode ? 'py-2' : 'py-2.5 flex-1'}>
-                        <span className="text-[8.5px] font-bold uppercase tracking-widest text-black/60 block mb-1">
-                          Order Details
-                        </span>
-
-                        <table className={`w-full text-left border-collapse leading-snug ${isA5Mode ? 'text-[10px]' : 'text-[11.5px]'}`}>
-                          <thead>
-                            <tr className="border-b border-black/25 text-[9px] uppercase text-black/70">
-                              <th className="pb-0.5 font-semibold">Item</th>
-                              <th className="pb-0.5 font-semibold text-center w-8">Qty</th>
-                              <th className="pb-0.5 font-semibold text-right w-14">Price</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-black/10">
-                            {order.items.map((it, idx) => (
-                              <tr key={`${key}-item-${idx}`}>
-                                <td className="py-0.5 pr-1.5 font-medium text-black align-top">
-                                  {it.productName}
-                                </td>
-                                <td className="py-0.5 text-center font-mono font-bold align-top">
-                                  {it.quantity}
-                                </td>
-                                <td className="py-0.5 text-right font-mono font-semibold align-top whitespace-nowrap">
-                                  ₹{((it.price || 0) * (it.quantity || 1)).toLocaleString('en-IN')}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-
-                        <div className={`flex items-center justify-between pt-1 mt-1 border-t border-black/25 font-bold text-black ${isA5Mode ? 'text-[10.5px]' : 'text-[11.5px]'}`}>
-                          <span>Total</span>
-                          <span className="font-mono">
-                            ₹{(order.total || 0).toLocaleString('en-IN')}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* BOTTOM SECTION: CUSTOM MESSAGE (Small Size Text) */}
-                      {customMessages.length > 0 && (
-                        <div className={`pt-1.5 border-t border-dashed border-black/35 leading-tight text-black/85 space-y-0.5 ${isA5Mode ? 'text-[8.5px]' : 'text-[9.5px]'}`}>
-                          {customMessages.map((msg, idx) => (
-                            <p key={`${key}-msg-${idx}`}>{msg}</p>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             ))}
           </div>

@@ -568,6 +568,9 @@
   .-mt-6 {
     margin-top: calc(var(--spacing) * -6);
   }
+  .-mt-px {
+    margin-top: -1px;
+  }
   .mt-0\.5 {
     margin-top: calc(var(--spacing) * 0.5);
   }
@@ -1087,6 +1090,9 @@
   .max-w-\[210mm\] {
     max-width: 210mm;
   }
+  .max-w-\[240px\] {
+    max-width: 240px;
+  }
   .max-w-\[260px\] {
     max-width: 260px;
   }
@@ -1095,9 +1101,6 @@
   }
   .max-w-\[280px\] {
     max-width: 280px;
-  }
-  .max-w-\[297mm\] {
-    max-width: 297mm;
   }
   .max-w-\[320px\] {
     max-width: 320px;
@@ -2799,8 +2802,8 @@
   .pr-10 {
     padding-right: calc(var(--spacing) * 10);
   }
-  .pr-20 {
-    padding-right: calc(var(--spacing) * 20);
+  .pr-14 {
+    padding-right: calc(var(--spacing) * 14);
   }
   .pr-\[1px\] {
     padding-right: 1px;
@@ -3006,9 +3009,6 @@
   .text-\[10px\] {
     font-size: 10px;
   }
-  .text-\[11\.5px\] {
-    font-size: 11.5px;
-  }
   .text-\[11px\] {
     font-size: 11px;
   }
@@ -3017,12 +3017,6 @@
   }
   .text-\[12px\] {
     font-size: 12px;
-  }
-  .text-\[13\.5px\] {
-    font-size: 13.5px;
-  }
-  .text-\[14px\] {
-    font-size: 14px;
   }
   .text-\[21px\] {
     font-size: 21px;
@@ -5353,6 +5347,10 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
   pointer-events: none !important;
 }
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 4mm;
+  }
   body.packing-print-active {
     background: #ffffff !important;
     background-image: none !important;
@@ -5384,7 +5382,7 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     margin: 0 !important;
     background: #ffffff !important;
   }
-  .print-sheet {
+  .a4-portrait-sheet {
     width: 100% !important;
     max-width: none !important;
     margin: 0 auto !important;
@@ -5395,20 +5393,20 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     page-break-after: always;
     break-after: page;
   }
-  .print-sheet[data-sheet-mode="a5_two_copies"] {
-    min-height: 108mm !important;
-    max-height: 132mm !important;
-  }
-  .print-sheet[data-sheet-mode="a4_two_addresses"] {
-    min-height: 140mm !important;
-    max-height: 186mm !important;
-  }
-  .print-sheet:last-child {
+  .a4-portrait-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
-  .packing-slip-vertical {
-    height: auto !important;
+  .a5-half-row {
+    height: 132mm !important;
+    min-height: 132mm !important;
+    max-height: 134mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .packing-slip-quadrant {
+    height: 100% !important;
+    overflow: hidden !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

@@ -536,8 +536,13 @@ div:has(> svg[data-nextjs-indicator]) {
   pointer-events: none !important;
 }
 
-/* A5 (2 copies / 1 address) & A4 (2 addresses / sheet) zero-gap dispatch slip print isolation */
+/* A4 portrait dispatch sheet: Top A5 half (2 copies) + Bottom A5 half (2 copies), zero gap */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 4mm;
+  }
+
   body.packing-print-active {
     background: #ffffff !important;
     background-image: none !important;
@@ -575,7 +580,7 @@ div:has(> svg[data-nextjs-indicator]) {
     background: #ffffff !important;
   }
 
-  .print-sheet {
+  .a4-portrait-sheet {
     width: 100% !important;
     max-width: none !important;
     margin: 0 auto !important;
@@ -587,23 +592,22 @@ div:has(> svg[data-nextjs-indicator]) {
     break-after: page;
   }
 
-  .print-sheet[data-sheet-mode="a5_two_copies"] {
-    min-height: 108mm !important;
-    max-height: 132mm !important;
-  }
-
-  .print-sheet[data-sheet-mode="a4_two_addresses"] {
-    min-height: 140mm !important;
-    max-height: 186mm !important;
-  }
-
-  .print-sheet:last-child {
+  .a4-portrait-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
 
-  .packing-slip-vertical {
-    height: auto !important;
+  .a5-half-row {
+    height: 132mm !important;
+    min-height: 132mm !important;
+    max-height: 134mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .packing-slip-quadrant {
+    height: 100% !important;
+    overflow: hidden !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
