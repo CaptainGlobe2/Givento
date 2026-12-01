@@ -12,8 +12,6 @@ const CONTACT_LINKS = [
     label: 'WhatsApp (+91 93440 13255)',
     href: `https://wa.me/${WHATSAPP_NUMBER}`,
     external: true,
-    styles:
-      'bg-emerald-50 text-emerald-600 border-emerald-200/80 hover:bg-[#25D366] hover:text-white hover:border-[#25D366]',
     renderIcon: () => <WhatsAppIcon className="w-5 h-5 sm:w-6 sm:h-6" />,
   },
   {
@@ -21,8 +19,6 @@ const CONTACT_LINKS = [
     label: 'Instagram (@givento.in)',
     href: 'https://www.instagram.com/givento.in/',
     external: true,
-    styles:
-      'bg-[#F6E9EE] text-[#7A1C3B] border-[#FADDE3] hover:bg-[#7A1C3B] hover:text-white hover:border-[#7A1C3B]',
     renderIcon: () => <InstagramIcon className="w-5 h-5 sm:w-6 sm:h-6" />,
   },
   {
@@ -30,8 +26,6 @@ const CONTACT_LINKS = [
     label: 'Website (givento.in)',
     href: 'https://givento.in',
     external: true,
-    styles:
-      'bg-[#FAF2E6] text-[#8E6728] border-[#E8D5B5] hover:bg-[#8E6728] hover:text-white hover:border-[#8E6728]',
     renderIcon: () => <Globe className="w-5 h-5 sm:w-6 sm:h-6" />,
   },
   {
@@ -39,8 +33,6 @@ const CONTACT_LINKS = [
     label: 'Phone (+91 93440 13255)',
     href: 'tel:+919344013255',
     external: false,
-    styles:
-      'bg-[#FAF7F2] text-[#7A1C3B] border-[#EFE8E1] hover:bg-[#7A1C3B] hover:text-white hover:border-[#7A1C3B]',
     renderIcon: () => <Phone className="w-5 h-5 sm:w-6 sm:h-6" />,
   },
   {
@@ -48,8 +40,6 @@ const CONTACT_LINKS = [
     label: 'Email (hello@givento.in)',
     href: 'mailto:hello@givento.in',
     external: false,
-    styles:
-      'bg-[#FAF7F2] text-[#1C1917] border-[#EFE8E1] hover:bg-[#1C1917] hover:text-white hover:border-[#1C1917]',
     renderIcon: () => <Mail className="w-5 h-5 sm:w-6 sm:h-6" />,
   },
 ];
@@ -59,18 +49,18 @@ export default function HomeContactSection() {
     <section
       id="contact-strip"
       aria-label="Contact Givento.in"
-      className="py-10 sm:py-14 bg-white border-b border-[#EFE8E1]"
+      className="py-10 sm:py-14 bg-[#7A1C3B] text-white border-t border-[#5A1230]"
     >
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 space-y-6 text-center">
         {/* Clean Heading */}
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-            <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F7D983]" />
+            <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#F7D983] uppercase">
               Direct Contact
             </span>
           </div>
-          <h2 className="font-heading font-normal text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
+          <h2 className="font-heading font-normal text-2xl sm:text-3xl text-white tracking-tight">
             Connect With Givento.in
           </h2>
         </div>
@@ -85,7 +75,7 @@ export default function HomeContactSection() {
               rel={item.external ? 'noopener noreferrer' : undefined}
               aria-label={item.label}
               title={item.label}
-              className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full border shadow-xs flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-90 cursor-pointer ${item.styles}`}
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/12 text-white border border-white/25 hover:bg-white hover:text-[#7A1C3B] hover:border-white shadow-sm flex items-center justify-center transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-90 cursor-pointer"
             >
               {item.renderIcon()}
               <span className="sr-only">{item.label}</span>

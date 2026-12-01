@@ -1664,6 +1664,9 @@
   .border-\[\#2D1527\]\/30 {
     border-color: color-mix(in oklab, #2D1527 30%, transparent);
   }
+  .border-\[\#5A1230\] {
+    border-color: #5A1230;
+  }
   .border-\[\#5E132C\] {
     border-color: #5E132C;
   }
@@ -1726,9 +1729,6 @@
   }
   .border-\[\#E7E5E4\] {
     border-color: #E7E5E4;
-  }
-  .border-\[\#E8D5B5\] {
-    border-color: #E8D5B5;
   }
   .border-\[\#E8DFD5\] {
     border-color: #E8DFD5;
@@ -1856,12 +1856,6 @@
   .border-emerald-200 {
     border-color: var(--color-emerald-200);
   }
-  .border-emerald-200\/80 {
-    border-color: color-mix(in srgb, oklch(90.5% 0.093 164.15) 80%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--color-emerald-200) 80%, transparent);
-    }
-  }
   .border-emerald-300 {
     border-color: var(--color-emerald-300);
   }
@@ -1923,6 +1917,12 @@
     border-color: color-mix(in srgb, #fff 20%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       border-color: color-mix(in oklab, var(--color-white) 20%, transparent);
+    }
+  }
+  .border-white\/25 {
+    border-color: color-mix(in srgb, #fff 25%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in oklab, var(--color-white) 25%, transparent);
     }
   }
   .border-yellow-100 {
@@ -2044,6 +2044,9 @@
   }
   .bg-\[\#F6E9EE\]\/70 {
     background-color: color-mix(in oklab, #F6E9EE 70%, transparent);
+  }
+  .bg-\[\#F7D983\] {
+    background-color: #F7D983;
   }
   .bg-\[\#F7F3EE\] {
     background-color: #F7F3EE;
@@ -2358,6 +2361,12 @@
     background-color: color-mix(in srgb, #fff 10%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+    }
+  }
+  .bg-white\/12 {
+    background-color: color-mix(in srgb, #fff 12%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-white) 12%, transparent);
     }
   }
   .bg-white\/50 {
@@ -3099,9 +3108,6 @@
   .text-\[\#8C827A\] {
     color: #8C827A;
   }
-  .text-\[\#8E6728\] {
-    color: #8E6728;
-  }
   .text-\[\#8c827a\] {
     color: #8c827a;
   }
@@ -3817,9 +3823,6 @@
     .hover\:rotate-90:hover {
       rotate: 90deg;
     }
-    .hover\:border-\[\#1C1917\]:hover {
-      border-color: #1C1917;
-    }
     .hover\:border-\[\#7A1C3B\]:hover {
       border-color: #7A1C3B;
     }
@@ -3831,9 +3834,6 @@
     }
     .hover\:border-\[\#7a1c3b\]:hover {
       border-color: #7a1c3b;
-    }
-    .hover\:border-\[\#8E6728\]:hover {
-      border-color: #8E6728;
     }
     .hover\:border-\[\#25D366\]:hover {
       border-color: #25D366;
@@ -3856,6 +3856,9 @@
     .hover\:border-\[\#d9c4bc\]:hover {
       border-color: #d9c4bc;
     }
+    .hover\:border-white:hover {
+      border-color: var(--color-white);
+    }
     .hover\:bg-\[\#1C1917\]:hover {
       background-color: #1C1917;
     }
@@ -3876,12 +3879,6 @@
     }
     .hover\:bg-\[\#7a1c3b\]:hover {
       background-color: #7a1c3b;
-    }
-    .hover\:bg-\[\#8E6728\]:hover {
-      background-color: #8E6728;
-    }
-    .hover\:bg-\[\#25D366\]:hover {
-      background-color: #25D366;
     }
     .hover\:bg-\[\#322C29\]:hover {
       background-color: #322C29;
