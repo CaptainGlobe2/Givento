@@ -1087,6 +1087,28 @@ export default function AdminDashboard() {
     });
   };
 
+  const toggleReceivedNoteText = (current: string, checked: boolean): string => {
+    const cleaned = current
+      .replace(/(^|\s*[·,|]\s*)noted on received\b/gi, '')
+      .replace(/\breceived\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (!checked) return cleaned;
+    return cleaned ? `${cleaned} · Noted on Received` : 'Noted on Received';
+  };
+
+  const handleToggleNotedReceivedInDetail = async (checked: boolean) => {
+    if (!selectedOrderDetail) return;
+    const nextNotes = toggleReceivedNoteText(detailAdminNotes, checked);
+    setDetailAdminNotes(nextNotes);
+    await runAdminMutation(async () => {
+      const updated = await db.updateOrder(selectedOrderDetail.id, {
+        adminNotes: nextNotes,
+      });
+      if (updated) setSelectedOrderDetail(updated);
+    });
+  };
+
   // Manual Order Dynamic Items
   const handleAddManualItemRow = () => {
     setManualItems([
@@ -6079,20 +6101,30 @@ export default function AdminDashboard() {
             </div>
 
             {/* Admin Internal Notes */}
-            <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 space-y-2 text-xs font-sans">
+            <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 space-y-2.5 text-xs font-sans">
               <label className="block font-semibold text-[#1c1917]">Admin Internal Notes:</label>
               <textarea
                 rows={2}
                 value={detailAdminNotes}
                 onChange={(e) => setDetailAdminNotes(e.target.value)}
-                placeholder="Private workshop notes (e.g. calligraphy approved on Instagram, ribbon tied with gold bow)..."
+                placeholder="Private workshop notes (write 'received' if already handed over — no dispatch slip will be created)..."
                 className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
               />
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs text-[#7a1c3b] font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={detailAdminNotes.toLowerCase().includes('received')}
+                    onChange={(e) => handleToggleNotedReceivedInDetail(e.target.checked)}
+                    className="rounded border-[#EFE8E1] accent-[#7a1c3b]"
+                  />
+                  <span>Noted on Received (Skip Dispatch Slip)</span>
+                </label>
+
                 <button
                   type="button"
                   onClick={handleSaveAdminNotesInDetail}
-                  className="px-3.5 py-1.5 bg-white border border-[#EFE8E1] hover:bg-[#faf7f2] rounded-lg font-semibold text-xs text-[#1c1917]"
+                  className="px-3.5 py-1.5 bg-white border border-[#EFE8E1] hover:bg-[#faf7f2] rounded-lg font-semibold text-xs text-[#1c1917] cursor-pointer"
                 >
                   Save Internal Note
                 </button>
@@ -6507,15 +6539,26 @@ export default function AdminDashboard() {
                 </span>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block font-semibold text-[#1c1917]">Internal Studio Note:</label>
                 <input
                   type="text"
                   value={manualAdminNotes}
                   onChange={(e) => setManualAdminNotes(e.target.value)}
-                  placeholder="Optional internal note (e.g. Paid in cash at expo stall #14)"
+                  placeholder="Optional internal note (write 'received' to skip dispatch slip)"
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
                 />
+                <label className="flex items-center gap-2 text-xs text-[#7a1c3b] font-semibold cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={manualAdminNotes.toLowerCase().includes('received')}
+                    onChange={(e) =>
+                      setManualAdminNotes(toggleReceivedNoteText(manualAdminNotes, e.target.checked))
+                    }
+                    className="rounded border-[#EFE8E1] accent-[#7a1c3b]"
+                  />
+                  <span>Noted on Received (Do not create slip)</span>
+                </label>
               </div>
 
               <button

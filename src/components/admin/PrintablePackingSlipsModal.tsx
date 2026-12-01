@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Printer, X, Edit2 } from 'lucide-react';
+import { Printer, X, Edit2, Trash2, RotateCcw } from 'lucide-react';
 import { AdminOrder, AdminOrderItem } from '../../lib/storeTypes';
 
 interface PrintablePackingSlipsModalProps {
@@ -33,9 +33,19 @@ const ACTIVE_WORKSHOP_STATUSES = new Set([
 
 /**
  * Returns true only for website / delivery customer orders that need parcel slips.
- * Excludes studio walk-in visitors, expo booth visitors, and direct studio pickups.
+ * Excludes studio walk-in visitors, expo visitors, direct pickups, cancelled orders,
+ * and any order noted with "received" in internal adminNotes.
  */
 export function isDeliverySlipEligible(order: AdminOrder): boolean {
+  if (order.status === 'Cancelled') {
+    return false;
+  }
+
+  const adminNote = (order.adminNotes || '').trim().toLowerCase();
+  if (adminNote.includes('received')) {
+    return false;
+  }
+
   const ch = (order.channel || '').toLowerCase();
   if (ch === 'in_person' || ch === 'walkin_expo' || ch === 'expo') {
     return false;
@@ -152,10 +162,11 @@ export default function PrintablePackingSlipsModal({
   onClose,
 }: PrintablePackingSlipsModalProps) {
   const [fromNumber, setFromNumber] = useState(DEFAULT_FROM_NUMBER);
-  const [copyMode, setCopyMode] = useState<'three_per_order' | 'three_slips_per_page'>('three_per_order');
+  const [copyMode, setCopyMode] = useState<'two_per_order' | 'two_slips_per_page'>('two_per_order');
   const [pageOrientation, setPageOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, SlipAddressOverride>>({});
+  const [deletedSlipKeys, setDeletedSlipKeys] = useState<string[]>([]);
 
   useEffect(() => {
     document.body.classList.add('packing-print-active');
@@ -165,7 +176,7 @@ export default function PrintablePackingSlipsModal({
   }, []);
 
   const deliveryOrders = useMemo(() => orders.filter(isDeliverySlipEligible), [orders]);
-  const excludedVisitCount = orders.length - deliveryOrders.length;
+  const excludedCount = orders.length - deliveryOrders.length;
 
   const filteredOrders = useMemo(() => {
     return deliveryOrders.filter((o) => {
@@ -176,21 +187,25 @@ export default function PrintablePackingSlipsModal({
   }, [deliveryOrders, packingSlipFilter]);
 
   const slipEntries = useMemo(() => {
-    if (copyMode === 'three_per_order') {
-      return filteredOrders.flatMap((order) =>
-        [1, 2, 3].map((copyNum) => ({
-          key: `${order.id}-copy-${copyNum}`,
-          order,
-        }))
-      );
-    }
-    return filteredOrders.map((order) => ({
-      key: order.id,
-      order,
-    }));
-  }, [filteredOrders, copyMode]);
+    const raw =
+      copyMode === 'two_per_order'
+        ? filteredOrders.flatMap((order) =>
+            [1, 2].map((copyNum) => ({
+              key: `${order.id}-copy-${copyNum}`,
+              order,
+            }))
+          )
+        : filteredOrders.map((order) => ({
+            key: order.id,
+            order,
+          }));
 
-  const a4Pages = useMemo(() => chunkIntoPages(slipEntries, 3), [slipEntries]);
+    if (deletedSlipKeys.length === 0) return raw;
+    const deletedSet = new Set(deletedSlipKeys);
+    return raw.filter((entry) => !deletedSet.has(entry.key));
+  }, [filteredOrders, copyMode, deletedSlipKeys]);
+
+  const a4Pages = useMemo(() => chunkIntoPages(slipEntries, 2), [slipEntries]);
 
   const getOrderFields = (order: AdminOrder): SlipAddressOverride => {
     return overrides[order.id] ?? parseOrderAddressFields(order);
@@ -210,9 +225,13 @@ export default function PrintablePackingSlipsModal({
     }));
   };
 
+  const handleDeleteSlip = (slipKey: string) => {
+    setDeletedSlipKeys((prev) => (prev.includes(slipKey) ? prev : [...prev, slipKey]));
+  };
+
   return (
     <div className="packing-print-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      {/* Dynamic @page orientation matching selected A4 vertical 3-column mode */}
+      {/* Dynamic @page orientation matching selected A4 vertical 2-column mode */}
       <style>{`@media print { @page { size: A4 ${pageOrientation}; margin: 6mm; } }`}</style>
 
       <div className="packing-print-modal-card relative bg-white border border-[#EFE8E1] rounded-2xl p-4 sm:p-6 max-w-6xl w-full max-h-[94vh] overflow-y-auto shadow-2xl my-2 space-y-4">
@@ -221,18 +240,29 @@ export default function PrintablePackingSlipsModal({
           <div>
             <h3 className="font-display text-2xl text-[#1c1917] flex items-center gap-2">
               <Printer className="w-5 h-5 text-[#7a1c3b]" />
-              <span>A4 Vertical Dispatch Slips (3 Copies / Page)</span>
+              <span>A4 Vertical Dispatch Slips (2 Copies / Page)</span>
             </h3>
             <p className="font-sans text-xs text-[#78716c]">
               Website &amp; delivery orders only ({a4Pages.length} A4 {a4Pages.length === 1 ? 'sheet' : 'sheets'}
-              {excludedVisitCount > 0
-                ? ` · ${excludedVisitCount} studio visit / walk-in skipped`
+              {excludedCount > 0
+                ? ` · ${excludedCount} studio visit / received-noted skipped`
                 : ''}
               ).
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {deletedSlipKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDeletedSlipKeys([])}
+                className="px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Deleted ({deletedSlipKeys.length})</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsEditOpen((prev) => !prev)}
@@ -249,7 +279,8 @@ export default function PrintablePackingSlipsModal({
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              disabled={a4Pages.length === 0}
+              className="px-4 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] disabled:opacity-50 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Print A4 (Ctrl+P)</span>
@@ -299,25 +330,31 @@ export default function PrintablePackingSlipsModal({
               <span className="text-[#78716c] font-medium">Copies:</span>
               <button
                 type="button"
-                onClick={() => setCopyMode('three_per_order')}
+                onClick={() => {
+                  setCopyMode('two_per_order');
+                  setDeletedSlipKeys([]);
+                }}
                 className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  copyMode === 'three_per_order'
+                  copyMode === 'two_per_order'
                     ? 'bg-[#7a1c3b] text-white font-semibold'
                     : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
                 }`}
               >
-                3 Copies / Order
+                2 Copies / Order
               </button>
               <button
                 type="button"
-                onClick={() => setCopyMode('three_slips_per_page')}
+                onClick={() => {
+                  setCopyMode('two_slips_per_page');
+                  setDeletedSlipKeys([]);
+                }}
                 className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                  copyMode === 'three_slips_per_page'
+                  copyMode === 'two_slips_per_page'
                     ? 'bg-[#7a1c3b] text-white font-semibold'
                     : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
                 }`}
               >
-                3 Orders / Sheet
+                2 Orders / Sheet
               </button>
             </div>
 
@@ -332,7 +369,7 @@ export default function PrintablePackingSlipsModal({
                     : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
                 }`}
               >
-                Landscape (3 Col)
+                Landscape (2 Col)
               </button>
               <button
                 type="button"
@@ -343,7 +380,7 @@ export default function PrintablePackingSlipsModal({
                     : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
                 }`}
               >
-                Portrait (3 Col)
+                Portrait (2 Col)
               </button>
             </div>
           </div>
@@ -367,7 +404,7 @@ export default function PrintablePackingSlipsModal({
               </div>
             </div>
 
-            {filteredOrders.slice(0, 3).map((order) => {
+            {filteredOrders.slice(0, 2).map((order) => {
               const fields = getOrderFields(order);
               return (
                 <div key={order.id} className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -455,10 +492,19 @@ export default function PrintablePackingSlipsModal({
           </div>
         )}
 
-        {/* A4 Pages Preview & Print Output — 3 Vertical Slips Side-by-Side */}
+        {/* A4 Pages Preview & Print Output — 2 Vertical Slips Side-by-Side */}
         {a4Pages.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#78716c] border border-dashed border-[#EFE8E1] rounded-xl">
-            No website or local delivery orders match this filter.
+          <div className="p-8 text-center text-xs text-[#78716c] border border-dashed border-[#EFE8E1] rounded-xl space-y-2">
+            <p>No slips selected for printing.</p>
+            {deletedSlipKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDeletedSlipKeys([])}
+                className="px-3 py-1.5 rounded-lg bg-[#faf7f2] border border-[#EFE8E1] text-[#7a1c3b] font-semibold cursor-pointer"
+              >
+                Restore Deleted Slips ({deletedSlipKeys.length})
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-6 print:space-y-0">
@@ -466,7 +512,7 @@ export default function PrintablePackingSlipsModal({
               <div
                 key={`a4-page-${pageIdx}`}
                 data-orientation={pageOrientation}
-                className={`a4-print-sheet w-full mx-auto bg-white border border-[#EFE8E1] rounded-xl p-3 shadow-xs grid grid-cols-3 gap-[3mm] items-stretch print:p-0 print:border-0 print:rounded-none print:shadow-none ${
+                className={`a4-print-sheet w-full mx-auto bg-white border border-[#EFE8E1] rounded-xl p-3 shadow-xs grid grid-cols-2 gap-[4mm] items-stretch print:p-0 print:border-0 print:rounded-none print:shadow-none ${
                   pageOrientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[210mm]'
                 }`}
               >
@@ -482,28 +528,39 @@ export default function PrintablePackingSlipsModal({
                   return (
                     <div
                       key={key}
-                      className="packing-slip-vertical border border-black/80 rounded-md p-3 bg-white flex flex-col justify-between text-black box-border"
+                      className="packing-slip-vertical relative border border-black/80 rounded-md p-4 bg-white flex flex-col justify-between text-black box-border"
                     >
+                      {/* Non-printed Delete Slip action button */}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSlip(key)}
+                        title="Delete this slip from print sheet"
+                        className="print:hidden absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-semibold transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Delete Slip</span>
+                      </button>
+
                       {/* TOP SECTION: ADDRESS (Medium Size Text, Pure Info Without Field Labels) */}
                       <div className="space-y-3 pb-3 border-b border-dashed border-black/45">
                         {/* From */}
-                        <div className="text-[12px] leading-snug">
+                        <div className="text-[12.5px] leading-snug pr-20">
                           <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block">
                             From
                           </span>
-                          <p className="font-bold text-[13px] text-black mt-0.5">givento.in</p>
-                          <p className="font-mono font-medium text-[12px] text-black">
+                          <p className="font-bold text-[13.5px] text-black mt-0.5">givento.in</p>
+                          <p className="font-mono font-medium text-[12.5px] text-black">
                             {fromNumber || DEFAULT_FROM_NUMBER}
                           </p>
                         </div>
 
                         {/* To */}
-                        <div className="text-[12px] leading-snug pt-2 border-t border-black/15">
+                        <div className="text-[12.5px] leading-snug pt-2 border-t border-black/15">
                           <span className="text-[9px] font-bold uppercase tracking-widest text-black/60 block">
                             To
                           </span>
                           {fields.customerName && (
-                            <p className="font-bold text-[13.5px] text-black mt-0.5">
+                            <p className="font-bold text-[14px] text-black mt-0.5">
                               {fields.customerName}
                             </p>
                           )}
@@ -521,18 +578,18 @@ export default function PrintablePackingSlipsModal({
                           Order Details
                         </span>
 
-                        <table className="w-full text-left border-collapse text-[11px] leading-snug">
+                        <table className="w-full text-left border-collapse text-[11.5px] leading-snug">
                           <thead>
                             <tr className="border-b border-black/25 text-[9.5px] uppercase text-black/70">
                               <th className="pb-1 font-semibold">Item</th>
-                              <th className="pb-1 font-semibold text-center w-8">Qty</th>
-                              <th className="pb-1 font-semibold text-right w-14">Price</th>
+                              <th className="pb-1 font-semibold text-center w-10">Qty</th>
+                              <th className="pb-1 font-semibold text-right w-16">Price</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-black/10">
                             {order.items.map((it, idx) => (
                               <tr key={`${key}-item-${idx}`}>
-                                <td className="py-1 pr-1.5 font-medium text-black align-top">
+                                <td className="py-1 pr-2 font-medium text-black align-top">
                                   {it.productName}
                                 </td>
                                 <td className="py-1 text-center font-mono font-bold align-top">
@@ -546,7 +603,7 @@ export default function PrintablePackingSlipsModal({
                           </tbody>
                         </table>
 
-                        <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-black/25 text-[11px] font-bold text-black">
+                        <div className="flex items-center justify-between pt-1.5 mt-1.5 border-t border-black/25 text-[11.5px] font-bold text-black">
                           <span>Total</span>
                           <span className="font-mono">
                             ₹{(order.total || 0).toLocaleString('en-IN')}
