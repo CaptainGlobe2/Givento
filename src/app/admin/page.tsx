@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import ImageUploader from '../../components/ImageUploader';
 import WebsiteImageManager from '../../components/admin/WebsiteImageManager';
+import PrintablePackingSlipsModal from '../../components/admin/PrintablePackingSlipsModal';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
   db,
@@ -92,6 +93,7 @@ import {
   generateExpensesCsv,
   generateProfitSummaryCsv,
   triggerCsvDownload,
+  exportWorkshopReportExcel,
 } from '../../lib/csvExport';
 
 export default function AdminDashboard() {
@@ -154,11 +156,31 @@ export default function AdminDashboard() {
   const [newExpenseDate, setNewExpenseDate] = useState('');
   const [newExpenseNotes, setNewExpenseNotes] = useState('');
 
-  // Analytics Filter & CSV Export State
+  // Analytics Filter & Report Export State
   const [analyticsDateRange, setAnalyticsDateRange] = useState<'all' | 'today' | 'month' | 'quarter' | 'year' | 'custom'>('all');
   const [analyticsCustomStart, setAnalyticsCustomStart] = useState('');
   const [analyticsCustomEnd, setAnalyticsCustomEnd] = useState('');
   const [expenseFilterCategory, setExpenseFilterCategory] = useState<string>('all');
+  const [isReportMenuOpen, setIsReportMenuOpen] = useState(false);
+  const reportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isReportMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (reportMenuRef.current && !reportMenuRef.current.contains(event.target as Node)) {
+        setIsReportMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsReportMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isReportMenuOpen]);
 
   // AI Assistant State
   const [aiConversations, setAiConversations] = useState<AiConversation[]>([]);
@@ -1228,6 +1250,12 @@ export default function AdminDashboard() {
     triggerCsvDownload(`givento-profit-summary-${new Date().toISOString().split('T')[0]}.csv`, csv);
   };
 
+  const handleExportReportExcel = () => {
+    const dateStamp = new Date().toISOString().split('T')[0];
+    exportWorkshopReportExcel(`givento-report-${dateStamp}.xlsx`, orders, expenses, profitSummary);
+    setIsReportMenuOpen(false);
+  };
+
   const handleSelectAiConversation = async (conv: AiConversation) => {
     setSelectedAiConv(conv);
     const msgs = await db.getAiMessages(conv.id);
@@ -1403,7 +1431,7 @@ export default function AdminDashboard() {
       </header>
 
       {/* Main Container */}
-      <div className="flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-8 py-4 sm:py-6">
+      <div className="admin-main-shell flex-1 min-w-0 max-w-7xl w-full mx-auto px-3 sm:px-8 py-4 sm:py-6">
         {/* Navigation Tabs Pill Bar (Desktop: < > scroll buttons, Mobile: swipe scroll) */}
         <div className="relative flex items-center gap-2 pb-3 mb-6 border-b border-[#EFE8E1] w-full min-w-0">
           <button
@@ -1607,15 +1635,66 @@ export default function AdminDashboard() {
                   </span>
                 </div>
 
-                {/* Download Report Button */}
-                <button
-                  type="button"
-                  onClick={handleExportOrdersCsv}
-                  className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Report</span>
-                </button>
+                {/* Download Report Dropdown (Excel / CSV) */}
+                <div className="relative" ref={reportMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsReportMenuOpen((prev) => !prev)}
+                    aria-expanded={isReportMenuOpen}
+                    aria-haspopup="menu"
+                    className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Report</span>
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isReportMenuOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {isReportMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#EFE8E1] shadow-lg py-1.5 z-30"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleExportReportExcel}
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-[#FAF7F2] transition flex flex-col gap-0.5 cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-[#1C1917] flex items-center justify-between">
+                          <span>Excel Workbook (.xlsx)</span>
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                            .xlsx
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-[#78716C]">
+                          Overview, Orders &amp; Expenses sheets
+                        </span>
+                      </button>
+
+                      <div className="my-1 border-t border-[#F5EFE8]" />
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          handleExportOrdersCsv();
+                          setIsReportMenuOpen(false);
+                        }}
+                        className="w-full px-3.5 py-2.5 text-left hover:bg-[#FAF7F2] transition flex flex-col gap-0.5 cursor-pointer"
+                      >
+                        <span className="text-xs font-bold text-[#1C1917] flex items-center justify-between">
+                          <span>CSV Spreadsheet (.csv)</span>
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FAF7F2] text-[#7A1C3B] border border-[#EFE8E1]">
+                            .csv
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-[#78716C]">
+                          All orders table (UTF-8 CSV)
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {/* Add Product Button */}
                 <button
@@ -2122,7 +2201,6 @@ export default function AdminDashboard() {
                       orders: '124 Orders',
                       rev: '₹6,450',
                       badgeColor: 'bg-emerald-500 text-white',
-                      img: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=120&q=80',
                     },
                     {
                       rank: 2,
@@ -2130,7 +2208,6 @@ export default function AdminDashboard() {
                       orders: '98 Orders',
                       rev: '₹5,320',
                       badgeColor: 'bg-orange-500 text-white',
-                      img: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=120&q=80',
                     },
                     {
                       rank: 3,
@@ -2138,7 +2215,6 @@ export default function AdminDashboard() {
                       orders: '76 Orders',
                       rev: '₹4,280',
                       badgeColor: 'bg-amber-500 text-white',
-                      img: 'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=120&q=80',
                     },
                     {
                       rank: 4,
@@ -2146,7 +2222,6 @@ export default function AdminDashboard() {
                       orders: '58 Orders',
                       rev: '₹3,120',
                       badgeColor: 'bg-[#7A1C3B] text-white',
-                      img: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=120&q=80',
                     },
                     {
                       rank: 5,
@@ -2154,19 +2229,15 @@ export default function AdminDashboard() {
                       orders: '38 Orders',
                       rev: '₹2,280',
                       badgeColor: 'bg-stone-500 text-white',
-                      img: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=120&q=80',
                     },
                   ].map((item) => (
                     <div key={item.rank} className="flex items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span className={`w-5 h-5 rounded-full ${item.badgeColor} text-[10px] font-bold flex items-center justify-center flex-shrink-0`}>
                           {item.rank}
                         </span>
-                        <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1] flex-shrink-0">
-                          <img src={item.img} alt={item.name} className="w-full h-full object-cover" />
-                        </div>
-                        <div>
-                          <p className="font-semibold text-[#1C1917] truncate max-w-[130px] sm:max-w-[160px]">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#1C1917] truncate max-w-[180px] sm:max-w-[210px]">
                             {item.name}
                           </p>
                           <span className="text-[11px] text-[#8C827A]">{item.orders}</span>
@@ -4394,11 +4465,21 @@ export default function AdminDashboard() {
                   Sales, COGS &amp; Artisan Profit Analytics
                 </h2>
                 <p className="font-sans text-xs text-[#78716c] mt-0.5">
-                  Studio financial accounting, raw materials COGS, omnichannel sales breakdown, and instant CSV exports.
+                  Studio financial accounting, raw materials COGS, omnichannel sales breakdown, and Excel / CSV exports.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportReportExcel}
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                  title="Export multi-sheet Overview, Orders, Expenses, and Profit workbook to Excel (.xlsx)"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Full Excel (.xlsx)</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={handleExportOrdersCsv}
@@ -6143,221 +6224,12 @@ export default function AdminDashboard() {
       {/* MODAL: PRINTABLE PACKING SLIP SUMMARY */}
       {/* ==================================================== */}
       {isPackingSummaryOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-5 sm:p-8 max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl my-4 space-y-6">
-            {/* Top Toolbar: Not printed */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f5f5f4] pb-4 print:hidden">
-              <div>
-                <h3 className="font-display text-2xl text-[#1c1917] flex items-center gap-2">
-                  <Printer className="w-5 h-5 text-[#7a1c3b]" />
-                  <span>Workshop Packing Slips</span>
-                </h3>
-                <p className="font-sans text-xs text-[#78716c]">
-                  Formatted printable parcels summary for studio packing, verification, and dispatch.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-xs transition"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Print Slips (Ctrl+P)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsPackingSummaryOpen(false)}
-                  className="p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
-                >
-                  <X className="w-5 h-5 text-[#1c1917]" />
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Toggle for Packing Slips: Not printed */}
-            <div className="flex items-center gap-2 text-xs font-sans print:hidden">
-              <span className="text-[#78716c] font-medium">Show Slips For:</span>
-              <button
-                type="button"
-                onClick={() => setPackingSlipFilter('active')}
-                className={`px-3 py-1 rounded-lg transition ${packingSlipFilter === 'active'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-                  }`}
-              >
-                Active Workshop Orders (Received / Crafting / Packed)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPackingSlipFilter('all')}
-                className={`px-3 py-1 rounded-lg transition ${packingSlipFilter === 'all'
-                  ? 'bg-[#7a1c3b] text-white font-semibold'
-                  : 'bg-[#faf7f2] text-[#44403c] border border-[#EFE8E1]'
-                  }`}
-              >
-                All Orders ({orders.length})
-              </button>
-            </div>
-
-            {/* Slips Content */}
-            <div className="space-y-8">
-              {orders
-                .filter((o) => {
-                  if (packingSlipFilter === 'all') return true;
-                  if (packingSlipFilter === 'active') {
-                    return (
-                      o.status === 'Received' ||
-                      o.status === 'Crafting' ||
-                      o.status === 'Making' ||
-                      o.status === 'Packed & Sealed' ||
-                      o.status === 'Packed'
-                    );
-                  }
-                  return o.id === packingSlipFilter;
-                })
-                .map((order) => (
-                  <div
-                    key={order.id}
-                    className="border-2 border-dashed border-[#d6d3d1] p-6 rounded-xl bg-white space-y-4 text-xs font-sans print:border-black print:p-4 print:page-break-after-always"
-                  >
-                    {/* Header */}
-                    <div className="flex justify-between items-start border-b border-[#EFE8E1] pb-3">
-                      <div>
-                        <div className="font-display text-xl font-bold tracking-tight text-[#1c1917]">
-                          givento<span className="text-[#7a1c3b]">.in</span> Studio Packing Slip
-                        </div>
-                        <div className="text-[11px] text-[#78716c]">
-                          Boutique Handcrafted Parcel · Adirampattinam, Tamil Nadu
-                        </div>
-                      </div>
-
-                      <div className="text-right">
-                        <div className="font-mono text-base font-bold text-[#7a1c3b]">
-                          {order.id}
-                        </div>
-                        <div className="text-[10px] text-[#78716c] font-mono">
-                          {new Date(order.createdAt).toLocaleDateString('en-IN')}
-                        </div>
-                        <div className="text-[11px] font-semibold text-[#1c1917] mt-0.5">
-                          Channel: {order.channel || 'website'}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Customer & Address */}
-                    <div className="grid grid-cols-2 gap-4 bg-[#faf7f2] p-3 rounded-lg border border-[#EFE8E1]">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-[#78716c] tracking-wider block">
-                          Deliver To
-                        </span>
-                        <div className="font-semibold text-sm text-[#1c1917] mt-0.5">
-                          {order.customerName}
-                        </div>
-                        <div className="text-[#44403c] mt-0.5 leading-relaxed">
-                          {order.address}
-                        </div>
-                        <div className="font-medium text-[#1c1917]">
-                          {order.city}, {order.state} - {order.pincode}
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <span className="text-[10px] uppercase font-bold text-[#78716c] tracking-wider block">
-                          Dispatch Contact &amp; Details
-                        </span>
-                        <div>Phone: <strong className="font-mono">{order.customerPhone}</strong></div>
-                        <div>Shipping: <strong>{order.deliveryRule || 'Standard Delivery'}</strong></div>
-                        {order.promiseDate && (
-                          <div className="text-amber-800 font-semibold">
-                            Promise Date: {order.promiseDate}
-                          </div>
-                        )}
-                        <div>Payment: <strong>{order.paymentStatus}</strong> ({order.paymentMethod})</div>
-                      </div>
-                    </div>
-
-                    {/* Items List */}
-                    <div className="overflow-x-auto">
-                      <span className="text-[10px] uppercase font-bold text-[#78716c] tracking-wider block mb-1.5">
-                        Items for Parcel Assembly
-                      </span>
-                      <table className="w-full text-left border-collapse border border-[#EFE8E1] text-xs">
-                        <thead>
-                          <tr className="bg-[#faf7f2] border-b border-[#EFE8E1]">
-                            <th className="p-2 font-semibold text-[#1c1917]">Item / Craft Name</th>
-                            <th className="p-2 font-semibold text-[#1c1917] text-center w-16">Qty</th>
-                            <th className="p-2 font-semibold text-[#1c1917]">Personalisation / Custom Instructions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#e7e5e4]">
-                          {order.items.map((it, idx) => (
-                            <tr key={idx}>
-                              <td className="p-2 font-medium text-[#1c1917]">{it.productName}</td>
-                              <td className="p-2 text-center font-bold font-mono">{it.quantity}</td>
-                              <td className="p-2 text-[#78716c]">
-                                {it.personalisation && Object.keys(it.personalisation).length > 0 ? (
-                                  <div className="space-y-0.5">
-                                    {Object.entries(it.personalisation).map(([k, v]) => (
-                                      <div key={k}>
-                                        <strong className="text-[#1c1917]">{k}:</strong> {String(v)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span className="italic text-[#a8a29e]">Standard Craft</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {/* Gift Note Box */}
-                    {order.giftNote && (
-                      <div className="p-3 bg-[#fbf3e4]/60 rounded-lg border border-[#c5a059]/40 space-y-1">
-                        <strong className="text-[11px] text-[#7a1c3b] block uppercase tracking-wider">
-                          💌 Handwritten Gift Card Text (Inscribe onto Card):
-                        </strong>
-                        <p className="font-display italic text-sm text-[#1c1917]">
-                          &ldquo;{order.giftNote}&rdquo;
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Studio Checklist */}
-                    <div className="pt-2 border-t border-[#EFE8E1] flex flex-wrap items-center justify-between gap-4 text-[11px] text-[#78716c]">
-                      <div className="flex flex-wrap items-center gap-4">
-                        <label className="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" className="rounded" />
-                          <span>Workshop Crafting Verified</span>
-                        </label>
-                        <label className="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" className="rounded" />
-                          <span>Gift Card Inscribed &amp; Attached</span>
-                        </label>
-                        <label className="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" className="rounded" />
-                          <span>Boutique Floral Wrapping &amp; Satin Ribbon Sealed</span>
-                        </label>
-                        <label className="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" className="rounded" />
-                          <span>Courier Address Label Affixed</span>
-                        </label>
-                      </div>
-
-                      <div className="font-display text-sm font-bold text-[#7a1c3b] tabular-nums">
-                        Total Value: ₹{order.total}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          </div>
-        </div>
+        <PrintablePackingSlipsModal
+          orders={orders}
+          packingSlipFilter={packingSlipFilter}
+          onChangeFilter={setPackingSlipFilter}
+          onClose={() => setIsPackingSummaryOpen(false)}
+        />
       )}
 
       {/* ==================================================== */}
