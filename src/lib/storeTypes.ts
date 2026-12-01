@@ -140,6 +140,7 @@ export interface SiteSettings {
   };
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
+  websiteImages?: Record<string, string>;
 }
 
 export interface CheckoutCustomerInput {
@@ -609,6 +610,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
     builderEnabled: true,
     maxPieces: 12,
   },
+  websiteImages: {},
 };
 
 export const INITIAL_PRODUCTS: Product[] = [...DEFAULT_PRODUCTS];

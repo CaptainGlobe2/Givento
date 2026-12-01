@@ -4,6 +4,8 @@ import React from 'react';
 import Link from 'next/link';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import { useWebsiteImages } from '../../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../../lib/websiteImages';
 import { InstagramIcon } from '../../components/Icons';
 import {
   ArrowLeft,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react';
 
 export default function AboutPage() {
+  const websiteImages = useWebsiteImages();
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#1C1917] font-sans selection:bg-[#F6E9EE] selection:text-[#7A1C3B]">
       <Navbar />
@@ -80,7 +83,7 @@ export default function AboutPage() {
             <div className="space-y-2 sm:space-y-3">
               <div className="h-32 sm:h-40 rounded-2xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                 <img
-                  src="https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=600&q=80"
+                  src={resolveWebsiteImage(websiteImages, 'about.story1')}
                   alt="Handmade Everlasting Bouquets"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                 />
@@ -98,7 +101,7 @@ export default function AboutPage() {
               </div>
               <div className="h-32 sm:h-40 rounded-2xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                 <img
-                  src="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80"
+                  src={resolveWebsiteImage(websiteImages, 'about.story2')}
                   alt="Custom Framed Keepsakes"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                 />
@@ -133,7 +136,7 @@ export default function AboutPage() {
               <div className="space-y-2.5">
                 <div className="h-28 sm:h-36 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                   <img
-                    src="https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=600&q=80"
+                    src={resolveWebsiteImage(websiteImages, 'about.cardBouquets')}
                     alt="Paper Flower Bouquets"
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                   />
@@ -155,7 +158,7 @@ export default function AboutPage() {
               <div className="space-y-2.5">
                 <div className="h-28 sm:h-36 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                   <img
-                    src="https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80"
+                    src={resolveWebsiteImage(websiteImages, 'about.cardFrames')}
                     alt="Nikah & Memory Frames"
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                   />
@@ -177,7 +180,7 @@ export default function AboutPage() {
               <div className="space-y-2.5">
                 <div className="h-28 sm:h-36 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                   <img
-                    src="https://images.unsplash.com/photo-1515562141207-7a88fb7ce338?auto=format&fit=crop&w=600&q=80"
+                    src={resolveWebsiteImage(websiteImages, 'about.cardJewellery')}
                     alt="Anti-Tarnish Jewellery"
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                   />
@@ -199,7 +202,7 @@ export default function AboutPage() {
               <div className="space-y-2.5">
                 <div className="h-28 sm:h-36 rounded-xl overflow-hidden bg-[#FAF7F2] border border-[#EFE8E1]">
                   <img
-                    src="https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=600&q=80"
+                    src={resolveWebsiteImage(websiteImages, 'about.cardHampers')}
                     alt="Curated Hampers"
                     className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                   />

@@ -7,6 +7,8 @@ import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
 import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { useWebsiteImages } from '../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../lib/websiteImages';
 import { useBasket } from '../context/BasketContext';
 
 interface NewArrivalsSectionProps {
@@ -14,6 +16,8 @@ interface NewArrivalsSectionProps {
 }
 
 export default function NewArrivalsSection({ initialProducts }: NewArrivalsSectionProps) {
+  const websiteImages = useWebsiteImages();
+  const catalogFallbackImage = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
   const [products, setProducts] = useState<Product[]>(
     initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS
   );
@@ -66,16 +70,24 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   return (
     <section className="pt-4 pb-10 sm:pb-14 bg-white border-b border-[#EFE8E1]">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6">
-        {/* Section Header: "New Arrivals" on Left, "See all" on Right (Matching Reference Screenshot) */}
-        <div className="flex items-center justify-between gap-4 mb-4 sm:mb-6">
-          <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917] font-sans">
-            New Arrivals
-          </h2>
+        {/* Section Header: "New Arrivals" on Left, "See all" on Right */}
+        <div className="flex items-end justify-between gap-4 mb-5 sm:mb-7 pb-3 border-b border-[#EFE8E1]">
+          <div>
+            <div className="flex items-center gap-1.5 mb-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
+              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
+                Fresh From Our Studio
+              </span>
+            </div>
+            <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl tracking-tight text-[#1C1917]">
+              New Arrivals
+            </h2>
+          </div>
 
           <div className="flex items-center gap-3">
             <Link
               href="/category/all"
-              className="text-xs sm:text-sm font-medium text-[#78716C] hover:text-[#1C1917] active:scale-95 transition-all font-sans"
+              className="font-body text-xs sm:text-sm font-semibold text-[#7A1C3B] hover:text-[#5A1230] active:scale-95 transition-all"
             >
               See all
             </Link>
@@ -118,9 +130,7 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                 ? `from ₹${p.priceFrom.toLocaleString('en-IN')}`
                 : 'Price on chat';
 
-            const mainImage =
-              p.images?.[0] ||
-              'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
+            const mainImage = p.images?.[0] || catalogFallbackImage;
 
             return (
               <motion.div
@@ -143,15 +153,14 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                       onError={(e) => {
                         const target = e.target as HTMLImageElement;
                         target.onerror = null;
-                        target.src =
-                          'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=600&q=80';
+                        target.src = catalogFallbackImage;
                       }}
                     />
                   </Link>
 
                   {/* Stock Badge (Top-Left) */}
                   <span
-                    className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs shadow-2xs z-10 ${
+                    className={`font-body absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[9px] font-bold backdrop-blur-xs shadow-2xs z-10 ${
                       outOfStock
                         ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
                         : stock <= 5
@@ -184,12 +193,12 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                   </button>
                 </div>
 
-                {/* Below Card: Title & Price (Matching Reference Font Hierarchy) */}
-                <Link href={`/product/${p.slug}`} className="block group mt-2.5">
-                  <h3 className="font-medium text-xs sm:text-sm text-[#57534E] truncate leading-snug group-hover:text-[#7A1C3B] transition-colors">
+                {/* Below Card: Editorial Title & Price Matching Site Typography */}
+                <Link href={`/product/${p.slug}`} className="block group mt-2.5 space-y-0.5">
+                  <h3 className="font-heading font-normal text-sm sm:text-[15px] text-[#1C1917] truncate leading-snug group-hover:text-[#7A1C3B] transition-colors">
                     {p.name}
                   </h3>
-                  <div className="font-bold text-xs sm:text-sm text-[#1C1917] mt-0.5 tabular-nums">
+                  <div className="font-body font-bold text-xs sm:text-sm text-[#7A1C3B] tabular-nums">
                     {priceDisplay}
                   </div>
                 </Link>

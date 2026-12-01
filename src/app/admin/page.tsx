@@ -3,8 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import ImageUploader from '../../components/ImageUploader';
+import WebsiteImageManager from '../../components/admin/WebsiteImageManager';
+import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
   db,
   AdminOrder,
@@ -87,6 +88,7 @@ import {
   Download,
   ChevronLeft,
   ChevronRight,
+  Image as ImageIcon,
 } from 'lucide-react';
 import {
   generateOrdersCsv,
@@ -108,6 +110,7 @@ export default function AdminDashboard() {
     | 'coupons'
     | 'sheets'
     | 'settings'
+    | 'images'
     | 'inventory'
     | 'analytics'
   >('dashboard');
@@ -1367,11 +1370,9 @@ export default function AdminDashboard() {
               className="relative w-9 h-9 rounded-full border border-[#E5DACD] shadow-2xs overflow-hidden bg-black flex items-center justify-center hover:scale-105 transition-transform flex-shrink-0"
               title="Return to Live Storefront"
             >
-              <Image
-                src="/images/givento-logo.png"
+              <img
+                src={resolveWebsiteImage(settings?.websiteImages, 'other.brandLogo', '/images/givento-logo.png')}
                 alt="Givento.in Logo"
-                width={36}
-                height={36}
                 className="w-full h-full object-cover"
               />
             </Link>
@@ -1572,6 +1573,17 @@ export default function AdminDashboard() {
             >
               <Save className="w-4 h-4" />
               <span>Settings</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('images')}
+              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'images'
+                ? 'bg-[#7A1C3B] text-white shadow-xs'
+                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
+                }`}
+            >
+              <ImageIcon className="w-4 h-4" />
+              <span>Website Image Management</span>
             </button>
 
             <button
@@ -4414,6 +4426,43 @@ export default function AdminDashboard() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ==================================================== */}
+        {/* TAB 8.5: WEBSITE IMAGE MANAGEMENT */}
+        {/* ==================================================== */}
+        {activeTab === 'images' && (
+          <WebsiteImageManager
+            settings={settings}
+            products={products}
+            categories={realms}
+            onSaveSiteImages={async (nextImages) => {
+              const updated: SiteSettings = {
+                festivalBanner: settings?.festivalBanner ?? { enabled: true, text: '' },
+                deliveryFeeRules: settings?.deliveryFeeRules ?? {
+                  freeDeliveryThreshold: 899,
+                  standardFee: 50,
+                },
+                builderSettings: settings?.builderSettings ?? {
+                  builderEnabled: true,
+                  maxPieces: 12,
+                },
+                aiAssistantInstructions: settings?.aiAssistantInstructions,
+                aiAssistantGuidelines: settings?.aiAssistantGuidelines,
+                websiteImages: nextImages,
+              };
+              await runAdminMutation(() => db.updateSettings(updated));
+            }}
+            onSaveProductImage={async (productId, nextImageUrl) => {
+              const existing = products.find((p) => p.id === productId);
+              const remainingImages = (existing?.images || []).slice(1);
+              await runAdminMutation(() =>
+                db.updateProduct(productId, {
+                  images: [nextImageUrl, ...remainingImages],
+                })
+              );
+            }}
+          />
         )}
 
         {/* ==================================================== */}

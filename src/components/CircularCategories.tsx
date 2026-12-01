@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { db, subscribeStoreUpdates } from '../lib/database';
+import { useWebsiteImages } from '../hooks/useWebsiteImages';
 import { Category } from '../types';
 
 export interface CircularCategoryItem {
@@ -22,6 +23,7 @@ interface CircularCategoriesProps {
   onSelectGroup?: (groupKey: string) => void;
   headline?: string;
   initialCategories?: Category[];
+  initialWebsiteImages?: Record<string, string>;
 }
 
 export const CIRCULAR_CATEGORIES: CircularCategoryItem[] = [
@@ -143,7 +145,9 @@ export default function CircularCategories({
   selectedGroup,
   headline,
   initialCategories,
+  initialWebsiteImages,
 }: CircularCategoriesProps) {
+  const websiteImages = useWebsiteImages(initialWebsiteImages);
   const [items, setItems] = useState<CircularCategoryItem[]>(() =>
     mapCategoriesToCircularItems(initialCategories)
   );
@@ -238,6 +242,10 @@ export default function CircularCategories({
           >
             {items.map((item, idx) => {
               const isSelected = selectedGroup === item.groupKey || selectedGroup === item.id;
+              const categoryImage =
+                websiteImages[`category.${item.groupKey}`] ||
+                websiteImages[`category.${item.id}`] ||
+                item.image;
               return (
                 <motion.div
                   key={item.id}
@@ -258,9 +266,9 @@ export default function CircularCategories({
                           : 'ring-1 ring-[#EFE8E1] group-hover:scale-105 group-hover:ring-[#7A1C3B]/50'
                         }`}
                     >
-                      {item.image ? (
+                      {categoryImage ? (
                         <img
-                          src={item.image}
+                          src={categoryImage}
                           alt={item.name}
                           loading="lazy"
                           onError={(e) => {
@@ -277,7 +285,7 @@ export default function CircularCategories({
 
                     {/* Category Label */}
                     <span
-                      className={`font-sans text-xs sm:text-[13px] leading-tight text-center mt-2 truncate w-full transition-colors ${isSelected
+                      className={`font-body text-xs sm:text-[13px] leading-tight text-center mt-2 truncate w-full transition-colors ${isSelected
                           ? 'font-bold text-[#7A1C3B]'
                           : 'font-medium text-[#57534E] group-hover:text-[#1C1917]'
                         }`}

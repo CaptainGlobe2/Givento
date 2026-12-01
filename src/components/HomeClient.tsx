@@ -6,7 +6,7 @@ import Navbar from './Navbar';
 import HeroCarousel from './HeroCarousel';
 import CircularCategories from './CircularCategories';
 import NewArrivalsSection from './NewArrivalsSection';
-import FeaturedCollections from './FeaturedCollections';
+import CustomerReviewsSection from './CustomerReviewsSection';
 import ExpoSection from './ExpoSection';
 import Footer from './Footer';
 import { Category, Product } from '../types';
@@ -15,12 +15,14 @@ interface HomeClientProps {
   initialProducts: Product[];
   initialCategories: Category[];
   initialFestivalBanner?: { enabled: boolean; text: string } | null;
+  initialWebsiteImages?: Record<string, string>;
 }
 
 export default function HomeClient({
   initialProducts,
   initialCategories,
   initialFestivalBanner = null,
+  initialWebsiteImages,
 }: HomeClientProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -45,17 +47,18 @@ export default function HomeClient({
       />
 
       <main className="flex-1">
-        <HeroCarousel />
+        <HeroCarousel initialWebsiteImages={initialWebsiteImages} />
 
         <CircularCategories
           selectedGroup=""
           onSelectGroup={handleSelectGroup}
           initialCategories={initialCategories}
+          initialWebsiteImages={initialWebsiteImages}
         />
 
         <NewArrivalsSection initialProducts={initialProducts} />
 
-        <FeaturedCollections />
+        <CustomerReviewsSection />
 
         <ExpoSection />
       </main>

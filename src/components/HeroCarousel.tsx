@@ -3,9 +3,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useWebsiteImages } from '../hooks/useWebsiteImages';
+import { resolveWebsiteImage } from '../lib/websiteImages';
 
 interface Slide {
   id: string;
+  imageSlotKey: string;
   badge: string;
   titleLine1: string;
   titleLine2: string;
@@ -19,6 +22,7 @@ interface Slide {
 const SLIDES: Slide[] = [
   {
     id: 'slide-1',
+    imageSlotKey: 'hero.slide1',
     badge: 'Limited Offer',
     titleLine1: 'First Purchase Enjoy',
     titleLine2: 'a Special Offer',
@@ -30,6 +34,7 @@ const SLIDES: Slide[] = [
   },
   {
     id: 'slide-2',
+    imageSlotKey: 'hero.slide2',
     badge: 'Handcrafted Blooms',
     titleLine1: 'Everlasting Bouquets',
     titleLine2: 'Handcrafted with Love',
@@ -41,6 +46,7 @@ const SLIDES: Slide[] = [
   },
   {
     id: 'slide-3',
+    imageSlotKey: 'hero.slide3',
     badge: 'Curated Luxury',
     titleLine1: 'Aesthetic Gift Hampers',
     titleLine2: 'for Every Celebration',
@@ -52,6 +58,7 @@ const SLIDES: Slide[] = [
   },
   {
     id: 'slide-4',
+    imageSlotKey: 'hero.slide4',
     badge: 'Anti-Tarnish',
     titleLine1: 'Stainless Steel Luxury',
     titleLine2: 'Everyday Jewellery',
@@ -63,7 +70,12 @@ const SLIDES: Slide[] = [
   },
 ];
 
-export default function HeroCarousel() {
+interface HeroCarouselProps {
+  initialWebsiteImages?: Record<string, string>;
+}
+
+export default function HeroCarousel({ initialWebsiteImages }: HeroCarouselProps) {
+  const websiteImages = useWebsiteImages(initialWebsiteImages);
   const [current, setCurrent] = useState<number>(0);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const touchStartXRef = useRef<number | null>(null);
@@ -129,7 +141,7 @@ export default function HeroCarousel() {
                 >
                   {/* 1. High-Resolution Background Image with Ambient Drift on Both Mobile & Desktop */}
                   <img
-                    src={slide.image}
+                    src={resolveWebsiteImage(websiteImages, slide.imageSlotKey, slide.image)}
                     alt={`${slide.titleLine1} ${slide.titleLine2}`}
                     onError={(e) => {
                       const target = e.target as HTMLImageElement;
