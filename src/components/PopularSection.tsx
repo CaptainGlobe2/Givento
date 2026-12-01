@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
+import { Heart, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../types';
 import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
-import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { db, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { CategoryArt } from './PrototypeArt';
@@ -87,7 +87,7 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
           {popularProducts.map((p) => {
             const inWish = isInWishlist(p.id);
             const isAdded = !!addedIds[p.id];
-            const stock = getAvailableStock(p);
+            const stockCondition = getStockCondition(p);
             const outOfStock = isProductOutOfStock(p);
             const hasPhoto =
               p.images &&
@@ -134,17 +134,17 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                     </span>
                   )}
 
-                  {/* Stock Pill */}
+                  {/* Stock Condition Pill (on Image) */}
                   <span
-                    className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs shadow-2xs ${
-                      outOfStock
-                        ? 'bg-rose-50/95 text-[#B3261E] border border-rose-200'
-                        : stock <= 5
-                          ? 'bg-amber-50/95 text-amber-800 border border-amber-200'
-                          : 'bg-white/95 text-[#6a5b60] border border-[#e8dcdc]'
+                    className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold backdrop-blur-xs border shadow-2xs ${
+                      stockCondition.status === 'out_of_stock'
+                        ? 'bg-rose-50/95 text-[#B3261E] border-rose-200'
+                        : stockCondition.status === 'limited_stock'
+                          ? 'bg-amber-50/95 text-amber-800 border-amber-200'
+                          : 'bg-emerald-50/95 text-emerald-800 border-emerald-200'
                     }`}
                   >
-                    {outOfStock ? 'Out of Stock' : stock <= 5 ? `Only ${stock} left` : `${stock} in stock`}
+                    {stockCondition.label}
                   </span>
 
                   {/* Wishlist Heart Button */}
@@ -176,18 +176,6 @@ export default function PopularSection({ onSelectGroup }: PopularSectionProps) {
                   >
                     {p.name}
                   </Link>
-
-                  {/* Rating */}
-                  <div className="flex items-center gap-1 mb-2 text-[#b98a2e]">
-                    <div className="flex">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-[#b98a2e] text-[#b98a2e]" />
-                      ))}
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#6a5b60] tabular-nums">
-                      4.9 ({18 + (p.name.length * 3)})
-                    </span>
-                  </div>
 
                   {/* Price & Add Button */}
                   <div className="mt-auto pt-2 flex items-center justify-between border-t border-[#f0e6e2]">

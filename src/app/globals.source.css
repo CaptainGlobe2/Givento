@@ -535,3 +535,80 @@ div:has(> svg[data-nextjs-indicator]) {
   visibility: hidden !important;
   pointer-events: none !important;
 }
+
+/* A4 portrait dispatch sheet: Top A5 half (2 copies) + Bottom A5 half (2 copies), zero gap */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 4mm;
+  }
+
+  body.packing-print-active {
+    background: #ffffff !important;
+    background-image: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.packing-print-active header,
+  body.packing-print-active .admin-main-shell,
+  body.packing-print-active .fixed:not(.packing-print-overlay) {
+    display: none !important;
+  }
+
+  body.packing-print-active .packing-print-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  body.packing-print-active .packing-print-modal-card {
+    position: static !important;
+    max-width: none !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .a4-portrait-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-portrait-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a5-half-row {
+    height: 132mm !important;
+    min-height: 132mm !important;
+    max-height: 134mm !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .packing-slip-quadrant {
+    height: 100% !important;
+    overflow: hidden !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

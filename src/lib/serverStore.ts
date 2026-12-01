@@ -545,6 +545,10 @@ export const serverStore = {
         resolvedPriceType === 'from'
           ? (newProduct.priceFrom ?? resolvedPrice ?? undefined)
           : undefined,
+      originalPrice:
+        newProduct.originalPrice != null && Number(newProduct.originalPrice) > 0
+          ? Number(newProduct.originalPrice)
+          : undefined,
       from: resolvedPriceType === 'from' ? true : newProduct.from,
       shortDescription: newProduct.shortDescription || 'Handmade with care in Adirampattinam.',
       description: newProduct.description || newProduct.shortDescription || 'Crafted with premium materials by Givento artisans.',
@@ -618,12 +622,20 @@ export const serverStore = {
           ? undefined
           : current.priceFrom;
 
+    const nextOriginalPrice =
+      'originalPrice' in updates
+        ? updates.originalPrice != null && Number(updates.originalPrice) > 0
+          ? Number(updates.originalPrice)
+          : undefined
+        : current.originalPrice;
+
     const updated: Product = {
       ...current,
       ...updates,
       priceType: nextPriceType,
       price: nextPrice,
       priceFrom: nextPriceFrom,
+      originalPrice: nextOriginalPrice,
       from: nextPriceType === 'from' ? true : undefined,
       stockQuantity: nextStock,
       inStock: nextInStock,

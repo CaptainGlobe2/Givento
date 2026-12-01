@@ -11,7 +11,6 @@ import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
 import Footer from '../../../components/Footer';
-import ProductReviews from '../../../components/ProductReviews';
 import { CategoryArt } from '../../../components/PrototypeArt';
 import {
   ArrowLeft,
@@ -66,7 +65,7 @@ export default function ProductDetailClient({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
   const [addedNotice, setAddedNotice] = useState(false);
-  const [showPersonalisation, setShowPersonalisation] = useState(false);
+  const [showPersonalisation, setShowPersonalisation] = useState(true);
   const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -204,7 +203,18 @@ export default function ProductDetailClient({
   const handleAddToBasket = () => {
     if (outOfStock || remainingCanAdd <= 0) return;
     const clampedQty = Math.min(quantity, remainingCanAdd);
-    const added = addToBasket(product, clampedQty, selectedVariants, personalisationData, photoUrl || undefined);
+    const cleanedNotes = Object.fromEntries(
+      Object.entries(personalisationData)
+        .map(([k, v]) => [k, v.trim()])
+        .filter(([, v]) => v.length > 0)
+    );
+    const added = addToBasket(
+      product,
+      clampedQty,
+      selectedVariants,
+      Object.keys(cleanedNotes).length > 0 ? cleanedNotes : undefined,
+      photoUrl || undefined
+    );
     if (!added) return;
     setAddedNotice(true);
     router.push('/cart');
@@ -358,8 +368,8 @@ export default function ProductDetailClient({
           {/* Drag Handle Bar Pill */}
           <div className="w-12 h-1.5 rounded-full bg-[#7A1C3B]/25 mx-auto mb-2 sm:hidden" />
 
-          {/* Header Block: Title & Short Description */}
-          <div className="space-y-1.5">
+          {/* Header Block: Category -> Name -> Price */}
+          <div className="space-y-2">
             <div className="inline-block px-2.5 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] font-bold uppercase tracking-wider">
               {product.categoryName || product.realmName || 'Handcrafted Studio'}
             </div>
@@ -373,23 +383,14 @@ export default function ProductDetailClient({
             </p>
           </div>
 
-          {/* Price & Live Stock Line */}
-          <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2">
+          {/* Product Price */}
+          <div className="pt-0.5 flex items-baseline gap-2.5">
             <span className="font-display font-bold text-2xl sm:text-3xl text-[#7A1C3B] tabular-nums tracking-tight">
               {priceDisplay}
             </span>
-
-            {outOfStock ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-[#B3261E] text-xs font-bold">
-                Out of Stock
-              </span>
-            ) : availableStock <= 5 ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-                Only {availableStock} left in stock
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
-                In Stock · {availableStock} available
+            {product.originalPrice && effectivePrice != null && product.originalPrice > effectivePrice && (
+              <span className="font-body text-sm sm:text-base text-[#8C827A] line-through tabular-nums">
+                ₹{product.originalPrice.toLocaleString('en-IN')}
               </span>
             )}
           </div>
@@ -445,8 +446,8 @@ export default function ProductDetailClient({
             </div>
           )}
 
-          {/* Personalisation Expandable Section */}
-          {product.personalisationFields && product.personalisationFields.length > 0 && (
+          {/* Custom Notes & Personalisation Section (Admin Controlled Enable/Disable) */}
+          {product.isPersonalised && (
             <div className="pt-2">
               <button
                 type="button"
@@ -455,56 +456,79 @@ export default function ProductDetailClient({
               >
                 <span className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#7A1C3B]" />
-                  <span>Personalise this gift (Names, Message, Photo)</span>
+                  <span>
+                    {product.personalisationFields && product.personalisationFields.length > 0
+                      ? 'Custom Notes & Personalisation'
+                      : 'Add Custom Notes (Optional)'}
+                  </span>
                 </span>
                 <span className="text-[#7A1C3B] text-sm">{showPersonalisation ? '−' : '+'}</span>
               </button>
 
               {showPersonalisation && (
                 <div className="mt-2.5 p-4 bg-[#FAF7F2]/80 border border-[#EFE8E1] rounded-2xl space-y-3 animate-in fade-in">
-                  {product.personalisationFields.map((field) => (
-                    <div key={field.id} className="space-y-1">
-                      <label className="block text-xs font-semibold text-[#1C1917]">
-                        {field.label}{' '}
-                        {field.required ? (
-                          <span className="text-[#B3261E]">*</span>
-                        ) : (
-                          <span className="text-xs font-normal text-[#8C827A]">(Optional)</span>
-                        )}
-                      </label>
+                  {product.personalisationFields &&
+                    product.personalisationFields.map((field) => (
+                      <div key={field.id} className="space-y-1">
+                        <label className="block text-xs font-semibold text-[#1C1917]">
+                          {field.label}{' '}
+                          {field.required ? (
+                            <span className="text-[#B3261E]">*</span>
+                          ) : (
+                            <span className="text-xs font-normal text-[#8C827A]">(Optional)</span>
+                          )}
+                        </label>
 
-                      {field.type === 'textarea' ? (
-                        <textarea
-                          rows={2}
-                          value={personalisationData[field.label] || ''}
-                          onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
-                          placeholder={field.placeholder}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
-                        />
-                      ) : field.type === 'select' ? (
-                        <select
-                          value={personalisationData[field.label] || ''}
-                          onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
-                        >
-                          <option value="">Choose an option...</option>
-                          {field.options?.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          value={personalisationData[field.label] || ''}
-                          onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
-                          placeholder={field.placeholder}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
-                        />
-                      )}
+                        {field.type === 'textarea' ? (
+                          <textarea
+                            rows={2}
+                            value={personalisationData[field.label] || ''}
+                            onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
+                            placeholder={field.placeholder}
+                            className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
+                          />
+                        ) : field.type === 'select' ? (
+                          <select
+                            value={personalisationData[field.label] || ''}
+                            onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
+                            className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
+                          >
+                            <option value="">Choose an option...</option>
+                            {field.options?.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            value={personalisationData[field.label] || ''}
+                            onChange={(e) => handlePersonalisationChange(field.label, e.target.value)}
+                            placeholder={field.placeholder}
+                            className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
+                          />
+                        )}
+                      </div>
+                    ))}
+
+                  {/* General Custom Notes box when no dedicated notes field exists */}
+                  {!(product.personalisationFields || []).some((f) =>
+                    f.label.toLowerCase().includes('note')
+                  ) && (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-semibold text-[#1C1917]">
+                        Custom Notes <span className="text-xs font-normal text-[#8C827A]">(Optional)</span>
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={personalisationData['Custom Notes'] || ''}
+                        onChange={(e) => handlePersonalisationChange('Custom Notes', e.target.value)}
+                        placeholder="Add custom names, message, colour preference, or studio instructions..."
+                        className="w-full px-3.5 py-2.5 bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B] focus:ring-2 focus:ring-[#7A1C3B]/20"
+                      />
                     </div>
-                  ))}
+                  )}
 
                   {/* Photo Upload */}
                   <div className="space-y-1.5 pt-1">
@@ -564,7 +588,7 @@ export default function ProductDetailClient({
               <span className="text-xs sm:text-sm font-semibold text-[#1C1917]">Quantity</span>
               {!outOfStock && inCartQty > 0 && (
                 <p className="text-[11px] text-[#78716C]">
-                  {inCartQty} already in cart · {remainingCanAdd} more available
+                  {inCartQty} currently in cart
                 </p>
               )}
             </div>
@@ -628,7 +652,7 @@ export default function ProductDetailClient({
                 {outOfStock
                   ? 'Out of Stock'
                   : remainingCanAdd <= 0
-                    ? `Max in Cart (${inCartQty}/${availableStock})`
+                    ? 'Cart Limit Reached'
                     : 'Add to Cart'}
               </span>
               {!outOfStock && <ShoppingBag className="w-5 h-5 stroke-[2]" />}
@@ -707,9 +731,6 @@ export default function ProductDetailClient({
               </div>
             </div>
           )}
-
-          {/* Reviews */}
-          <ProductReviews productName={product.name} />
         </div>
       </main>
 

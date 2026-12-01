@@ -1,29 +1,109 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
-import { MapPin, Calendar, ArrowRight } from 'lucide-react';
+import React, { useCallback, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+} from 'lucide-react';
 import { InstagramIcon } from './Icons';
 
+interface ExpoSlide {
+  id: string;
+  badge: string;
+  badgeStyle: string;
+  statusLabel: string;
+  isAttended: boolean;
+  title: string;
+  summary: string;
+  location: string;
+  ctaLabel: string;
+  ctaHref: string;
+}
+
+const EXPO_SLIDES: ExpoSlide[] = [
+  {
+    id: 'upcoming-adirai',
+    badge: 'Upcoming Expo',
+    badgeStyle: 'bg-[#F6E9EE] text-[#7A1C3B] border-[#FADDE3]',
+    statusLabel: 'Next Exhibition',
+    isAttended: false,
+    title: 'Adirai Handcraft & Boutique Fair',
+    summary: 'Shop our bouquets, Nikah frames, and stainless steel jewellery live.',
+    location: 'Adirampattinam, Tamil Nadu',
+    ctaLabel: 'Inquire Stall Dates →',
+    ctaHref: 'https://wa.me/919344013255?text=Hi%20Givento!%20When%20is%20your%20next%20expo%20stall?',
+  },
+  {
+    id: 'attended-thanjavur',
+    badge: 'Attended Expo',
+    badgeStyle: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    statusLabel: 'Completed Exhibition',
+    isAttended: true,
+    title: 'Thanjavur Artisan & Gift Pop-Up',
+    summary: 'Thank you to everyone who visited our booth for custom bouquets and frames.',
+    location: 'Thanjavur, Tamil Nadu',
+    ctaLabel: 'See Expo Highlights →',
+    ctaHref: 'https://www.instagram.com/givento.in/',
+  },
+];
+
 export default function ExpoSection() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const touchStartX = useRef<number | null>(null);
+
+  const goNext = useCallback(() => {
+    setDirection(1);
+    setActiveIndex((prev) => (prev + 1) % EXPO_SLIDES.length);
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setDirection(-1);
+    setActiveIndex((prev) => (prev - 1 + EXPO_SLIDES.length) % EXPO_SLIDES.length);
+  }, []);
+
+  const goToIndex = (index: number) => {
+    if (index === activeIndex) return;
+    setDirection(index > activeIndex ? 1 : -1);
+    setActiveIndex(index);
+  };
+
+  const activeSlide = EXPO_SLIDES[activeIndex];
+
   return (
-    <section id="expos" className="py-10 sm:py-16 bg-[#FAF7F2] border-b border-[#EFE8E1]">
-      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 space-y-8">
+    <section
+      id="expos"
+      className="py-10 sm:py-14 bg-[#FAF7F2] border-b border-[#EFE8E1]"
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0]?.clientX ?? null;
+      }}
+      onTouchEnd={(e) => {
+        const start = touchStartX.current;
+        touchStartX.current = null;
+        if (start === null) return;
+        const delta = (e.changedTouches[0]?.clientX ?? start) - start;
+        if (delta <= -40) goNext();
+        else if (delta >= 40) goPrev();
+      }}
+    >
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 space-y-6">
         {/* Section Heading */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 pb-3 border-b border-[#EFE8E1]">
           <div>
             <div className="inline-flex items-center gap-1.5 mb-1">
               <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-              <span className="text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
+              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
                 Studio Stalls &amp; Exhibitions
               </span>
             </div>
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
               Meet Us at Local Expos
             </h2>
-            <p className="font-body text-xs sm:text-sm text-[#78716C] mt-1 max-w-xl">
-              We love setting up pop-up studio stalls at community fairs and exhibitions across Tamil Nadu so you can touch the petals, try on jewellery, and see custom frames in person.
-            </p>
           </div>
 
           <a
@@ -38,92 +118,95 @@ export default function ExpoSection() {
           </a>
         </div>
 
-        {/* 2 Expo Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          {/* Card 1: Upcoming Stall */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.08 }}
-            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-            className="bg-white rounded-3xl p-6 sm:p-7 border border-[#EFE8E1] hover:border-[#7A1C3B]/30 shadow-2xs space-y-4 flex flex-col justify-between transition"
+        {/* Single-Row Sliding Expo Card (1 Slide Visible at a Time: Upcoming -> Attended) */}
+        <div className="relative flex items-center gap-2.5 sm:gap-4">
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Previous expo"
+            className="w-9 h-9 rounded-full border border-[#D5CCC3] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] flex items-center justify-center shrink-0 shadow-2xs active:scale-90 transition cursor-pointer"
           >
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] font-bold tracking-wider uppercase">
-                  Upcoming Pop-Up
-                </span>
-                <span className="text-xs text-[#8C827A] flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                  <span>Next Exhibition</span>
-                </span>
-              </div>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
 
-              <h3 className="font-heading font-medium text-xl text-[#1C1917]">
-                Adirai Handcraft &amp; Boutique Fair
-              </h3>
-
-              <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
-                Catch our full range of waterproof stainless steel chains, custom gold-foiled Nikah celebration frames, and everlasting crepe paper flower bouquets live at our booth.
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C827A]">
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                <span>Adirampattinam, Tamil Nadu</span>
-              </div>
-              <a
-                href="https://wa.me/919344013255?text=Hi%20Givento!%20When%20is%20your%20next%20expo%20stall?"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-bold text-[#7A1C3B] hover:underline active:scale-95 transition-transform"
+          <div className="flex-1 min-w-0 overflow-hidden rounded-3xl bg-white border border-[#EFE8E1] shadow-2xs">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeSlide.id}
+                initial={{ opacity: 0, x: direction > 0 ? 48 : -48 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction > 0 ? -48 : 48 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className="p-5 sm:px-7 sm:py-6 flex flex-col md:flex-row md:items-center justify-between gap-4 touch-pan-y"
               >
-                Inquire Stall Dates →
-              </a>
-            </div>
-          </motion.div>
+                <div className="space-y-2 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span
+                      className={`px-3 py-0.5 rounded-full border text-[10px] font-body font-bold tracking-wider uppercase ${activeSlide.badgeStyle}`}
+                    >
+                      {activeSlide.badge}
+                    </span>
+                    <span className="text-xs font-body text-[#8C827A] inline-flex items-center gap-1">
+                      {activeSlide.isAttended ? (
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Calendar className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                      )}
+                      <span>{activeSlide.statusLabel}</span>
+                    </span>
+                  </div>
 
-          {/* Card 2: Studio Workshop Desk */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.08 }}
-            transition={{ duration: 0.38, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="bg-white rounded-3xl p-6 sm:p-7 border border-[#EFE8E1] hover:border-[#7A1C3B]/30 shadow-2xs space-y-4 flex flex-col justify-between transition"
+                  <h3 className="font-heading font-normal text-lg sm:text-2xl text-[#1C1917] leading-snug">
+                    {activeSlide.title}
+                  </h3>
+
+                  <p className="font-body text-xs sm:text-sm text-[#78716C] leading-relaxed">
+                    {activeSlide.summary}
+                  </p>
+                </div>
+
+                <div className="flex flex-row md:flex-col items-center md:items-end justify-between gap-3 pt-3 md:pt-0 border-t md:border-t-0 border-[#FAF7F2] shrink-0">
+                  <div className="flex items-center gap-1.5 text-xs font-body text-[#8C827A]">
+                    <MapPin className="w-3.5 h-3.5 text-[#7A1C3B] shrink-0" />
+                    <span>{activeSlide.location}</span>
+                  </div>
+
+                  <a
+                    href={activeSlide.ctaHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-body text-xs sm:text-sm font-bold text-[#7A1C3B] hover:underline whitespace-nowrap active:scale-95 transition-transform"
+                  >
+                    {activeSlide.ctaLabel}
+                  </a>
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Next expo"
+            className="w-9 h-9 rounded-full border border-[#D5CCC3] bg-white hover:bg-[#FAF7F2] hover:border-[#7A1C3B] text-[#1C1917] flex items-center justify-center shrink-0 shadow-2xs active:scale-90 transition cursor-pointer"
           >
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full bg-[#F3ECE2] text-[#8C827A] text-[10px] font-bold tracking-wider uppercase">
-                  Permanent Workshop
-                </span>
-                <span className="text-xs text-[#8C827A] flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                  <span>Workshop Desk</span>
-                </span>
-              </div>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
 
-              <h3 className="font-heading font-medium text-xl text-[#1C1917]">
-                Direct Studio Visits &amp; Pickups
-              </h3>
-
-              <p className="text-xs sm:text-sm text-[#78716C] leading-relaxed">
-                Can&apos;t wait for an expo? You are always welcome to pick up orders directly or consult on custom bridal frames and everlasting bouquets at our studio workspace.
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8C827A]">
-              <span className="text-[#8C827A]">
-                East Coast Road, Adirampattinam
-              </span>
-              <a
-                href="tel:9344013255"
-                className="font-bold text-[#7A1C3B] hover:underline active:scale-95 transition-transform"
-              >
-                Call Studio Desk →
-              </a>
-            </div>
-          </motion.div>
+        {/* Minimal Slider Dots */}
+        <div className="flex items-center justify-center gap-2 pt-1">
+          {EXPO_SLIDES.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => goToIndex(idx)}
+              aria-label={`Show ${slide.badge}`}
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                idx === activeIndex ? 'w-7 bg-[#7A1C3B]' : 'w-2 bg-[#D5CCC3] hover:bg-[#7A1C3B]/50'
+              }`}
+            />
+          ))}
         </div>
       </div>
     </section>
