@@ -536,7 +536,7 @@ div:has(> svg[data-nextjs-indicator]) {
   pointer-events: none !important;
 }
 
-/* A4 3-copy vertical dispatch slip print isolation */
+/* A5 (2 copies / 1 address) & A4 (2 addresses / sheet) zero-gap dispatch slip print isolation */
 @media print {
   body.packing-print-active {
     background: #ffffff !important;
@@ -575,7 +575,7 @@ div:has(> svg[data-nextjs-indicator]) {
     background: #ffffff !important;
   }
 
-  .a4-print-sheet {
+  .print-sheet {
     width: 100% !important;
     max-width: none !important;
     margin: 0 auto !important;
@@ -587,21 +587,23 @@ div:has(> svg[data-nextjs-indicator]) {
     break-after: page;
   }
 
-  .a4-print-sheet[data-orientation="landscape"] {
-    min-height: 194mm !important;
+  .print-sheet[data-sheet-mode="a5_two_copies"] {
+    min-height: 108mm !important;
+    max-height: 132mm !important;
   }
 
-  .a4-print-sheet[data-orientation="portrait"] {
-    min-height: 280mm !important;
+  .print-sheet[data-sheet-mode="a4_two_addresses"] {
+    min-height: 140mm !important;
+    max-height: 186mm !important;
   }
 
-  .a4-print-sheet:last-child {
+  .print-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
 
   .packing-slip-vertical {
-    height: 100% !important;
+    height: auto !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

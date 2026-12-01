@@ -658,6 +658,9 @@
   .mb-12 {
     margin-bottom: calc(var(--spacing) * 12);
   }
+  .-ml-px {
+    margin-left: -1px;
+  }
   .ml-1 {
     margin-left: var(--spacing);
   }
@@ -1360,6 +1363,9 @@
   .justify-start {
     justify-content: flex-start;
   }
+  .gap-0 {
+    gap: 0px;
+  }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -1398,9 +1404,6 @@
   }
   .gap-8 {
     gap: calc(var(--spacing) * 8);
-  }
-  .gap-\[4mm\] {
-    gap: 4mm;
   }
   :where(.space-y-0\.5 > :not(:last-child)) {
     --tw-space-y-reverse: 0;
@@ -2985,6 +2988,9 @@
   .text-\[2\.3rem\] {
     font-size: 2.3rem;
   }
+  .text-\[8\.5px\] {
+    font-size: 8.5px;
+  }
   .text-\[8px\] {
     font-size: 8px;
   }
@@ -2993,6 +2999,9 @@
   }
   .text-\[9px\] {
     font-size: 9px;
+  }
+  .text-\[10\.5px\] {
+    font-size: 10.5px;
   }
   .text-\[10px\] {
     font-size: 10px;
@@ -3005,6 +3014,9 @@
   }
   .text-\[12\.5px\] {
     font-size: 12.5px;
+  }
+  .text-\[12px\] {
+    font-size: 12px;
   }
   .text-\[13\.5px\] {
     font-size: 13.5px;
@@ -5372,7 +5384,7 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     margin: 0 !important;
     background: #ffffff !important;
   }
-  .a4-print-sheet {
+  .print-sheet {
     width: 100% !important;
     max-width: none !important;
     margin: 0 auto !important;
@@ -5383,18 +5395,20 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
     page-break-after: always;
     break-after: page;
   }
-  .a4-print-sheet[data-orientation="landscape"] {
-    min-height: 194mm !important;
+  .print-sheet[data-sheet-mode="a5_two_copies"] {
+    min-height: 108mm !important;
+    max-height: 132mm !important;
   }
-  .a4-print-sheet[data-orientation="portrait"] {
-    min-height: 280mm !important;
+  .print-sheet[data-sheet-mode="a4_two_addresses"] {
+    min-height: 140mm !important;
+    max-height: 186mm !important;
   }
-  .a4-print-sheet:last-child {
+  .print-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
   }
   .packing-slip-vertical {
-    height: 100% !important;
+    height: auto !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
