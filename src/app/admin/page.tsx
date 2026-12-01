@@ -32,7 +32,6 @@ import {
   AiMessage,
   Expense,
   ExpenseCategory,
-  PriceType,
   OrderStatusHistory,
   SalesSummary,
   ProfitSummary,
@@ -238,7 +237,7 @@ export default function AdminDashboard() {
   const [newProductSubcat, setNewProductSubcat] = useState('');
   const [newProductStock, setNewProductStock] = useState<number | ''>(20);
   const [newProductPrice, setNewProductPrice] = useState<number | ''>(249);
-  const [newProductPriceType, setNewProductPriceType] = useState<PriceType>('fixed');
+  const [newProductOriginalPrice, setNewProductOriginalPrice] = useState<number | ''>('');
   const [newProductDesc, setNewProductDesc] = useState('');
   const [newProductCustomNotesEnabled, setNewProductCustomNotesEnabled] = useState(false);
   const [newProductBadge, setNewProductBadge] = useState('New');
@@ -254,7 +253,7 @@ export default function AdminDashboard() {
   const [editProductSubcat, setEditProductSubcat] = useState('');
   const [editProductStock, setEditProductStock] = useState<number | ''>(20);
   const [editProductPrice, setEditProductPrice] = useState<number | ''>(249);
-  const [editProductPriceType, setEditProductPriceType] = useState<PriceType>('fixed');
+  const [editProductOriginalPrice, setEditProductOriginalPrice] = useState<number | ''>('');
   const [editProductDesc, setEditProductDesc] = useState('');
   const [editProductCustomNotesEnabled, setEditProductCustomNotesEnabled] = useState(false);
   const [editProductBadge, setEditProductBadge] = useState('');
@@ -512,7 +511,11 @@ export default function AdminDashboard() {
     try {
       const catObj = realms.find((r) => r.id === newProductRealm);
       const stock = Math.max(0, Number(newProductStock) || 0);
-      const parsedPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
+      const parsedSellingPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
+      const parsedActualPrice =
+        newProductOriginalPrice !== '' && Number(newProductOriginalPrice) > 0
+          ? Number(newProductOriginalPrice)
+          : undefined;
       await db.addProduct({
         name: newProductName.trim(),
         categoryId: newProductRealm,
@@ -522,10 +525,9 @@ export default function AdminDashboard() {
         subcategoryId: newProductSubcat || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
-        priceType: newProductPriceType,
-        price: newProductPriceType !== 'on_request' ? parsedPrice : undefined,
-        priceFrom: newProductPriceType === 'from' ? parsedPrice : undefined,
-        from: newProductPriceType === 'from' ? true : undefined,
+        priceType: parsedSellingPrice ? 'fixed' : 'on_request',
+        price: parsedSellingPrice,
+        originalPrice: parsedActualPrice,
         shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
         description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
         isPersonalised: newProductCustomNotesEnabled,
@@ -543,7 +545,7 @@ export default function AdminDashboard() {
       setNewProductSubcat('');
       setNewProductStock(20);
       setNewProductPrice(249);
-      setNewProductPriceType('fixed');
+      setNewProductOriginalPrice('');
       setNewProductBadge('New');
       setNewProductImage('');
       setNewProductBouquetEnabled(false);
@@ -559,8 +561,8 @@ export default function AdminDashboard() {
     setEditProductCategory(p.categoryId || p.realmId || (realms[0]?.id ?? 'bouquets'));
     setEditProductSubcat(p.subcategoryId || '');
     setEditProductStock(p.stockQuantity ?? (p.inStock ? 15 : 0));
-    setEditProductPriceType(p.priceType || (p.priceFrom ? 'from' : p.price ? 'fixed' : 'on_request'));
     setEditProductPrice(p.price ?? p.priceFrom ?? '');
+    setEditProductOriginalPrice(p.originalPrice ?? '');
     setEditProductDesc(p.shortDescription || p.description || '');
     setEditProductCustomNotesEnabled(Boolean(p.isPersonalised));
     setEditProductBadge(p.badge || '');
@@ -576,7 +578,11 @@ export default function AdminDashboard() {
     try {
       const catObj = realms.find((r) => r.id === editProductCategory);
       const stock = Math.max(0, Number(editProductStock) || 0);
-      const parsedPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
+      const parsedSellingPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
+      const parsedActualPrice =
+        editProductOriginalPrice !== '' && Number(editProductOriginalPrice) > 0
+          ? Number(editProductOriginalPrice)
+          : 0;
       await db.updateProduct(editingProduct.id, {
         name: editProductName.trim(),
         categoryId: editProductCategory,
@@ -586,10 +592,9 @@ export default function AdminDashboard() {
         subcategoryId: editProductSubcat || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
-        priceType: editProductPriceType,
-        price: editProductPriceType !== 'on_request' ? parsedPrice : undefined,
-        priceFrom: editProductPriceType === 'from' ? parsedPrice : undefined,
-        from: editProductPriceType === 'from' ? true : undefined,
+        priceType: parsedSellingPrice ? 'fixed' : 'on_request',
+        price: parsedSellingPrice,
+        originalPrice: parsedActualPrice,
         shortDescription: editProductDesc.trim(),
         description: editProductDesc.trim(),
         isPersonalised: editProductCustomNotesEnabled,
@@ -5092,16 +5097,15 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Pricing Mode:</label>
-                  <select
-                    value={newProductPriceType}
-                    onChange={(e) => setNewProductPriceType(e.target.value as PriceType)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
-                  >
-                    <option value="fixed">Fixed Price (₹)</option>
-                    <option value="from">Starting From (From ₹X)</option>
-                    <option value="on_request">Price on Request (Ask us 💌)</option>
-                  </select>
+                  <label className="block font-semibold text-[#1c1917]">Actual Price (₹):</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={newProductOriginalPrice}
+                    onChange={(e) => setNewProductOriginalPrice(e.target.value ? Number(e.target.value) : '')}
+                    placeholder="e.g. 399"
+                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                  />
                 </div>
 
                 <div className="space-y-1">
@@ -5116,18 +5120,17 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {newProductPriceType !== 'on_request' && (
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Price Amount (₹):</label>
-                  <input
-                    type="number"
-                    value={newProductPrice}
-                    onChange={(e) => setNewProductPrice(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
-                    placeholder="249"
-                  />
-                </div>
-              )}
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Selling Price (₹):</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newProductPrice}
+                  onChange={(e) => setNewProductPrice(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                  placeholder="249"
+                />
+              </div>
 
               <div className="space-y-1">
                 <label className="block font-semibold text-[#1c1917]">Description:</label>
@@ -5326,16 +5329,15 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Pricing Mode:</label>
-                  <select
-                    value={editProductPriceType}
-                    onChange={(e) => setEditProductPriceType(e.target.value as PriceType)}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
-                  >
-                    <option value="fixed">Fixed Price (₹)</option>
-                    <option value="from">Starting From (From ₹X)</option>
-                    <option value="on_request">Price on Request (Ask us 💌)</option>
-                  </select>
+                  <label className="block font-semibold text-[#1c1917]">Actual Price (₹):</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={editProductOriginalPrice}
+                    onChange={(e) => setEditProductOriginalPrice(e.target.value ? Number(e.target.value) : '')}
+                    placeholder="e.g. 399"
+                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                  />
                 </div>
 
                 <div className="space-y-1">
@@ -5350,17 +5352,16 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
-              {editProductPriceType !== 'on_request' && (
-                <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Price Amount (₹):</label>
-                  <input
-                    type="number"
-                    value={editProductPrice}
-                    onChange={(e) => setEditProductPrice(e.target.value ? Number(e.target.value) : '')}
-                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
-                  />
-                </div>
-              )}
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Selling Price (₹):</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editProductPrice}
+                  onChange={(e) => setEditProductPrice(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                />
+              </div>
 
               <div className="space-y-1">
                 <label className="block font-semibold text-[#1c1917]">Description:</label>

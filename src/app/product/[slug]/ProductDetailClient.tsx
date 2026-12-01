@@ -384,10 +384,15 @@ export default function ProductDetailClient({
           </div>
 
           {/* Product Price */}
-          <div className="pt-0.5">
+          <div className="pt-0.5 flex items-baseline gap-2.5">
             <span className="font-display font-bold text-2xl sm:text-3xl text-[#7A1C3B] tabular-nums tracking-tight">
               {priceDisplay}
             </span>
+            {product.originalPrice && effectivePrice != null && product.originalPrice > effectivePrice && (
+              <span className="font-body text-sm sm:text-base text-[#8C827A] line-through tabular-nums">
+                ₹{product.originalPrice.toLocaleString('en-IN')}
+              </span>
+            )}
           </div>
 
           {/* Variant Option Pills (Matching Reference Image Pill Layout) */}
