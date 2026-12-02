@@ -613,10 +613,34 @@ export const INITIAL_CUSTOMIZATION_OPTIONS: CustomizationOption[] = [
   { id: 'hmp-rb-emr', typeId: 'hamper', groupName: 'ribbon_color', name: 'Emerald Forest Green', priceModifier: 0, stock: 70, isActive: true },
 ];
 
+export const LEGACY_FESTIVAL_BANNER_TEXT =
+  '🌸 Wedding & Surprise Season Orders are OPEN! Express handcrafted dispatch in 48 hours.';
+
+export const DEFAULT_UPCOMING_EXPO_BANNER_TEXT =
+  '✨ Upcoming Expo: Adirai Handcraft & Boutique Fair · Adirampattinam, Tamil Nadu — Tap for stall details →';
+
+/**
+ * Upgrade the legacy seasonal default text to short Upcoming Expo details while
+ * preserving any custom text edited in Admin -> Storefront Banner.
+ */
+export function normalizeFestivalBanner(
+  banner?: SiteSettings['festivalBanner'] | null
+): SiteSettings['festivalBanner'] {
+  const rawText = (banner?.text ?? '').trim();
+  const text =
+    !rawText || rawText === LEGACY_FESTIVAL_BANNER_TEXT
+      ? DEFAULT_UPCOMING_EXPO_BANNER_TEXT
+      : rawText;
+  return {
+    enabled: banner?.enabled ?? true,
+    text,
+  };
+}
+
 export const INITIAL_SETTINGS: SiteSettings = {
   festivalBanner: {
     enabled: true,
-    text: '🌸 Wedding & Surprise Season Orders are OPEN! Express handcrafted dispatch in 48 hours.',
+    text: DEFAULT_UPCOMING_EXPO_BANNER_TEXT,
   },
   deliveryFeeRules: {
     freeDeliveryThreshold: 899,

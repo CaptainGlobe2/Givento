@@ -40,6 +40,7 @@ import {
   INITIAL_CUSTOMIZATION_OPTIONS,
   INITIAL_SETTINGS,
   INITIAL_USERS,
+  normalizeFestivalBanner,
   getAvailableStock,
   mapRowToProduct,
   mapProductToRow,
@@ -153,7 +154,13 @@ function readSnapshotFromDisk(): StoreSnapshot | null {
       statusHistory: Array.isArray(parsed.statusHistory) ? parsed.statusHistory : defaults.statusHistory,
       customizationTypes: Array.isArray(parsed.customizationTypes) && parsed.customizationTypes.length > 0 ? parsed.customizationTypes : defaults.customizationTypes,
       customizationOptions: Array.isArray(parsed.customizationOptions) && parsed.customizationOptions.length > 0 ? parsed.customizationOptions : defaults.customizationOptions,
-      settings: parsed.settings ? { ...defaults.settings, ...parsed.settings } : defaults.settings,
+      settings: parsed.settings
+        ? {
+            ...defaults.settings,
+            ...parsed.settings,
+            festivalBanner: normalizeFestivalBanner(parsed.settings.festivalBanner),
+          }
+        : defaults.settings,
       users: Array.isArray(parsed.users) ? parsed.users : defaults.users,
     };
     cachedSnapshot = merged;
@@ -404,9 +411,11 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       }));
     }
     if (!settingsRes.error && settingsRes.data?.value && typeof settingsRes.data.value === 'object') {
+      const remoteSettings = settingsRes.data.value as Partial<SiteSettings>;
       snap.settings = {
         ...snap.settings,
-        ...(settingsRes.data.value as Partial<SiteSettings>),
+        ...remoteSettings,
+        festivalBanner: normalizeFestivalBanner(remoteSettings.festivalBanner ?? snap.settings.festivalBanner),
       };
     }
     const catDefaults = snap.settings.customStudioConfig;

@@ -1194,6 +1194,9 @@
   .border-collapse {
     border-collapse: collapse;
   }
+  .origin-center {
+    transform-origin: center;
+  }
   .origin-top-right {
     transform-origin: 100% 0;
   }
@@ -2326,6 +2329,12 @@
       background-color: color-mix(in oklab, var(--color-black) 40%, transparent);
     }
   }
+  .bg-black\/45 {
+    background-color: color-mix(in srgb, #000 45%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-black) 45%, transparent);
+    }
+  }
   .bg-black\/50 {
     background-color: color-mix(in srgb, #000 50%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -2355,6 +2364,9 @@
   }
   .bg-blue-600 {
     background-color: var(--color-blue-600);
+  }
+  .bg-current {
+    background-color: currentcolor;
   }
   .bg-emerald-50 {
     background-color: var(--color-emerald-50);
@@ -3310,6 +3322,9 @@
   }
   .text-\[\#DFC4CE\] {
     color: #DFC4CE;
+  }
+  .text-\[\#E5B842\] {
+    color: #E5B842;
   }
   .text-\[\#E5C9D3\]\/80 {
     color: color-mix(in oklab, #E5C9D3 80%, transparent);
@@ -5412,6 +5427,23 @@ input:focus-visible, textarea:focus-visible {
 }
 .animate-page-enter {
   animation: giventoPageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes giventoMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.givento-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: giventoMarquee 22s linear infinite;
+}
+.givento-marquee-container:hover .givento-marquee-track, .givento-marquee-container:focus-within .givento-marquee-track {
+  animation-play-state: paused;
 }
 @keyframes giventoAnimateIn {
   from {

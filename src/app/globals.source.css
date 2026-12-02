@@ -466,6 +466,28 @@ input:focus-visible, textarea:focus-visible {
   animation: giventoPageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Smooth continuous ticker marquee for top Upcoming Expo announcement bar */
+@keyframes giventoMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.givento-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: giventoMarquee 22s linear infinite;
+}
+
+.givento-marquee-container:hover .givento-marquee-track,
+.givento-marquee-container:focus-within .givento-marquee-track {
+  animation-play-state: paused;
+}
+
 /* Lightweight replacements for animate-in utilities across mobile drawers & modals */
 @keyframes giventoAnimateIn {
   from {
