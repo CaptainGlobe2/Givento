@@ -24,7 +24,7 @@ import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
 import { Category } from '../types';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
-import { db } from '../lib/database';
+import { db, subscribeStoreUpdates } from '../lib/database';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
 
@@ -49,7 +49,6 @@ export default function Navbar({
   initialCategories,
   initialFestivalBanner = null,
 }: NavbarProps) {
-  void initialFestivalBanner;
   void selectedGroup;
   void onSelectGroup;
   const { user } = useAuth();
@@ -67,6 +66,9 @@ export default function Navbar({
   const [categories, setCategories] = useState<Category[]>(
     initialCategories && initialCategories.length > 0 ? initialCategories : DEFAULT_CATEGORIES
   );
+  const [festivalBanner, setFestivalBanner] = useState<{ enabled: boolean; text: string } | null>(
+    initialFestivalBanner
+  );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -77,13 +79,22 @@ export default function Navbar({
 
   useEffect(() => {
     let active = true;
-    db.getCategories().then((cats) => {
-      if (active && cats && cats.length > 0) {
-        setCategories(cats);
-      }
-    });
+    const syncNavbarData = () => {
+      Promise.all([db.getCategories(), db.getSettings()]).then(([cats, settings]) => {
+        if (!active) return;
+        if (cats && cats.length > 0) {
+          setCategories(cats);
+        }
+        if (settings?.festivalBanner) {
+          setFestivalBanner(settings.festivalBanner);
+        }
+      });
+    };
+    syncNavbarData();
+    const unsub = subscribeStoreUpdates(syncNavbarData, { pollMs: 10000 });
     return () => {
       active = false;
+      unsub();
     };
   }, []);
 
@@ -117,6 +128,11 @@ export default function Navbar({
 
   return (
     <>
+      {festivalBanner?.enabled && festivalBanner.text && isHomePage && (
+        <div className="bg-[#5A1230] text-[#FAF7F2] text-[11px] sm:text-xs font-medium text-center py-1.5 px-4 border-b border-[#7A1C3B]/60">
+          {festivalBanner.text}
+        </div>
+      )}
       {/* 2. Main Header: Signature Givento Boutique Wine Header */}
       <header className="sticky top-0 z-30 bg-[#7A1C3B] text-white border-b border-[#5E132C] shadow-sm transition-all">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-2 sm:py-2.5">
