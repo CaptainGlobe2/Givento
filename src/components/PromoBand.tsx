@@ -1,5 +1,6 @@
+'use client';
+
 import React from 'react';
-import Link from 'next/link';
 
 export default function PromoBand() {
   return (
@@ -13,12 +14,17 @@ export default function PromoBand() {
             Choose a wrapping sheet, add chocolates, photos, bracelets or chains, and watch the price update as you build.
           </p>
         </div>
-        <Link
-          href="#builder"
-          className="btn-boutique flex-shrink-0"
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent('givento:open-custom', { detail: { module: 'bouquet' } })
+            )
+          }
+          className="btn-boutique flex-shrink-0 cursor-pointer"
         >
           Start building
-        </Link>
+        </button>
       </div>
     </div>
   );
