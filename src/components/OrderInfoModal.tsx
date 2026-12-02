@@ -19,7 +19,8 @@ import {
   AlertCircle,
   Lock,
 } from 'lucide-react';
-import { AdminOrder, notifyStoreUpdated } from '../lib/database';
+import { AdminOrder, db, notifyStoreUpdated } from '../lib/database';
+import { type ShippingRule } from '../types';
 import { type CheckoutItemInput } from '../lib/storeTypes';
 import { loadRazorpayCheckoutScript } from '../lib/razorpayClient';
 import { useAuth } from '../context/AuthContext';
@@ -39,6 +40,8 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   totalAmount: number;
+  subtotalAmount?: number;
+  discountAmount?: number;
   checkoutContext: {
     giftWrap: boolean;
     giftNote: string;
@@ -52,6 +55,8 @@ export default function OrderInfoModal({
   isOpen,
   onClose,
   totalAmount,
+  subtotalAmount,
+  discountAmount = 0,
   checkoutContext,
   onOrderConfirmed,
 }: Props) {
@@ -66,6 +71,11 @@ export default function OrderInfoModal({
     pincode: '',
     instructions: '',
   });
+  const [shippingRules, setShippingRules] = useState<ShippingRule[]>([]);
+  const [shippingRegion, setShippingRegion] = useState<string>('tamil_nadu');
+  const [enableGiftWrap, setEnableGiftWrap] = useState<boolean>(checkoutContext.giftWrap);
+  const [cardMessage, setCardMessage] = useState<string>(checkoutContext.giftNote || '');
+  const [paymentMode, setPaymentMode] = useState<'test' | 'live' | undefined>(undefined);
   const [errors, setErrors] = useState<Partial<OrderInfoData>>({});
   const [paymentError, setPaymentError] = useState('');
   const [statusLabel, setStatusLabel] = useState('');
@@ -73,6 +83,32 @@ export default function OrderInfoModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<AdminOrder | null>(null);
   const [paymentId, setPaymentId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    db.getShippingRules()
+      .then((rules) => {
+        if (Array.isArray(rules) && rules.length > 0) {
+          setShippingRules(rules.filter((r) => r.isActive));
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
+
+  const effectiveSubtotal = subtotalAmount ?? totalAmount;
+  const activeRule = shippingRules.find((r) => r.region === shippingRegion);
+  const computedDeliveryFee = !activeRule
+    ? 0
+    : shippingRegion === 'pickup' ||
+        activeRule.baseCharge === 0 ||
+        (activeRule.freeThreshold > 0 && effectiveSubtotal >= activeRule.freeThreshold)
+      ? 0
+      : activeRule.baseCharge;
+  const computedGiftWrapFee = enableGiftWrap ? 49 : 0;
+  const computedPayable =
+    shippingRules.length > 0
+      ? Math.max(0, effectiveSubtotal - discountAmount + computedDeliveryFee + computedGiftWrapFee)
+      : totalAmount + computedGiftWrapFee;
 
   // Auto-prefill customer details from logged-in account when modal opens
   useEffect(() => {
@@ -87,15 +123,17 @@ export default function OrderInfoModal({
     });
   }, [isOpen, user, displayName, customerPhone, customerEmail]);
 
-  const validate = (): boolean => {
+    const validate = (): boolean => {
     const e: Partial<OrderInfoData> = {};
     if (!form.name.trim()) e.name = 'Your name is required';
     if (!form.phone.trim() || !/^[6-9]\d{9}$/.test(form.phone.trim()))
       e.phone = 'Enter a valid 10-digit Indian mobile number';
-    if (!form.address.trim()) e.address = 'Delivery address is required';
-    if (!form.city.trim()) e.city = 'City is required';
-    if (!form.pincode.trim() || !/^\d{6}$/.test(form.pincode.trim()))
-      e.pincode = 'Enter a valid 6-digit pincode';
+    if (shippingRegion !== 'pickup') {
+      if (!form.address.trim()) e.address = 'Delivery address is required';
+      if (!form.city.trim()) e.city = 'City is required';
+      if (!form.pincode.trim() || !/^\d{6}$/.test(form.pincode.trim()))
+        e.pincode = 'Enter a valid 6-digit pincode';
+    }
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -120,9 +158,12 @@ export default function OrderInfoModal({
       name: form.name.trim(),
       phone: form.phone.trim(),
       email: form.email.trim() || undefined,
-      address: form.address.trim(),
-      city: form.city.trim(),
-      pincode: form.pincode.trim(),
+      address:
+        shippingRegion === 'pickup'
+          ? 'Local Studio Pickup / Adirampattinam'
+          : form.address.trim(),
+      city: shippingRegion === 'pickup' ? 'Adirampattinam' : form.city.trim(),
+      pincode: shippingRegion === 'pickup' ? '614701' : form.pincode.trim(),
     };
     const itemsPayload = buildOrderItemsPayload();
 
@@ -132,7 +173,9 @@ export default function OrderInfoModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer: customerPayload,
-          giftWrap: checkoutContext.giftWrap,
+          shippingRegion,
+          deliveryMode: activeRule?.name,
+          giftWrap: enableGiftWrap,
           couponCode: checkoutContext.couponCode,
           items: itemsPayload,
           receipt: `gvn_${Date.now()}`,
@@ -146,6 +189,7 @@ export default function OrderInfoModal({
         amount?: number;
         currency?: string;
         keyId?: string;
+        mode?: 'test' | 'live';
         pricing?: {
           total: number;
           deliveryFee: number;
@@ -162,6 +206,10 @@ export default function OrderInfoModal({
         return;
       }
 
+      if (rzpOrderData.mode) {
+        setPaymentMode(rzpOrderData.mode);
+      }
+
       const sdkLoaded = await loadRazorpayCheckoutScript();
       if (!sdkLoaded || !window.Razorpay) {
         setPaymentError('Unable to load Razorpay payment window. Check your connection and retry.');
@@ -174,10 +222,13 @@ export default function OrderInfoModal({
 
       const rzp = new window.Razorpay({
         key: rzpOrderData.keyId,
-        amount: rzpOrderData.amount || Math.round(totalAmount * 100),
+        amount: rzpOrderData.amount || Math.round(computedPayable * 100),
         currency: rzpOrderData.currency || 'INR',
         name: 'Givento.in',
-        description: 'Handcrafted Gifts & Keepsakes',
+        description:
+          rzpOrderData.mode === 'test'
+            ? 'Handcrafted Gifts & Keepsakes (Test Mode)'
+            : 'Handcrafted Gifts & Keepsakes',
         order_id: rzpOrderData.orderId,
         prefill: {
           name: customerPayload.name,
@@ -187,6 +238,7 @@ export default function OrderInfoModal({
         notes: {
           city: customerPayload.city,
           pincode: customerPayload.pincode,
+          shippingRegion,
         },
         theme: {
           color: '#7A1C3B',
@@ -206,8 +258,10 @@ export default function OrderInfoModal({
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 customer: customerPayload,
-                giftWrap: checkoutContext.giftWrap,
-                giftNote: checkoutContext.giftNote,
+                shippingRegion,
+                deliveryMode: activeRule?.name,
+                giftWrap: enableGiftWrap,
+                giftNote: cardMessage.trim(),
                 couponCode: checkoutContext.couponCode,
                 channel: 'website',
                 paymentMethod: 'razorpay',
@@ -221,6 +275,7 @@ export default function OrderInfoModal({
               error?: string;
               order?: AdminOrder;
               razorpayPaymentId?: string;
+              paymentMode?: 'test' | 'live';
             };
 
             if (!createRes.ok || !createData.success || !createData.order) {
@@ -234,6 +289,7 @@ export default function OrderInfoModal({
             }
 
             setPaymentId(createData.razorpayPaymentId || rzpResponse.razorpay_payment_id);
+            if (createData.paymentMode) setPaymentMode(createData.paymentMode);
             setCreatedOrder(createData.order);
             notifyStoreUpdated('all');
             onOrderConfirmed(createData.order);
@@ -321,7 +377,9 @@ export default function OrderInfoModal({
                 </div>
                 <div>
                   <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-wider mb-2 border border-emerald-200">
-                    Paid Online via Razorpay
+                    {paymentMode === 'test'
+                      ? 'Paid Online via Razorpay · Test Mode'
+                      : 'Paid Online via Razorpay'}
                   </span>
                   <h3 className="font-display font-normal text-2xl text-[#1C1917] mb-1">
                     Thank You, {form.name.trim()}!
@@ -381,13 +439,15 @@ export default function OrderInfoModal({
                   <div className="flex justify-between items-center pb-2 border-b border-[#EFE8E1]">
                     <span className="text-[#8C827A] font-medium">Total Paid:</span>
                     <span className="font-mono font-bold text-emerald-700">
-                      ₹{(createdOrder?.total ?? totalAmount).toLocaleString('en-IN')}
+                      ₹{(createdOrder?.total ?? computedPayable).toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="flex justify-between items-start">
                     <span className="text-[#8C827A] font-medium">Delivery Address:</span>
                     <span className="font-medium text-[#1C1917] text-right max-w-[200px]">
-                      {form.address.trim()}, {form.city.trim()} - {form.pincode.trim()}
+                      {createdOrder
+                        ? `${createdOrder.address}, ${createdOrder.city} - ${createdOrder.pincode}`
+                        : `${form.address.trim()}, ${form.city.trim()} - ${form.pincode.trim()}`}
                     </span>
                   </div>
                 </div>
@@ -528,62 +588,114 @@ export default function OrderInfoModal({
                   </div>
                 </div>
 
-                {/* Address */}
-                <div className="space-y-1">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
-                    <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                    Delivery Address <span className="text-[#B3261E]">*</span>
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.address}
-                    onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                    placeholder="House / Flat No., Street, Landmark"
-                    className={`w-full px-3.5 py-2 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition resize-none ${
-                      errors.address ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
-                    }`}
-                  />
-                  {errors.address && <p className="text-[11px] text-[#B3261E]">{errors.address}</p>}
-                </div>
+                {/* Delivery Region Selector */}
+                {shippingRules.length > 0 && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-[#1C1917] block">
+                      Delivery Zone / Fulfillment <span className="text-[#B3261E]">*</span>
+                    </label>
+                    <select
+                      value={shippingRegion}
+                      onChange={(e) => setShippingRegion(e.target.value)}
+                      className="w-full px-3 py-2.5 bg-[#FAF7F2]/60 focus:bg-white border border-[#EFE8E1] rounded-xl text-xs sm:text-sm text-[#1C1917] focus:outline-none focus:border-[#7A1C3B]"
+                    >
+                      {shippingRules.map((rule) => {
+                        const isFree =
+                          rule.region === 'pickup' ||
+                          rule.baseCharge === 0 ||
+                          (rule.freeThreshold > 0 && effectiveSubtotal >= rule.freeThreshold);
+                        return (
+                          <option key={rule.id} value={rule.region}>
+                            {rule.name} ({isFree ? 'FREE' : `₹${rule.baseCharge}`}) · {rule.estimatedDays}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                )}
 
-                {/* City + Pincode */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
-                      <Building2 className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                      City / State <span className="text-[#B3261E]">*</span>
-                    </label>
+                {/* Address */}
+                {shippingRegion !== 'pickup' && (
+                  <>
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
+                        <MapPin className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                        Delivery Address <span className="text-[#B3261E]">*</span>
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={form.address}
+                        onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+                        placeholder="House / Flat No., Street, Landmark"
+                        className={`w-full px-3.5 py-2 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition resize-none ${
+                          errors.address ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
+                        }`}
+                      />
+                      {errors.address && <p className="text-[11px] text-[#B3261E]">{errors.address}</p>}
+                    </div>
+
+                    {/* City + Pincode */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
+                          <Building2 className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                          City / State <span className="text-[#B3261E]">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={form.city}
+                          onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
+                          placeholder="e.g. Chennai, Tamil Nadu"
+                          className={`w-full px-3.5 py-2.5 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition ${
+                            errors.city ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
+                          }`}
+                        />
+                        {errors.city && <p className="text-[11px] text-[#B3261E]">{errors.city}</p>}
+                      </div>
+                      <div className="space-y-1">
+                        <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
+                          <Hash className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                          Pincode <span className="text-[#B3261E]">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={form.pincode}
+                          onChange={(e) =>
+                            setForm((p) => ({ ...p, pincode: e.target.value.replace(/\D/g, '') }))
+                          }
+                          placeholder="600001"
+                          className={`w-full px-3.5 py-2.5 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition ${
+                            errors.pincode ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
+                          }`}
+                        />
+                        {errors.pincode && <p className="text-[11px] text-[#B3261E]">{errors.pincode}</p>}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* Gift Wrap & Card Message */}
+                <div className="p-3 bg-[#FAF7F2] border border-[#EFE8E1] rounded-2xl space-y-2 text-xs">
+                  <label className="flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="font-semibold text-[#1C1917]">
+                      🎁 Add Boutique Gift Wrapping (+₹49)
+                    </span>
                     <input
-                      type="text"
-                      value={form.city}
-                      onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))}
-                      placeholder="e.g. Chennai, Tamil Nadu"
-                      className={`w-full px-3.5 py-2.5 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition ${
-                        errors.city ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
-                      }`}
+                      type="checkbox"
+                      checked={enableGiftWrap}
+                      onChange={(e) => setEnableGiftWrap(e.target.checked)}
+                      className="w-4 h-4 accent-[#7A1C3B] cursor-pointer"
                     />
-                    {errors.city && <p className="text-[11px] text-[#B3261E]">{errors.city}</p>}
-                  </div>
-                  <div className="space-y-1">
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-[#1C1917]">
-                      <Hash className="w-3.5 h-3.5 text-[#7A1C3B]" />
-                      Pincode <span className="text-[#B3261E]">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      value={form.pincode}
-                      onChange={(e) =>
-                        setForm((p) => ({ ...p, pincode: e.target.value.replace(/\D/g, '') }))
-                      }
-                      placeholder="600001"
-                      className={`w-full px-3.5 py-2.5 bg-[#FAF7F2]/60 focus:bg-white border rounded-xl text-xs sm:text-sm text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none transition ${
-                        errors.pincode ? 'border-[#B3261E]' : 'border-[#EFE8E1] focus:border-[#7A1C3B]'
-                      }`}
-                    />
-                    {errors.pincode && <p className="text-[11px] text-[#B3261E]">{errors.pincode}</p>}
-                  </div>
+                  </label>
+                  <input
+                    type="text"
+                    value={cardMessage}
+                    onChange={(e) => setCardMessage(e.target.value)}
+                    placeholder="Optional handwritten gift card note..."
+                    className="w-full px-3 py-2 bg-white border border-[#EFE8E1] rounded-xl text-xs text-[#1C1917] placeholder:text-[#A89F91] focus:outline-none focus:border-[#7A1C3B]"
+                  />
                 </div>
 
                 {/* Special Instructions */}
@@ -617,7 +729,7 @@ export default function OrderInfoModal({
                   <span>
                     {isSubmitting
                       ? 'Opening Razorpay...'
-                      : `Pay ₹${totalAmount.toLocaleString('en-IN')} with Razorpay`}
+                      : `Pay ₹${computedPayable.toLocaleString('en-IN')} with Razorpay`}
                   </span>
                 </ParticleButton>
 

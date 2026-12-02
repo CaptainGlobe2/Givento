@@ -5,6 +5,10 @@ import {
   type CheckoutCustomerInput,
   type CheckoutItemInput,
 } from '../../../../lib/checkoutPricing';
+import {
+  extractRazorpayErrorMessage,
+  getRazorpayServerStatus,
+} from '../../../../lib/razorpayMetadata';
 
 export async function POST(request: Request) {
   try {
@@ -87,16 +91,12 @@ export async function POST(request: Request) {
         ? (body.notes as Record<string, string>)
         : {};
 
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    const rzpStatus = getRazorpayServerStatus();
+    const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
 
-    if (
-      !keyId ||
-      !keySecret ||
-      keyId.includes('yourkey') ||
-      keySecret.includes('your_secret')
-    ) {
+    if (!rzpStatus.hasKeyId || !rzpStatus.hasSecret) {
       if (
+        !rzpStatus.hasKeyId &&
         process.env.NODE_ENV === 'development' &&
         process.env.ALLOW_DEV_MOCK_RAZORPAY === 'true'
       ) {
@@ -107,23 +107,30 @@ export async function POST(request: Request) {
           amount: Math.round(payableAmount * 100),
           currency: 'INR',
           keyId: 'rzp_test_simulated',
+          mode: 'test',
           isMock: true,
           pricing: pricingSummary,
         });
       }
 
+      if (rzpStatus.hasKeyId && !rzpStatus.hasSecret) {
+        console.warn('[Razorpay] Key ID is set, but RAZORPAY_KEY_SECRET is missing or placeholder.');
+      }
+
+      const message =
+        'Online payment is temporarily unavailable while payment gateway configuration is being completed. Please contact studio support.';
+
       return NextResponse.json(
         {
           success: false,
-          error:
-            'Razorpay keys are not configured yet on this server. Add live/test NEXT_PUBLIC_RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to process online payments.',
+          error: message,
         },
         { status: 503 }
       );
     }
 
     const razorpay = new Razorpay({
-      key_id: keyId,
+      key_id: rzpStatus.keyId,
       key_secret: keySecret,
     });
 
@@ -139,12 +146,13 @@ export async function POST(request: Request) {
       orderId: order.id,
       amount: order.amount,
       currency: order.currency,
-      keyId,
+      keyId: rzpStatus.keyId,
+      mode: rzpStatus.mode,
       isMock: false,
       pricing: pricingSummary,
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Failed to create order';
+    const msg = extractRazorpayErrorMessage(error, 'Failed to create Razorpay order');
     return NextResponse.json(
       { success: false, error: msg },
       { status: 500 }

@@ -18,6 +18,7 @@ import {
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
 import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
 import { mergeAssistantConfig } from './assistantDefaults';
+import { formatRazorpayAdminNotes, parseRazorpayAdminNotes } from './razorpayMetadata';
 import {
   AdminOrder,
   Coupon,
@@ -370,37 +371,45 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       }));
     }
     if (!orderRes.error && Array.isArray(orderRes.data) && orderRes.data.length > 0) {
-      snap.orders = orderRes.data.map((r: Record<string, unknown>) => ({
-        id: String(r.id),
-        customerName: String(r.customer_name || 'Customer'),
-        customerPhone: String(r.customer_phone || ''),
-        customerEmail: r.customer_email ? String(r.customer_email) : undefined,
-        address: String(r.address || ''),
-        city: String(r.city || 'Adirampattinam'),
-        state: String(r.state || 'Tamil Nadu'),
-        pincode: String(r.pincode || '614701'),
-        status: String(r.status || 'Pending WhatsApp Confirmation') as AdminOrder['status'],
-        channel: r.channel ? (String(r.channel) as AdminOrder['channel']) : 'website',
-        paymentMethod: String(r.payment_method || 'whatsapp') as AdminOrder['paymentMethod'],
-        paymentStatus: String(r.payment_status || 'Pending') as AdminOrder['paymentStatus'],
-        subtotal: Number(r.subtotal ?? 0),
-        discount: r.discount != null ? Number(r.discount) : 0,
-        giftWrap: !!r.gift_wrap,
-        giftNote: r.gift_note ? String(r.gift_note) : undefined,
-        sendAsGift: !!r.send_as_gift,
-        recipientName: r.recipient_name ? String(r.recipient_name) : undefined,
-        recipientPhone: r.recipient_phone ? String(r.recipient_phone) : undefined,
-        deliveryFee: Number(r.delivery_fee ?? 0),
-        deliveryRule: r.delivery_rule ? String(r.delivery_rule) : undefined,
-        total: Number(r.total ?? r.subtotal ?? 0),
-        items: Array.isArray(r.items) ? (r.items as AdminOrder['items']) : [],
-        trackingNumber: r.tracking_number ? String(r.tracking_number) : undefined,
-        trackingCourier: r.tracking_courier ? String(r.tracking_courier) : undefined,
-        trackingUrl: r.tracking_url ? String(r.tracking_url) : undefined,
-        promiseDate: r.promise_date ? String(r.promise_date) : undefined,
-        adminNotes: r.admin_notes ? String(r.admin_notes) : undefined,
-        createdAt: String(r.created_at || new Date().toISOString()),
-      }));
+      snap.orders = orderRes.data.map((r: Record<string, unknown>) => {
+        const notesStr = r.admin_notes ? String(r.admin_notes) : undefined;
+        const rzpMeta = parseRazorpayAdminNotes(notesStr);
+        return {
+          id: String(r.id),
+          customerName: String(r.customer_name || 'Customer'),
+          customerPhone: String(r.customer_phone || ''),
+          customerEmail: r.customer_email ? String(r.customer_email) : undefined,
+          address: String(r.address || ''),
+          city: String(r.city || 'Adirampattinam'),
+          state: String(r.state || 'Tamil Nadu'),
+          pincode: String(r.pincode || '614701'),
+          status: String(r.status || 'Pending WhatsApp Confirmation') as AdminOrder['status'],
+          channel: r.channel ? (String(r.channel) as AdminOrder['channel']) : 'website',
+          paymentMethod: String(r.payment_method || 'whatsapp') as AdminOrder['paymentMethod'],
+          paymentStatus: String(r.payment_status || 'Pending') as AdminOrder['paymentStatus'],
+          razorpayOrderId: r.razorpay_order_id ? String(r.razorpay_order_id) : rzpMeta.razorpayOrderId,
+          razorpayPaymentId: r.razorpay_payment_id ? String(r.razorpay_payment_id) : rzpMeta.razorpayPaymentId,
+          paymentMode: rzpMeta.paymentMode,
+          razorpayMethod: rzpMeta.razorpayMethod,
+          subtotal: Number(r.subtotal ?? 0),
+          discount: r.discount != null ? Number(r.discount) : 0,
+          giftWrap: !!r.gift_wrap,
+          giftNote: r.gift_note ? String(r.gift_note) : undefined,
+          sendAsGift: !!r.send_as_gift,
+          recipientName: r.recipient_name ? String(r.recipient_name) : undefined,
+          recipientPhone: r.recipient_phone ? String(r.recipient_phone) : undefined,
+          deliveryFee: Number(r.delivery_fee ?? 0),
+          deliveryRule: r.delivery_rule ? String(r.delivery_rule) : undefined,
+          total: Number(r.total ?? r.subtotal ?? 0),
+          items: Array.isArray(r.items) ? (r.items as AdminOrder['items']) : [],
+          trackingNumber: r.tracking_number ? String(r.tracking_number) : undefined,
+          trackingCourier: r.tracking_courier ? String(r.tracking_courier) : undefined,
+          trackingUrl: r.tracking_url ? String(r.tracking_url) : undefined,
+          promiseDate: r.promise_date ? String(r.promise_date) : undefined,
+          adminNotes: notesStr,
+          createdAt: String(r.created_at || new Date().toISOString()),
+        };
+      });
     }
     if (!reqRes.error && Array.isArray(reqRes.data) && reqRes.data.length > 0) {
       snap.requests = reqRes.data.map((r: Record<string, unknown>) => ({
@@ -875,6 +884,22 @@ export const serverStore = {
   async createOrder(orderData: Partial<AdminOrder>): Promise<AdminOrder> {
     const snap = await ensureStoreInitialized();
     const id = orderData.id || `GVN-${Math.floor(100000 + Math.random() * 900000)}`;
+    const parsedRzp = parseRazorpayAdminNotes(orderData.adminNotes);
+    const rzpOrderId = orderData.razorpayOrderId || parsedRzp.razorpayOrderId;
+    const rzpPaymentId = orderData.razorpayPaymentId || parsedRzp.razorpayPaymentId;
+    const payMode = orderData.paymentMode || parsedRzp.paymentMode;
+    const rzpMethod = orderData.razorpayMethod || parsedRzp.razorpayMethod;
+    const resolvedNotes =
+      orderData.adminNotes ||
+      (orderData.paymentMethod === 'razorpay' && (rzpOrderId || rzpPaymentId)
+        ? formatRazorpayAdminNotes({
+            razorpayOrderId: rzpOrderId,
+            razorpayPaymentId: rzpPaymentId,
+            paymentMode: payMode || 'test',
+            razorpayMethod: rzpMethod,
+          })
+        : undefined);
+
     const newOrder: AdminOrder = {
       id,
       customerName: orderData.customerName || 'Customer',
@@ -888,6 +913,10 @@ export const serverStore = {
       channel: orderData.channel || 'website',
       paymentMethod: orderData.paymentMethod || 'whatsapp',
       paymentStatus: orderData.paymentStatus || 'Pending',
+      razorpayOrderId: rzpOrderId,
+      razorpayPaymentId: rzpPaymentId,
+      paymentMode: payMode,
+      razorpayMethod: rzpMethod,
       subtotal: orderData.subtotal || 0,
       discount: orderData.discount || 0,
       giftWrap: !!orderData.giftWrap,
@@ -903,7 +932,7 @@ export const serverStore = {
       trackingCourier: orderData.trackingCourier,
       trackingUrl: orderData.trackingUrl,
       promiseDate: orderData.promiseDate,
-      adminNotes: orderData.adminNotes,
+      adminNotes: resolvedNotes,
       createdAt: orderData.createdAt || new Date().toISOString(),
     };
 

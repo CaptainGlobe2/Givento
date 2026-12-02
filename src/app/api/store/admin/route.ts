@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequestAuthenticated } from '../../../../lib/adminAuth';
+import { getRazorpayServerStatus } from '../../../../lib/razorpayMetadata';
 import { serverStore } from '../../../../lib/serverStore';
 
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,7 @@ export async function GET() {
       assistantSummaries: [...(snap.assistantSummaries || [])].sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       ),
+      razorpayStatus: getRazorpayServerStatus(),
       syncStatus: serverStore.getSyncStatus(),
     },
     {

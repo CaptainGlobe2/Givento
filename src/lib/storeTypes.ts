@@ -73,6 +73,10 @@ export interface AdminOrder {
   channel?: OrderChannel;
   paymentMethod: 'whatsapp' | 'cod' | 'razorpay' | 'cash' | 'gpay_direct';
   paymentStatus: OrderPaymentStatus;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  paymentMode?: 'test' | 'live';
+  razorpayMethod?: string;
   subtotal: number;
   discount?: number;
   giftWrap: boolean;

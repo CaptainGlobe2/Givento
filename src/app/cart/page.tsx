@@ -612,6 +612,8 @@ export default function CartPage() {
         isOpen={orderModalOpen}
         onClose={() => setOrderModalOpen(false)}
         totalAmount={finalTotal}
+        subtotalAmount={liveSubtotal}
+        discountAmount={couponDiscount}
         checkoutContext={{
           giftWrap: false,
           giftNote: '',
