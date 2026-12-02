@@ -12,6 +12,7 @@ import ManualOrderModal from '../../components/admin/ManualOrderModal';
 import AdminColorPicker from '../../components/admin/AdminColorPicker';
 import AdminCustomOptionsBuilder from '../../components/admin/AdminCustomOptionsBuilder';
 import AdminExposManager from '../../components/admin/AdminExposManager';
+import AdminMlForecastPanel from '../../components/admin/AdminMlForecastPanel';
 import { ColorSwatchRow } from '../../components/ColorSwatchRow';
 import { getEffectiveProductColors } from '../../lib/colorSwatches';
 import {
@@ -2499,6 +2500,12 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            <AdminMlForecastPanel
+              compact
+              dataKey={`${orders.length}-${products.length}`}
+              onOpenFullForecast={() => setActiveTab('analytics')}
+            />
           </div>
         )}
 
@@ -5106,6 +5113,8 @@ export default function AdminDashboard() {
                 </span>
               </div>
             </div>
+
+            <AdminMlForecastPanel dataKey={`${orders.length}-${products.length}`} />
 
             {/* Top Performers & Omnichannel Performance Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
