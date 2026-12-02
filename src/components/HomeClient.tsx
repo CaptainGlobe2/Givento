@@ -13,6 +13,7 @@ import ExpoSection from './ExpoSection';
 import HomeContactSection from './HomeContactSection';
 import Footer from './Footer';
 import { Category, Product } from '../types';
+import { IS_GIFT_ASSISTANT_LIVE } from '../lib/assistantDefaults';
 
 interface HomeClientProps {
   initialProducts: Product[];
@@ -62,32 +63,34 @@ export default function HomeClient({
         <NewArrivalsSection initialProducts={initialProducts} />
 
         {/* Guided AI Gift Assistant CTA Strip */}
-        <section className="py-6 sm:py-8 bg-[#FAF7F2] border-b border-[#EFE8E1]">
-          <div className="max-w-[1180px] mx-auto px-4 sm:px-6">
-            <div className="bg-[#141110] text-white rounded-3xl p-5 sm:p-7 border border-[#C5A059]/35 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F7D983]">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Interactive Gift &amp; Customisation Consultant</span>
+        {IS_GIFT_ASSISTANT_LIVE && (
+          <section className="py-6 sm:py-8 bg-[#FAF7F2] border-b border-[#EFE8E1]">
+            <div className="max-w-[1180px] mx-auto px-4 sm:px-6">
+              <div className="bg-[#141110] text-white rounded-3xl p-5 sm:p-7 border border-[#C5A059]/35 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F7D983]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Interactive Gift &amp; Customisation Consultant</span>
+                  </div>
+                  <h2 className="font-heading text-xl sm:text-2xl text-white">
+                    Build Custom Bouquets, Hampers &amp; Resin Art Within Your Budget
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#D6D3D1] max-w-xl">
+                    Answer 4 quick questions, customize chocolates, sheets, ribbons, flowers, wish cards &amp; resin keepsakes, and get an instant itemized estimate.
+                  </p>
                 </div>
-                <h2 className="font-heading text-xl sm:text-2xl text-white">
-                  Build Custom Bouquets, Hampers &amp; Resin Art Within Your Budget
-                </h2>
-                <p className="text-xs sm:text-sm text-[#D6D3D1] max-w-xl">
-                  Answer 4 quick questions, customize chocolates, sheets, ribbons, flowers, wish cards &amp; resin keepsakes, and get an instant itemized estimate.
-                </p>
+                <Link
+                  href="/gift-assistant"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#C5A059] hover:bg-[#F7D983] text-[#141110] font-bold text-xs sm:text-sm shrink-0 transition shadow-sm"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Launch AI Gift Assistant</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
-              <Link
-                href="/gift-assistant"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#C5A059] hover:bg-[#F7D983] text-[#141110] font-bold text-xs sm:text-sm shrink-0 transition shadow-sm"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Launch AI Gift Assistant</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         <CustomerReviewsSection />
 
