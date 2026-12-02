@@ -1387,7 +1387,7 @@ export default function AdminDashboard() {
                 </span>
               </div>
               <p className="font-sans text-xs text-[#78716C] hidden sm:block">
-                Centralised boutique management desk
+                Store Management
               </p>
             </div>
           </div>
@@ -1399,7 +1399,7 @@ export default function AdminDashboard() {
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#EFE8E1] bg-white hover:bg-[#FAF7F2] text-xs font-semibold text-[#1C1917] shadow-2xs transition"
             >
               <ExternalLink className="w-3.5 h-3.5 text-[#7A1C3B]" />
-              <span>View Live Store</span>
+              <span>View Store</span>
             </Link>
 
             <button
@@ -1450,7 +1450,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <ClipboardList className="w-4 h-4" />
-              <span>Orders &amp; WhatsApp</span>
+              <span>Orders</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'orders' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1467,7 +1467,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Package className="w-4 h-4" />
-              <span>Products &amp; Crafts</span>
+              <span>Products</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'products' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1495,7 +1495,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Boxes className="w-4 h-4" />
-              <span>Inventory &amp; Stock</span>
+              <span>Inventory</span>
               {products.filter((p) => (p.stockQuantity ?? 10) <= 5).length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">
                   {products.filter((p) => (p.stockQuantity ?? 10) <= 5).length} low
@@ -1511,7 +1511,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Sparkles className="w-4 h-4 text-[#C5A059]" />
-              <span>Custom Studios</span>
+              <span>Custom Studio</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'sheets' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1567,7 +1567,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <ImageIcon className="w-4 h-4" />
-              <span>Website Image Management</span>
+              <span>Website Images</span>
             </button>
 
             <button
@@ -1578,7 +1578,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Profit &amp; Analytics</span>
+              <span>Profit &amp; Reports</span>
             </button>
           </div>
 
@@ -1602,11 +1602,11 @@ export default function AdminDashboard() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading font-normal text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                    Givento Workshop Desk
+                    Store Overview
                   </h1>
                 </div>
                 <p className="font-sans text-xs sm:text-sm text-[#78716C]">
-                  Live studio orders, fulfillment tracking, and inventory control · Adirampattinam
+                  Orders, sales, expenses, and stock at a glance
                 </p>
               </div>
 
@@ -1776,7 +1776,7 @@ export default function AdminDashboard() {
                   </div>
 
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                    COGS Base
+                    Cost Price
                   </span>
                 </div>
 
@@ -1852,7 +1852,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs text-[#8C827A]">
-                  <span>Active Workshop &amp; Delivered</span>
+                  <span>All orders</span>
                   <button
                     type="button"
                     onClick={() => setActiveTab('orders')}
@@ -1893,7 +1893,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs text-[#8C827A]">
-                  <span>Distinct customer phone records</span>
+                  <span>Unique phone numbers</span>
                 </div>
               </div>
 
@@ -2253,7 +2253,7 @@ export default function AdminDashboard() {
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-6 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#F5EFE8] pb-3">
                   <h3 className="font-heading font-normal text-lg text-[#1C1917]">
-                    Top Selling Crafts
+                    Top Products
                   </h3>
                   <button
                     type="button"
@@ -2469,10 +2469,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display font-normal text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                  Central Order Management ({filteredOrders.length} / {orders.length})
+                  Orders ({filteredOrders.length} / {orders.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Single source of truth for orders across Website (WhatsApp checkout), Direct WhatsApp, Instagram DMs, and Expo stalls.
+                  Manage Website, WhatsApp, Instagram, and Expo orders.
                 </p>
               </div>
 
@@ -2554,14 +2554,14 @@ export default function AdminDashboard() {
               </div>
 
               <div className="bg-[#FAF7F2] border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Pending WhatsApp</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Pending</span>
                 <div className="font-display text-2xl font-bold text-amber-900 mt-1 tabular-nums">
                   {orders.filter((o) => o.status === 'Pending WhatsApp Confirmation').length}
                 </div>
               </div>
 
               <div className="bg-[#FAF7F2] border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A1C3B]">On Workshop Desk</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A1C3B]">Making</span>
                 <div className="font-display text-2xl font-bold text-[#7A1C3B] mt-1 tabular-nums">
                   {orders.filter((o) => o.status === 'Crafting' || o.status === 'Making').length}
                 </div>
@@ -2597,7 +2597,7 @@ export default function AdminDashboard() {
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
-                  placeholder="Search orders by Order ID (e.g. GVN-849201), Customer Name, Phone, or City..."
+                  placeholder="Search by Order ID, name, phone, or city..."
                   className="w-full pl-9 pr-3.5 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs sm:text-sm font-sans focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
@@ -3011,10 +3011,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Products &amp; Crafts Catalogue ({products.length})
+                  Products ({products.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage items, catalogue categories, pricing, bouquet availability, and inventory stock.
+                  Add, edit, and manage products, prices, colours, and stock.
                 </p>
               </div>
 
@@ -3028,7 +3028,7 @@ export default function AdminDashboard() {
                 className="px-3.5 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Craft</span>
+                <span>Add Product</span>
               </button>
             </div>
 
@@ -3041,7 +3041,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Search crafts by title, slug, or keywords..."
+                    placeholder="Search products..."
                     className="w-full pl-9 pr-3.5 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs sm:text-sm font-sans focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   />
                 </div>
@@ -3315,10 +3315,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Product Categories &amp; Subcategories ({realms.length})
+                  Categories &amp; Subcategories ({realms.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage the 14 master categories from Section 8, adjust active status, icons, and sub-collections.
+                  Manage main categories, subcategories, and default colours.
                 </p>
               </div>
 
@@ -3328,7 +3328,7 @@ export default function AdminDashboard() {
                 className="px-3.5 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Category</span>
+                <span>Add Category</span>
               </button>
             </div>
 
@@ -3364,9 +3364,11 @@ export default function AdminDashboard() {
                         </button>
                       </div>
 
-                      <p className="font-sans text-xs text-[#78716c] line-clamp-2 mb-2">
-                        {cat.description || 'Catalogue collection for Givento.in gifts.'}
-                      </p>
+                      {cat.description && (
+                        <p className="font-sans text-xs text-[#78716c] line-clamp-2 mb-2">
+                          {cat.description}
+                        </p>
+                      )}
 
                       {/* Category-Wise Default Round Colors */}
                       {cat.defaultColors && cat.defaultColors.length > 0 && (
@@ -3416,7 +3418,7 @@ export default function AdminDashboard() {
                           </div>
                         ) : (
                           <p className="text-[11px] text-[#a8a29e]">
-                            No subcategories yet. Click + Subcategory to organize items.
+                            No subcategories yet.
                           </p>
                         )}
                       </div>
@@ -3465,10 +3467,10 @@ export default function AdminDashboard() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-xl text-[#1c1917]">
-                    Subcategories &amp; Filter Collections ({subcategories.length})
+                    Subcategories ({subcategories.length})
                   </h3>
                   <p className="font-sans text-xs text-[#78716c]">
-                    Organise crafts into sub-collections shown as pill filters in shop navigation.
+                    Subcategories under each main category.
                   </p>
                 </div>
                 <button
@@ -3574,10 +3576,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Inventory Desk &amp; Stock Audit Trail
+                  Inventory &amp; Stock
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Monitor stock for crafts, wrapping sheets, and decorations. Log stock in/out, damage, and recounts.
+                  Track stock levels and stock changes.
                 </p>
               </div>
             </div>
@@ -3585,35 +3587,35 @@ export default function AdminDashboard() {
             {/* Inventory Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Total Tracked SKUs</span>
+                <span className="font-sans text-xs text-[#78716c]">Total Items</span>
                 <div className="font-display text-2xl text-[#1c1917] mt-1 tabular-nums">
                   {allInventoryItems.length}
                 </div>
-                <span className="text-[10px] text-[#a8a29e]">Products + Sheets + Decorations</span>
+                <span className="text-[10px] text-[#a8a29e]">Products, Sheets &amp; Decor</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Low Stock Warnings (≤ 5)</span>
+                <span className="font-sans text-xs text-[#78716c]">Low Stock (≤ 5)</span>
                 <div className="font-display text-2xl text-amber-700 mt-1 tabular-nums">
                   {allInventoryItems.filter((i) => i.stock <= 5 && i.stock > 0).length}
                 </div>
-                <span className="text-[10px] text-amber-800 font-semibold">Requires replenishment</span>
+                <span className="text-[10px] text-amber-800 font-semibold">Needs restock</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Out of Stock (0 units)</span>
+                <span className="font-sans text-xs text-[#78716c]">Out of Stock</span>
                 <div className="font-display text-2xl text-rose-700 mt-1 tabular-nums">
                   {allInventoryItems.filter((i) => i.stock <= 0).length}
                 </div>
-                <span className="text-[10px] text-rose-800 font-semibold">Unavailable on store</span>
+                <span className="text-[10px] text-rose-800 font-semibold">0 left in store</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Audit Log Records</span>
+                <span className="font-sans text-xs text-[#78716c]">Stock History</span>
                 <div className="font-display text-2xl text-[#7a1c3b] mt-1 tabular-nums">
                   {inventoryTx.length}
                 </div>
-                <span className="text-[10px] text-[#78716c]">All-time stock changes</span>
+                <span className="text-[10px] text-[#78716c]">Total updates</span>
               </div>
             </div>
 
@@ -3621,7 +3623,7 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h3 className="font-display text-lg text-[#1c1917]">
-                  Stock Quantities &amp; Adjustment Actions
+                  Stock List
                 </h3>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -3663,11 +3665,11 @@ export default function AdminDashboard() {
                 <table className="w-full text-left text-xs font-sans">
                   <thead className="bg-[#faf7f2] border-b border-[#EFE8E1] text-[#1c1917] font-semibold">
                     <tr>
-                      <th className="p-3">SKU Name</th>
-                      <th className="p-3">Type / Category</th>
+                      <th className="p-3">Item Name</th>
+                      <th className="p-3">Category</th>
                       <th className="p-3">Current Stock</th>
                       <th className="p-3">Status</th>
-                      <th className="p-3 text-right">Adjustment Action</th>
+                      <th className="p-3 text-right">Update</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5f5f4]">
@@ -3729,23 +3731,23 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[#7a1c3b]" />
                 <h3 className="font-display text-lg text-[#1c1917]">
-                  Stock Audit Trail Log ({inventoryTx.length})
+                  Stock History ({inventoryTx.length})
                 </h3>
               </div>
               <p className="font-sans text-xs text-[#78716c]">
-                Permanent historical record of manual restocks, order decrements, damage write-offs, and counts.
+                Record of stock added, sold, damaged, and updated.
               </p>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-sans">
                   <thead className="bg-[#faf7f2] border-b border-[#EFE8E1] text-[#1c1917] font-semibold">
                     <tr>
-                      <th className="p-3">Timestamp</th>
+                      <th className="p-3">Date &amp; Time</th>
                       <th className="p-3">Item Name</th>
                       <th className="p-3">Type</th>
-                      <th className="p-3">Quantity Delta</th>
-                      <th className="p-3">Audit Reason</th>
-                      <th className="p-3">Reference / Batch</th>
+                      <th className="p-3">Change</th>
+                      <th className="p-3">Reason</th>
+                      <th className="p-3">Note / Reference</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5f5f4]">
@@ -3805,7 +3807,7 @@ export default function AdminDashboard() {
                   </span>
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Customers who signed in or registered with their email (phone number optional).
+                  Customers who signed in on Givento.in.
                 </p>
               </div>
 
@@ -3978,13 +3980,13 @@ export default function AdminDashboard() {
               <div>
                 <h2 className="font-display font-normal text-2xl text-[#1C1917] tracking-tight flex items-center gap-2">
                   <Tag className="w-5 h-5 text-[#7A1C3B]" />
-                  <span>Coupons &amp; Promotional Codes</span>
+                  <span>Coupons</span>
                   <span className="px-2 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-xs font-bold">
                     {coupons.length}
                   </span>
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Create discount codes for festive campaigns, WhatsApp broadcasts, and return gifts.
+                  Create and manage discount codes.
                 </p>
               </div>
 
@@ -4001,8 +4003,8 @@ export default function AdminDashboard() {
             {coupons.length === 0 ? (
               <div className="bg-white border border-dashed border-[#EFE8E1] rounded-2xl p-10 text-center space-y-3">
                 <Tag className="w-10 h-10 text-[#C5A059] mx-auto opacity-50" />
-                <h3 className="font-heading text-lg text-[#1C1917]">No active coupons found</h3>
-                <p className="text-xs text-[#78716C]">Create your first discount promo code to reward loyal customers.</p>
+                <h3 className="font-heading text-lg text-[#1C1917]">No coupons yet</h3>
+                <p className="text-xs text-[#78716C]">Add a discount code to share with customers.</p>
                 <button
                   type="button"
                   onClick={() => setIsNewCouponOpen(true)}
@@ -4181,10 +4183,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917]">
-                  Custom Studios &amp; Options Engine
+                  Custom Studio Options
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage bouquet wrapping sheets, bouquet sizes, decorations, and options for Resin, Frames &amp; Hampers.
+                  Manage wrapping sheets, bouquet sizes, decorations, and custom add-ons.
                 </p>
               </div>
 
@@ -4309,7 +4311,7 @@ export default function AdminDashboard() {
             {(custStudioFilter === 'all' || custStudioFilter === 'bouquet') && (
               <div className="space-y-3">
                 <h3 className="font-display text-lg text-[#1c1917] flex items-center gap-2">
-                  <span>Bouquet Sizes &amp; Piece Ceilings</span>
+                  <span>Bouquet Sizes</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {bouquetSizes.map((sz) => (
@@ -4406,10 +4408,10 @@ export default function AdminDashboard() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-lg text-[#1c1917]">
-                    Customization Options (Resin, Frames &amp; Hampers)
+                    Resin, Frame &amp; Hamper Options
                   </h3>
                   <span className="text-xs text-[#78716c]">
-                    {custOptions.filter((o) => custStudioFilter === 'all' || o.typeId === custStudioFilter).length} options configured
+                    {custOptions.filter((o) => custStudioFilter === 'all' || o.typeId === custStudioFilter).length} options
                   </span>
                 </div>
 
@@ -4421,7 +4423,7 @@ export default function AdminDashboard() {
                           <th className="py-2.5 px-3">Studio</th>
                           <th className="py-2.5 px-3">Group</th>
                           <th className="py-2.5 px-3">Option Name</th>
-                          <th className="py-2.5 px-3">Price Modifier</th>
+                          <th className="py-2.5 px-3">Extra Price</th>
                           <th className="py-2.5 px-3">Stock</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3 text-right">Action</th>
@@ -4486,10 +4488,10 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div>
               <h2 className="font-display text-2xl text-[#1c1917]">
-                Bouquet Studio Rules &amp; Limits
+                Store Settings
               </h2>
               <p className="font-sans text-xs text-[#78716c]">
-                Configure builder limits, piece ceilings, and operational settings.
+                Manage bouquet limits, banner text, delivery fees, and custom prices.
               </p>
             </div>
 
@@ -4502,13 +4504,13 @@ export default function AdminDashboard() {
                   className="rounded text-[#7a1c3b]"
                 />
                 <span className="font-medium text-sm text-[#1c1917]">
-                  Enable Build Your Own Bouquet Studio
+                  Enable Custom Bouquet Builder
                 </span>
               </label>
 
               <div>
                 <label className="block text-xs font-semibold text-[#1c1917] mb-1">
-                  Default Maximum Pieces Limit:
+                  Max Bouquet Pieces:
                 </label>
                 <input
                   key={`maxPieces-${settings?.builderSettings?.maxPieces ?? 12}`}
@@ -4619,10 +4621,10 @@ export default function AdminDashboard() {
 
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4 max-w-lg">
               <h3 className="font-display text-lg text-[#1c1917]">
-                Custom Studio Configurable Pricing &amp; Links
+                Custom Studio Prices &amp; Links
               </h3>
               <p className="text-xs text-[#78716c]">
-                Configure variable prices and links used in the storefront Custom studio widget. Leave 0 where design-based confirmation from Givento.in applies.
+                Leave 0 if price is confirmed on WhatsApp.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4812,10 +4814,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-[#EFE8E1] rounded-2xl p-5 shadow-xs">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Sales, COGS &amp; Artisan Profit Analytics
+                  Profit &amp; Reports
                 </h2>
                 <p className="font-sans text-xs text-[#78716c] mt-0.5">
-                  Studio financial accounting, raw materials COGS, omnichannel sales breakdown, and Excel / CSV exports.
+                  View sales, costs, net profit, and download Excel, PDF, or CSV files.
                 </p>
               </div>
 
@@ -4876,7 +4878,7 @@ export default function AdminDashboard() {
                   className="px-3.5 py-1.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Log Studio Expense</span>
+                  <span>Add Expense</span>
                 </button>
               </div>
             </div>
@@ -4953,12 +4955,12 @@ export default function AdminDashboard() {
 
               {/* 2. COGS */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 shadow-xs">
-                <span className="text-[11px] font-medium text-[#78716c] block">COGS (Materials)</span>
+                <span className="text-[11px] font-medium text-[#78716c] block">Material Cost</span>
                 <div className="font-display text-2xl text-amber-800 mt-0.5 tabular-nums">
                   ₹{profitSummary?.cogs ?? 0}
                 </div>
                 <span className="text-[10px] text-[#78716c] mt-1 block">
-                  Paper, flowers, resin, boxes
+                  Materials &amp; supplies
                 </span>
               </div>
 
@@ -4969,29 +4971,29 @@ export default function AdminDashboard() {
                   ₹{profitSummary?.grossProfit ?? 0}
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-700 mt-1 block">
-                  {profitSummary?.grossMarginPercentage ?? 0}% gross margin
+                  {profitSummary?.grossMarginPercentage ?? 0}% margin
                 </span>
               </div>
 
               {/* 4. Operating Expenses */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 shadow-xs">
-                <span className="text-[11px] font-medium text-[#78716c] block">Studio Overheads</span>
+                <span className="text-[11px] font-medium text-[#78716c] block">Total Expenses</span>
                 <div className="font-display text-2xl text-rose-700 mt-0.5 tabular-nums">
                   ₹{profitSummary?.operatingExpenses ?? 0}
                 </div>
                 <span className="text-[10px] text-[#78716c] mt-1 block">
-                  Tools, ads, expo stall fees
+                  Ads, tools &amp; stall fees
                 </span>
               </div>
 
               {/* 5. Net Artisan Profit */}
               <div className="bg-white border-2 border-emerald-600/30 rounded-xl p-3.5 shadow-xs bg-emerald-50/20">
-                <span className="text-[11px] font-bold text-emerald-900 block">Net Artisan Profit</span>
+                <span className="text-[11px] font-bold text-emerald-900 block">Net Profit</span>
                 <div className="font-display text-2xl text-emerald-700 mt-0.5 tabular-nums font-bold">
                   ₹{profitSummary?.netProfit ?? 0}
                 </div>
                 <span className="text-[10px] font-bold text-emerald-800 mt-1 block">
-                  {profitSummary?.profitMarginPercentage ?? 0}% net profit margin
+                  {profitSummary?.profitMarginPercentage ?? 0}% net margin
                 </span>
               </div>
 
@@ -5012,8 +5014,7 @@ export default function AdminDashboard() {
               {/* Top Products & Crafts */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#f0ece9] pb-3">
-                  <h3 className="font-display text-lg text-[#1c1917]">Top-Selling Crafts &amp; Add-ons</h3>
-                  <span className="text-xs text-[#78716c]">By units and revenue</span>
+                  <h3 className="font-display text-lg text-[#1c1917]">Best Selling Products</h3>
                 </div>
 
                 <div className="space-y-2.5">
@@ -5077,8 +5078,7 @@ export default function AdminDashboard() {
               {/* Omnichannel Performance */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#f0ece9] pb-3">
-                  <h3 className="font-display text-lg text-[#1c1917]">Omnichannel Sales Performance</h3>
-                  <span className="text-xs text-[#78716c]">Website, WhatsApp, Instagram, Expo</span>
+                  <h3 className="font-display text-lg text-[#1c1917]">Sales by Channel</h3>
                 </div>
 
                 <div className="space-y-4 pt-1">
@@ -5148,13 +5148,13 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#f0ece9] pb-3">
                 <div>
-                  <h3 className="font-display text-lg text-[#1c1917]">Per-Order Profitability Ledger</h3>
+                  <h3 className="font-display text-lg text-[#1c1917]">Order Profit List</h3>
                   <p className="text-xs text-[#78716c]">
-                    Unit economics per order: Sale price minus shipping cost, packing cost, materials COGS, and commission.
+                    Sale price minus shipping, packing, and material costs per order.
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#7a1c3b] bg-[#fbf3e4] px-2.5 py-1 rounded-full">
-                  {(profitSummary?.perOrderProfits || []).length} orders analyzed
+                  {(profitSummary?.perOrderProfits || []).length} orders
                 </span>
               </div>
 
@@ -5231,9 +5231,9 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#f0ece9] pb-3">
                 <div>
-                  <h3 className="font-display text-lg text-[#1c1917]">Studio Operational Expenses Ledger</h3>
+                  <h3 className="font-display text-lg text-[#1c1917]">Expenses List</h3>
                   <p className="text-xs text-[#78716c]">
-                    Track purchases for raw materials, packaging, tools, marketing, and expo stall costs.
+                    Track materials, packaging, marketing, and other expenses.
                   </p>
                 </div>
 
@@ -5387,12 +5387,12 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-4">
-              Add New Handcrafted Product
+              Add Product
             </h3>
 
             <form onSubmit={handleCreateProduct} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Craft Title / Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Product Name:</label>
                 <input
                   type="text"
                   required
@@ -5405,7 +5405,7 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Catalogue Category:</label>
+                  <label className="block font-semibold text-[#1c1917]">Category:</label>
                   <select
                     value={newProductRealm}
                     onChange={(e) => {
@@ -5495,7 +5495,7 @@ export default function AdminDashboard() {
               <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block font-semibold text-[#1c1917]">
-                    Custom Notes (Customer Input):
+                    Customer Note Option:
                   </label>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${newProductCustomNotesEnabled
@@ -5529,7 +5529,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-[#78716C]">
-                  When enabled, customers can add custom notes on this product&apos;s page.
+                  Allow customers to type custom text on this item.
                 </p>
               </div>
 
@@ -5565,7 +5565,7 @@ export default function AdminDashboard() {
                 type="submit"
                 className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-sm rounded-lg shadow-xs transition mt-4"
               >
-                Add to Storefront Catalogue ✨
+                Save Product
               </button>
             </form>
           </div>
@@ -5586,15 +5586,15 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-1">
-              Edit Handcrafted Product
+              Edit Product
             </h3>
             <p className="font-sans text-xs text-[#78716c] mb-4">
-              SKU: <strong className="font-mono text-[#7a1c3b]">{editingProduct.id}</strong> · {editingProduct.slug}
+              ID: <strong className="font-mono text-[#7a1c3b]">{editingProduct.id}</strong>
             </p>
 
             <form onSubmit={handleSaveEditProduct} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Craft Title / Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Product Name:</label>
                 <input
                   type="text"
                   required
@@ -5606,7 +5606,7 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Catalogue Category:</label>
+                  <label className="block font-semibold text-[#1c1917]">Category:</label>
                   <select
                     value={editProductCategory}
                     onChange={(e) => {
@@ -5691,7 +5691,7 @@ export default function AdminDashboard() {
               <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block font-semibold text-[#1c1917]">
-                    Custom Notes (Customer Input):
+                    Customer Note Option:
                   </label>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${editProductCustomNotesEnabled
@@ -5725,7 +5725,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-[#78716C]">
-                  When enabled, customers can add custom notes on this product&apos;s page.
+                  Allow customers to type custom text on this item.
                 </p>
               </div>
 
@@ -5791,7 +5791,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Add Master Category
+              Add Category
             </h3>
 
             <form onSubmit={handleCreateCategory} className="space-y-4 text-xs font-sans">
@@ -5878,7 +5878,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Edit Master Category
+              Edit Category
             </h3>
 
             <form onSubmit={handleSaveEditCategory} className="space-y-4 text-xs font-sans">
@@ -6147,7 +6147,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-1">
-              Adjust Stock &amp; Audit Trail
+              Update Stock
             </h3>
             <p className="font-sans text-xs text-[#78716c] mb-4">
               Item: <strong className="text-[#1c1917]">{adjustItem.name}</strong> · Current:{' '}
@@ -6156,7 +6156,7 @@ export default function AdminDashboard() {
 
             <form onSubmit={handleSubmitStockAdjust} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Quantity Adjustment Delta (+ or -):</label>
+                <label className="block font-semibold text-[#1c1917]">Change Quantity (+ or -):</label>
                 <div className="flex items-center gap-3">
                   <input
                     type="number"
@@ -6176,24 +6176,24 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Audit Reason:</label>
+                <label className="block font-semibold text-[#1c1917]">Reason:</label>
                 <select
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value as InventoryTransaction['reason'])}
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 >
-                  <option value="stock_in">Stock In / Supplier Restock (+)</option>
-                  <option value="stock_out">Stock Out / Internal Studio Transfer (-)</option>
-                  <option value="damage">Damage / Spoilage Write-Off (-)</option>
-                  <option value="restock">Customer Return / Restock (+)</option>
-                  <option value="inventory_count_correction">Physical Inventory Recount / Correction</option>
-                  <option value="manual_restock">Manual Studio Batch Addition</option>
-                  <option value="damage_adjustment">General Quality Spoilage</option>
+                  <option value="stock_in">Stock Added (+)</option>
+                  <option value="stock_out">Stock Removed (-)</option>
+                  <option value="damage">Damaged Item (-)</option>
+                  <option value="restock">Customer Return (+)</option>
+                  <option value="inventory_count_correction">Stock Recount / Fix</option>
+                  <option value="manual_restock">New Batch Added</option>
+                  <option value="damage_adjustment">Spoilage / Quality Issue</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Reference / Batch / PO Note:</label>
+                <label className="block font-semibold text-[#1c1917]">Note / Batch ID (Optional):</label>
                 <input
                   type="text"
                   value={adjustRef}
@@ -6280,7 +6280,7 @@ export default function AdminDashboard() {
             {/* Quick Status Advance Pipeline */}
             <div className="bg-[#faf7f2] border border-[#EFE8E1] rounded-xl p-3.5 space-y-2">
               <span className="text-[11px] font-semibold text-[#1c1917] block">
-                Update Order Stage:
+                Order Status:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -6328,7 +6328,7 @@ export default function AdminDashboard() {
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 space-y-1">
                 <span className="text-[#a8a29e] uppercase font-semibold text-[10px] tracking-wider block">
-                  Delivery Destination
+                  Delivery Address
                 </span>
                 <div className="text-[#1c1917] leading-relaxed">
                   {selectedOrderDetail.address}
@@ -6345,7 +6345,7 @@ export default function AdminDashboard() {
             {/* Items with Exact Saved Price & Customization Snapshot */}
             <div className="space-y-2">
               <span className="text-[#a8a29e] uppercase font-semibold text-[10px] tracking-wider block">
-                Ordered Items &amp; Customization Snapshot
+                Order Items
               </span>
               <div className="border border-[#EFE8E1] rounded-xl overflow-hidden divide-y divide-[#f5f5f4]">
                 {selectedOrderDetail.items.map((it, idx) => (
@@ -6554,12 +6554,12 @@ export default function AdminDashboard() {
 
             {/* Admin Internal Notes */}
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 space-y-2.5 text-xs font-sans">
-              <label className="block font-semibold text-[#1c1917]">Admin Internal Notes:</label>
+              <label className="block font-semibold text-[#1c1917]">Private Notes:</label>
               <textarea
                 rows={2}
                 value={detailAdminNotes}
                 onChange={(e) => setDetailAdminNotes(e.target.value)}
-                placeholder="Private workshop notes (write 'received' if already handed over — no dispatch slip will be created)..."
+                placeholder="Notes for staff (write 'received' to skip packing slip)..."
                 className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -6834,12 +6834,12 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Log Studio Expense
+              Add Expense
             </h3>
 
             <form onSubmit={handleCreateExpense} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Expense Title / Description:</label>
+                <label className="block font-semibold text-[#1c1917]">Expense Name:</label>
                 <input
                   type="text"
                   required
@@ -6993,7 +6993,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Add Customization Option
+              Add Custom Option
             </h3>
 
             <form onSubmit={handleCreateCustOption} className="space-y-4 text-xs font-sans">
@@ -7025,20 +7025,20 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Option Display Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Option Name:</label>
                 <input
                   type="text"
                   required
                   value={newOptionName}
                   onChange={(e) => setNewOptionName(e.target.value)}
-                  placeholder="e.g. Sunset Amber Tint or Rose Gold Frame"
+                  placeholder="e.g. Gold Flakes or Rose Frame"
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Price Modifier (₹):</label>
+                  <label className="block font-semibold text-[#1c1917]">Extra Price (₹):</label>
                   <input
                     type="number"
                     value={newOptionPrice}

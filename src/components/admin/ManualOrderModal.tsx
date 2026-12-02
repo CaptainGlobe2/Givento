@@ -266,7 +266,7 @@ export default function ManualOrderModal({
         <div>
           <h3 className="font-display text-2xl text-[#1c1917]">Manual Order</h3>
           <p className="font-sans text-xs text-[#78716c]">
-            Record manual website, WhatsApp, Instagram, Expo, or studio orders with automatic shipping and profit tracking.
+            Add a WhatsApp, Instagram, Expo, or direct customer order.
           </p>
         </div>
 
