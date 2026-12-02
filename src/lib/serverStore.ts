@@ -39,6 +39,7 @@ import {
   INITIAL_CUSTOMIZATION_TYPES,
   INITIAL_CUSTOMIZATION_OPTIONS,
   INITIAL_SETTINGS,
+  INITIAL_EXPOS,
   INITIAL_USERS,
   normalizeFestivalBanner,
   getAvailableStock,
@@ -93,6 +94,7 @@ function createDefaultSnapshot(): StoreSnapshot {
       festivalBanner: { ...INITIAL_SETTINGS.festivalBanner },
       deliveryFeeRules: { ...INITIAL_SETTINGS.deliveryFeeRules },
       builderSettings: { ...INITIAL_SETTINGS.builderSettings },
+      expos: INITIAL_EXPOS.map((e) => ({ ...e })),
     },
     users: [...INITIAL_USERS],
   };
@@ -159,6 +161,7 @@ function readSnapshotFromDisk(): StoreSnapshot | null {
             ...defaults.settings,
             ...parsed.settings,
             festivalBanner: normalizeFestivalBanner(parsed.settings.festivalBanner),
+            expos: Array.isArray(parsed.settings.expos) ? parsed.settings.expos : defaults.settings.expos,
           }
         : defaults.settings,
       users: Array.isArray(parsed.users) ? parsed.users : defaults.users,
@@ -200,6 +203,9 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       deliveryFeeRules: { ...base.settings.deliveryFeeRules },
       builderSettings: { ...base.settings.builderSettings },
       websiteImages: base.settings.websiteImages ? { ...base.settings.websiteImages } : {},
+      expos: Array.isArray(base.settings.expos)
+        ? base.settings.expos.map((e) => ({ ...e }))
+        : INITIAL_EXPOS.map((e) => ({ ...e })),
     },
   };
 
@@ -416,6 +422,7 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
         ...snap.settings,
         ...remoteSettings,
         festivalBanner: normalizeFestivalBanner(remoteSettings.festivalBanner ?? snap.settings.festivalBanner),
+        expos: Array.isArray(remoteSettings.expos) ? remoteSettings.expos : snap.settings.expos,
       };
     }
     const catDefaults = snap.settings.customStudioConfig;

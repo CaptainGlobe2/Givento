@@ -180,8 +180,8 @@ export default function CustomerLoginPage() {
                 <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <b className="text-sm font-semibold text-[#1C1917] block">Local Expos</b>
-                <span className="text-xs text-[#78716C]">Upcoming &amp; attended studio stalls</span>
+                <b className="text-sm font-semibold text-[#1C1917] block">Expo</b>
+                <span className="text-xs text-[#78716C]">Upcoming &amp; attended stalls</span>
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-[#A8A29E] group-hover:translate-x-0.5 transition-transform" />

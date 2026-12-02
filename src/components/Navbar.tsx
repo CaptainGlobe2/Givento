@@ -23,7 +23,11 @@ import { useAuth } from '../context/AuthContext';
 import { Category } from '../types';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
 import { db, subscribeStoreUpdates } from '../lib/database';
-import { normalizeFestivalBanner } from '../lib/storeTypes';
+import {
+  DEFAULT_UPCOMING_EXPO_BANNER_TEXT,
+  normalizeFestivalBanner,
+  resolveStoreExpos,
+} from '../lib/storeTypes';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
 
@@ -83,7 +87,23 @@ export default function Navbar({
           setCategories(cats);
         }
         if (settings?.festivalBanner) {
-          setFestivalBanner(normalizeFestivalBanner(settings.festivalBanner));
+          const normalized = normalizeFestivalBanner(settings.festivalBanner);
+          const firstUpcoming = resolveStoreExpos(settings.expos).find(
+            (ex) => ex.status === 'upcoming'
+          );
+          if (normalized.text === DEFAULT_UPCOMING_EXPO_BANNER_TEXT && firstUpcoming) {
+            const parts = [
+              `✨ Upcoming Expo: ${firstUpcoming.title}`,
+              firstUpcoming.stallNumber,
+              firstUpcoming.date,
+            ].filter(Boolean);
+            setFestivalBanner({
+              enabled: normalized.enabled,
+              text: `${parts.join(' · ')} — Tap for Expo details →`,
+            });
+          } else {
+            setFestivalBanner(normalized);
+          }
         }
       });
     };
@@ -139,7 +159,7 @@ export default function Navbar({
     },
     {
       href: '/expos',
-      label: 'Local Expos',
+      label: 'Expo',
       icon: Calendar,
       iconClass: 'text-[#7A1C3B]',
     },

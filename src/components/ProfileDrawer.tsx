@@ -164,8 +164,8 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                 },
                 {
                   href: '/expos',
-                  title: 'Local Expos',
-                  subtitle: 'Upcoming & attended studio stalls',
+                  title: 'Expo',
+                  subtitle: 'Upcoming & attended stalls',
                   icon: Calendar,
                   iconBoxClass: 'bg-[#FDF0F3] text-[#7A1C3B]',
                   external: false,

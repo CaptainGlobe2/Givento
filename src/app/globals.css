@@ -1128,6 +1128,9 @@
   .max-w-\[520px\] {
     max-width: 520px;
   }
+  .max-w-\[900px\] {
+    max-width: 900px;
+  }
   .max-w-\[1180px\] {
     max-width: 1180px;
   }
@@ -1350,9 +1353,6 @@
   .flex-col {
     flex-direction: column;
   }
-  .flex-row {
-    flex-direction: row;
-  }
   .flex-nowrap {
     flex-wrap: nowrap;
   }
@@ -1504,6 +1504,9 @@
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
   }
+  .gap-x-5 {
+    column-gap: calc(var(--spacing) * 5);
+  }
   :where(.space-x-1\.5 > :not(:last-child)) {
     --tw-space-x-reverse: 0;
     margin-inline-start: calc(calc(var(--spacing) * 1.5) * var(--tw-space-x-reverse));
@@ -1511,6 +1514,9 @@
   }
   .gap-y-1 {
     row-gap: var(--spacing);
+  }
+  .gap-y-2 {
+    row-gap: calc(var(--spacing) * 2);
   }
   :where(.divide-y > :not(:last-child)) {
     --tw-divide-y-reverse: 0;
@@ -2480,6 +2486,12 @@
     background-color: color-mix(in srgb, #fff 12%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-white) 12%, transparent);
+    }
+  }
+  .bg-white\/20 {
+    background-color: color-mix(in srgb, #fff 20%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-white) 20%, transparent);
     }
   }
   .bg-white\/50 {
@@ -4063,14 +4075,14 @@
     .hover\:bg-\[\#5A1230\]:hover {
       background-color: #5A1230;
     }
+    .hover\:bg-\[\#5E132C\]:hover {
+      background-color: #5E132C;
+    }
     .hover\:bg-\[\#5a1230\]:hover {
       background-color: #5a1230;
     }
     .hover\:bg-\[\#7A1C3B\]:hover {
       background-color: #7A1C3B;
-    }
-    .hover\:bg-\[\#7A1C3B\]\/50:hover {
-      background-color: color-mix(in oklab, #7A1C3B 50%, transparent);
     }
     .hover\:bg-\[\#7A1C3B\]\/60:hover {
       background-color: color-mix(in oklab, #7A1C3B 60%, transparent);
@@ -4932,9 +4944,6 @@
     .md\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
-    .md\:flex-col {
-      flex-direction: column;
-    }
     .md\:flex-row {
       flex-direction: row;
     }
@@ -4958,15 +4967,8 @@
     .md\:self-auto {
       align-self: auto;
     }
-    .md\:border-t-0 {
-      border-top-style: var(--tw-border-style);
-      border-top-width: 0px;
-    }
     .md\:px-14 {
       padding-inline: calc(var(--spacing) * 14);
-    }
-    .md\:pt-0 {
-      padding-top: 0px;
     }
     .md\:text-right {
       text-align: right;

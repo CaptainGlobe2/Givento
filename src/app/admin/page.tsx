@@ -11,6 +11,7 @@ import PrintablePackingSlipsModal, {
 import ManualOrderModal from '../../components/admin/ManualOrderModal';
 import AdminColorPicker from '../../components/admin/AdminColorPicker';
 import AdminCustomOptionsBuilder from '../../components/admin/AdminCustomOptionsBuilder';
+import AdminExposManager from '../../components/admin/AdminExposManager';
 import { ColorSwatchRow } from '../../components/ColorSwatchRow';
 import { getEffectiveProductColors } from '../../lib/colorSwatches';
 import {
@@ -4702,6 +4703,19 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            <AdminExposManager
+              expos={settings?.expos}
+              onSaveExpos={async (nextExpos) => {
+                if (!settings) return;
+                await runAdminMutation(() =>
+                  db.updateSettings({
+                    ...settings,
+                    expos: nextExpos,
+                  })
+                );
+              }}
+            />
 
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4 max-w-lg">
               <h3 className="font-display text-lg text-[#1c1917]">

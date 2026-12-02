@@ -4,8 +4,15 @@ import { ArrowLeft } from 'lucide-react';
 import Navbar from '../../components/Navbar';
 import ExpoSection from '../../components/ExpoSection';
 import Footer from '../../components/Footer';
+import { serverStore } from '../../lib/serverStore';
+import { resolveStoreExpos } from '../../lib/storeTypes';
 
-export default function ExposPage() {
+export const dynamic = 'force-dynamic';
+
+export default async function ExposPage() {
+  const snap = await serverStore.getSnapshot();
+  const initialExpos = resolveStoreExpos(snap.settings?.expos);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF7F2] text-[#1C1917] font-body selection:bg-[#f6e9ee] selection:text-[#7a1c3b] pb-24">
       <Navbar showSearch={false} />
@@ -21,7 +28,7 @@ export default function ExposPage() {
           </Link>
         </div>
 
-        <ExpoSection />
+        <ExpoSection initialExpos={initialExpos} />
       </main>
 
       <Footer />

@@ -129,6 +129,20 @@ export interface CustomerUser {
   createdAt: string;
 }
 
+export type ExpoStatus = 'upcoming' | 'attended';
+
+export interface ExpoItem {
+  id: string;
+  status: ExpoStatus;
+  title: string;
+  presentedBy: string;
+  date: string;
+  location: string;
+  stallNumber?: string;
+  description: string;
+  studioFeedback?: string;
+}
+
 export interface SiteSettings {
   festivalBanner: {
     enabled: boolean;
@@ -155,6 +169,7 @@ export interface SiteSettings {
     categoryCustomFields?: Record<string, PersonalisationField[]>;
   };
   websiteImages?: Record<string, string>;
+  expos?: ExpoItem[];
 }
 
 export interface CheckoutCustomerInput {
@@ -613,22 +628,58 @@ export const INITIAL_CUSTOMIZATION_OPTIONS: CustomizationOption[] = [
   { id: 'hmp-rb-emr', typeId: 'hamper', groupName: 'ribbon_color', name: 'Emerald Forest Green', priceModifier: 0, stock: 70, isActive: true },
 ];
 
+export const INITIAL_EXPOS: ExpoItem[] = [
+  {
+    id: 'expo-upcoming-1',
+    status: 'upcoming',
+    title: 'Saramandapam, Adirampattinam',
+    presentedBy: 'Givento Studio Showcase',
+    date: 'Upcoming · Dates soon',
+    location: 'Saramandapam, Adirampattinam, Tamil Nadu',
+    stallNumber: 'Stall No. 4',
+    description:
+      'Visit our live stall to explore handcrafted bouquets, Nikah frames, resin keepsakes, and stainless steel jewellery.',
+    studioFeedback:
+      'Preparing fresh custom gift assortments, new display setups, and live customisation samples.',
+  },
+  {
+    id: 'expo-attended-1',
+    status: 'attended',
+    title: 'Expo at Adirampattinam',
+    presentedBy: 'Adirampattinam Craft Pop-Up',
+    date: 'Nov 5, 2026',
+    location: 'Adirampattinam, Tamil Nadu',
+    stallNumber: 'Stall No. 2',
+    description:
+      'Showcased custom chocolate bouquets, personalised resin keychains, and waterproof jewellery.',
+    studioFeedback:
+      'Wonderful turnout and warm local response—custom bouquets and stainless steel chains received the most interest.',
+  },
+];
+
+export function resolveStoreExpos(expos?: ExpoItem[] | null): ExpoItem[] {
+  return Array.isArray(expos) ? expos : INITIAL_EXPOS;
+}
+
 export const LEGACY_FESTIVAL_BANNER_TEXT =
   '🌸 Wedding & Surprise Season Orders are OPEN! Express handcrafted dispatch in 48 hours.';
 
-export const DEFAULT_UPCOMING_EXPO_BANNER_TEXT =
+export const PREVIOUS_EXPO_BANNER_TEXT =
   '✨ Upcoming Expo: Adirai Handcraft & Boutique Fair · Adirampattinam, Tamil Nadu — Tap for stall details →';
 
+export const DEFAULT_UPCOMING_EXPO_BANNER_TEXT =
+  '✨ Upcoming Expo: Saramandapam, Adirampattinam · Stall No. 4 — Tap for Expo details →';
+
 /**
- * Upgrade the legacy seasonal default text to short Upcoming Expo details while
- * preserving any custom text edited in Admin -> Storefront Banner.
+ * Upgrade legacy default banner copy to short Upcoming Expo text while preserving
+ * any custom banner message edited in Admin.
  */
 export function normalizeFestivalBanner(
   banner?: SiteSettings['festivalBanner'] | null
 ): SiteSettings['festivalBanner'] {
   const rawText = (banner?.text ?? '').trim();
   const text =
-    !rawText || rawText === LEGACY_FESTIVAL_BANNER_TEXT
+    !rawText || rawText === LEGACY_FESTIVAL_BANNER_TEXT || rawText === PREVIOUS_EXPO_BANNER_TEXT
       ? DEFAULT_UPCOMING_EXPO_BANNER_TEXT
       : rawText;
   return {
@@ -651,6 +702,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
     maxPieces: 12,
   },
   websiteImages: {},
+  expos: INITIAL_EXPOS,
 };
 
 export const INITIAL_PRODUCTS: Product[] = [...DEFAULT_PRODUCTS];
