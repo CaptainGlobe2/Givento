@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from './Navbar';
-import HeroCarousel from './HeroCarousel';
+import Hero from './Hero';
 import CircularCategories from './CircularCategories';
 import NewArrivalsSection from './NewArrivalsSection';
 import CustomerReviewsSection from './CustomerReviewsSection';
@@ -48,7 +48,7 @@ export default function HomeClient({
       />
 
       <main className="flex-1">
-        <HeroCarousel initialWebsiteImages={initialWebsiteImages} />
+        <Hero />
 
         <CircularCategories
           selectedGroup=""

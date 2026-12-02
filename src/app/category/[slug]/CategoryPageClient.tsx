@@ -461,7 +461,7 @@ export default function CategoryPageClient({
                 ? `₹${p.price}`
                 : p.priceFrom
                 ? `from ₹${p.priceFrom}`
-                : 'Price on chat';
+                : null;
 
               const mainImage = p.images?.[0] || catalogFallbackImage;
               const cardColors = getEffectiveProductColors(p, categories);
@@ -539,16 +539,18 @@ export default function CategoryPageClient({
                       </Link>
 
                       {/* 3. Product Price */}
-                      <div className="flex items-baseline gap-2 pt-0.5">
-                        <span className="font-body font-bold text-sm sm:text-base text-[#1C1917] tabular-nums">
-                          {priceDisplay}
-                        </span>
-                        {p.originalPrice && (
-                          <span className="text-[11px] text-[#A8A29E] line-through tabular-nums">
-                            ₹{p.originalPrice}
+                      {priceDisplay && (
+                        <div className="flex items-baseline gap-2 pt-0.5">
+                          <span className="font-body font-bold text-sm sm:text-base text-[#1C1917] tabular-nums">
+                            {priceDisplay}
                           </span>
-                        )}
-                      </div>
+                          {p.originalPrice && (
+                            <span className="text-[11px] text-[#A8A29E] line-through tabular-nums">
+                              ₹{p.originalPrice}
+                            </span>
+                          )}
+                        </div>
+                      )}
 
                       {/* 4. Product Round Colour Swatches */}
                       {cardColors.length > 0 && (

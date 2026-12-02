@@ -26,12 +26,17 @@ export default function Hero() {
               >
                 Shop gifts
               </Link>
-              <Link
-                href="#builder"
-                className="btn-boutique alt"
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('givento:open-custom', { detail: { module: 'bouquet' } })
+                  )
+                }
+                className="btn-boutique alt cursor-pointer"
               >
                 Build your own bouquet
-              </Link>
+              </button>
             </div>
           </div>
 

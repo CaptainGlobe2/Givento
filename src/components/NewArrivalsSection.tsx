@@ -75,7 +75,7 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   };
 
   return (
-    <section className="pt-4 pb-10 sm:pb-14 bg-white border-b border-[#EFE8E1]">
+    <section id="shop" className="pt-4 pb-10 sm:pb-14 bg-white border-b border-[#EFE8E1]">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6">
         {/* Section Header: "New Arrivals" on Left, "See all" on Right */}
         <div className="flex items-end justify-between gap-4 mb-5 sm:mb-7 pb-3 border-b border-[#EFE8E1]">
@@ -129,7 +129,7 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                 ? `${p.from ? 'from ' : ''}₹${p.price.toLocaleString('en-IN')}`
                 : typeof p.priceFrom === 'number'
                 ? `from ₹${p.priceFrom.toLocaleString('en-IN')}`
-                : 'Price on chat';
+                : null;
 
             const mainImage = p.images?.[0] || catalogFallbackImage;
             const cardColors = getEffectiveProductColors(p, categories);
@@ -201,9 +201,11 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                   <h3 className="font-heading font-normal text-sm sm:text-[15px] text-[#1C1917] truncate leading-snug group-hover:text-[#7A1C3B] transition-colors">
                     {p.name}
                   </h3>
-                  <div className="font-body font-bold text-xs sm:text-sm text-[#7A1C3B] tabular-nums">
-                    {priceDisplay}
-                  </div>
+                  {priceDisplay && (
+                    <div className="font-body font-bold text-xs sm:text-sm text-[#7A1C3B] tabular-nums">
+                      {priceDisplay}
+                    </div>
+                  )}
                 </Link>
                 {cardColors.length > 0 && (
                   <ColorSwatchRow

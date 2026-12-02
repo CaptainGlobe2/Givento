@@ -277,18 +277,14 @@ export default function ProductSection({
                   </h3>
 
                   {/* Price */}
-                  <div className="text-base sm:text-lg font-bold text-[#1c1917] mt-auto tabular-nums">
-                    {p.price == null || p.priceType === 'on_request' ? (
-                      <span className="text-xs font-normal text-[#78716c]">Price on chat</span>
-                    ) : (
-                      <>
-                        {(p.from || p.priceType === 'from') && (
-                          <span className="text-xs text-[#78716c] font-normal mr-1">from</span>
-                        )}
-                        ₹{p.price.toLocaleString('en-IN')}
-                      </>
-                    )}
-                  </div>
+                  {p.price != null && p.priceType !== 'on_request' && (
+                    <div className="text-base sm:text-lg font-bold text-[#1c1917] mt-auto tabular-nums">
+                      {(p.from || p.priceType === 'from') && (
+                        <span className="text-xs text-[#78716c] font-normal mr-1">from</span>
+                      )}
+                      ₹{p.price.toLocaleString('en-IN')}
+                    </div>
+                  )}
                 </Link>
               );
             })}

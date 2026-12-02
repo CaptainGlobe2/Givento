@@ -370,9 +370,7 @@ export default function FeaturedSection({
                     {/* Price and Add button */}
                     <div className="mt-auto pt-2 flex items-center justify-between border-t border-[#f0e6e2]">
                       <div className="font-extrabold text-sm sm:text-base text-[#231a1d] tabular-nums">
-                        {p.price == null || p.priceType === 'on_request' ? (
-                          <span className="text-xs font-semibold text-[#6a5b60]">Price on chat</span>
-                        ) : (
+                        {p.price == null || p.priceType === 'on_request' ? null : (
                           <>
                             {(p.from || p.priceType === 'from') && (
                               <span className="text-[10px] text-[#6a5b60] font-normal mr-1">from</span>

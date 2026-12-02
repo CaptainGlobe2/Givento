@@ -112,6 +112,19 @@ export default function CustomGiftAiChat() {
     };
   }, []);
 
+  useEffect(() => {
+    const onOpenCustom = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ module?: CustomGiftModule }>).detail;
+      const targetMod = detail?.module || 'bouquet';
+      setSpec({ ...INITIAL_SPEC, module: targetMod });
+      setHasPickedModule(true);
+      setStep(2);
+      setIsOpen(true);
+    };
+    window.addEventListener('givento:open-custom', onOpenCustom);
+    return () => window.removeEventListener('givento:open-custom', onOpenCustom);
+  }, []);
+
   const catalogPriceById = useMemo(() => {
     const map = new Map<string, number>();
     products.forEach((p) => {
