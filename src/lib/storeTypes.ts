@@ -13,6 +13,8 @@ import {
   Expense,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
+import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
+import { DEFAULT_ASSISTANT_CONFIG } from './assistantDefaults';
 import {
   PRODUCTS as DEFAULT_PRODUCTS,
   CATEGORIES as DEFAULT_CATEGORIES,
@@ -143,6 +145,7 @@ export interface SiteSettings {
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
   websiteImages?: Record<string, string>;
+  assistantConfig?: AssistantConfig;
 }
 
 export interface CheckoutCustomerInput {
@@ -198,6 +201,7 @@ export interface StoreSnapshot {
   customizationOptions: CustomizationOption[];
   settings: SiteSettings;
   users: CustomerUser[];
+  assistantSummaries?: AssistantOrderSummary[];
 }
 
 export const INITIAL_USERS: CustomerUser[] = [
@@ -613,6 +617,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
     maxPieces: 12,
   },
   websiteImages: {},
+  assistantConfig: DEFAULT_ASSISTANT_CONFIG,
 };
 
 export const INITIAL_PRODUCTS: Product[] = [...DEFAULT_PRODUCTS];

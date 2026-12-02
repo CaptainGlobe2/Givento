@@ -337,6 +337,18 @@ export default function Navbar({
               </span>
 
               <Link
+                href="/gift-assistant"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#C5A059]" />
+                  AI Gift Assistant
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#7A1C3B]" />
+              </Link>
+
+              <Link
                 href="/login"
                 onClick={() => setIsMenuOpen(false)}
                 className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
