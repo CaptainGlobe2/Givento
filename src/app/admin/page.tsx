@@ -9,6 +9,9 @@ import PrintablePackingSlipsModal, {
   isDeliverySlipEligible,
 } from '../../components/admin/PrintablePackingSlipsModal';
 import ManualOrderModal from '../../components/admin/ManualOrderModal';
+import AdminColorPicker from '../../components/admin/AdminColorPicker';
+import { ColorSwatchRow } from '../../components/ColorSwatchRow';
+import { getEffectiveProductColors } from '../../lib/colorSwatches';
 import { computeDashboardTotals } from '../../lib/orderMetrics';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
@@ -221,6 +224,7 @@ export default function AdminDashboard() {
   // Product Filter State
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
+  const [productSubcatFilter, setProductSubcatFilter] = useState('all');
   const [productStockFilter, setProductStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
 
   // New Product Modal State
@@ -235,6 +239,7 @@ export default function AdminDashboard() {
   const [newProductCustomNotesEnabled, setNewProductCustomNotesEnabled] = useState(false);
   const [newProductBadge, setNewProductBadge] = useState('New');
   const [newProductImage, setNewProductImage] = useState('');
+  const [newProductColors, setNewProductColors] = useState<string[]>([]);
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -248,6 +253,7 @@ export default function AdminDashboard() {
   const [editProductCustomNotesEnabled, setEditProductCustomNotesEnabled] = useState(false);
   const [editProductBadge, setEditProductBadge] = useState('');
   const [editProductImage, setEditProductImage] = useState('');
+  const [editProductColors, setEditProductColors] = useState<string[]>([]);
 
   // Category Management State
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
@@ -255,6 +261,7 @@ export default function AdminDashboard() {
   const [newCategorySlug, setNewCategorySlug] = useState('');
   const [newCategoryIcon, setNewCategoryIcon] = useState('🎀');
   const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [newCategoryColors, setNewCategoryColors] = useState<string[]>([]);
 
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editCategoryName, setEditCategoryName] = useState('');
@@ -263,12 +270,19 @@ export default function AdminDashboard() {
   const [editCategoryDesc, setEditCategoryDesc] = useState('');
   const [editCategorySortOrder, setEditCategorySortOrder] = useState<number>(1);
   const [editCategoryIsActive, setEditCategoryIsActive] = useState<boolean>(true);
+  const [editCategoryColors, setEditCategoryColors] = useState<string[]>([]);
 
   // Subcategory management state
   const [isNewSubcatOpen, setIsNewSubcatOpen] = useState(false);
   const [newSubcatRealm, setNewSubcatRealm] = useState('bouquets');
   const [newSubcatName, setNewSubcatName] = useState('');
   const [newSubcatSlug, setNewSubcatSlug] = useState('');
+
+  const [editingSubcat, setEditingSubcat] = useState<Subcategory | null>(null);
+  const [editSubcatRealm, setEditSubcatRealm] = useState('bouquets');
+  const [editSubcatName, setEditSubcatName] = useState('');
+  const [editSubcatSlug, setEditSubcatSlug] = useState('');
+  const [editSubcatIsActive, setEditSubcatIsActive] = useState(true);
 
   // Inventory adjustment state
   const [inventoryTypeFilter, setInventoryTypeFilter] = useState<'all' | 'product' | 'wrapping_sheet' | 'decoration'>('all');
@@ -493,10 +507,27 @@ export default function AdminDashboard() {
     }
   };
 
+  const openNewProductModal = (categoryId?: string, subcategoryId?: string) => {
+    const targetCatId = categoryId || (realms[0]?.id ?? 'bouquets');
+    const targetCat = realms.find((r) => r.id === targetCatId);
+    setNewProductRealm(targetCatId);
+    setNewProductSubcat(subcategoryId || '');
+    setNewProductColors(targetCat?.defaultColors || []);
+    setIsNewProductOpen(true);
+  };
+
+  const openNewSubcatModal = (categoryId?: string) => {
+    setNewSubcatRealm(categoryId || (realms[0]?.id ?? 'bouquets'));
+    setNewSubcatName('');
+    setNewSubcatSlug('');
+    setIsNewSubcatOpen(true);
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const catObj = realms.find((r) => r.id === newProductRealm);
+      const subObj = subcategories.find((s) => s.id === newProductSubcat);
       const stock = Math.max(0, Number(newProductStock) || 0);
       const parsedSellingPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
       const parsedActualPrice =
@@ -510,6 +541,7 @@ export default function AdminDashboard() {
         realmId: newProductRealm,
         realmName: catObj?.name || 'Bouquets',
         subcategoryId: newProductSubcat || undefined,
+        subcategoryName: subObj?.name || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
         priceType: parsedSellingPrice ? 'fixed' : 'on_request',
@@ -520,6 +552,7 @@ export default function AdminDashboard() {
         isPersonalised: newProductCustomNotesEnabled,
         badge: newProductBadge.trim() || undefined,
         images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
+        customColors: newProductColors.length > 0 ? newProductColors : undefined,
         featured: true,
       });
       setIsNewProductOpen(false);
@@ -532,6 +565,7 @@ export default function AdminDashboard() {
       setNewProductOriginalPrice('');
       setNewProductBadge('New');
       setNewProductImage('');
+      setNewProductColors([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create product.');
@@ -539,9 +573,11 @@ export default function AdminDashboard() {
   };
 
   const handleOpenEditProduct = (p: Product) => {
+    const catId = p.categoryId || p.realmId || (realms[0]?.id ?? 'bouquets');
+    const catObj = realms.find((r) => r.id === catId);
     setEditingProduct(p);
     setEditProductName(p.name);
-    setEditProductCategory(p.categoryId || p.realmId || (realms[0]?.id ?? 'bouquets'));
+    setEditProductCategory(catId);
     setEditProductSubcat(p.subcategoryId || '');
     setEditProductStock(p.stockQuantity ?? (p.inStock ? 15 : 0));
     setEditProductPrice(p.price ?? p.priceFrom ?? '');
@@ -550,6 +586,7 @@ export default function AdminDashboard() {
     setEditProductCustomNotesEnabled(Boolean(p.isPersonalised));
     setEditProductBadge(p.badge || '');
     setEditProductImage(p.images?.[0] || '/images/sunflower-bouquet.svg');
+    setEditProductColors(p.customColors ?? catObj?.defaultColors ?? []);
   };
 
   const handleSaveEditProduct = async (e: React.FormEvent) => {
@@ -557,6 +594,7 @@ export default function AdminDashboard() {
     if (!editingProduct) return;
     try {
       const catObj = realms.find((r) => r.id === editProductCategory);
+      const subObj = subcategories.find((s) => s.id === editProductSubcat);
       const stock = Math.max(0, Number(editProductStock) || 0);
       const parsedSellingPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
       const parsedActualPrice =
@@ -570,6 +608,7 @@ export default function AdminDashboard() {
         realmId: editProductCategory,
         realmName: catObj?.name || 'Category',
         subcategoryId: editProductSubcat || undefined,
+        subcategoryName: subObj?.name || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
         priceType: parsedSellingPrice ? 'fixed' : 'on_request',
@@ -580,6 +619,7 @@ export default function AdminDashboard() {
         isPersonalised: editProductCustomNotesEnabled,
         badge: editProductBadge.trim() || undefined,
         images: [editProductImage.trim()],
+        customColors: editProductColors,
       });
       setEditingProduct(null);
       await loadAllData();
@@ -601,6 +641,7 @@ export default function AdminDashboard() {
         slug,
         icon: newCategoryIcon.trim() || '🎀',
         description: newCategoryDesc.trim() || undefined,
+        defaultColors: newCategoryColors,
         sortOrder: realms.length + 1,
         isActive: true,
         groupKey: 'more',
@@ -610,6 +651,7 @@ export default function AdminDashboard() {
       setNewCategorySlug('');
       setNewCategoryIcon('🎀');
       setNewCategoryDesc('');
+      setNewCategoryColors([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create category.');
@@ -624,6 +666,7 @@ export default function AdminDashboard() {
     setEditCategoryDesc(cat.description || '');
     setEditCategorySortOrder(cat.sortOrder ?? 1);
     setEditCategoryIsActive(cat.isActive !== false);
+    setEditCategoryColors(cat.defaultColors || []);
   };
 
   const handleSaveEditCategory = async (e: React.FormEvent) => {
@@ -635,6 +678,7 @@ export default function AdminDashboard() {
         slug: editCategorySlug.trim(),
         icon: editCategoryIcon.trim() || '🎀',
         description: editCategoryDesc.trim() || undefined,
+        defaultColors: editCategoryColors,
         sortOrder: Number(editCategorySortOrder),
         isActive: editCategoryIsActive,
         fantasyName: editCategoryName.trim(),
@@ -674,6 +718,29 @@ export default function AdminDashboard() {
       setIsNewSubcatOpen(false);
       setNewSubcatName('');
       setNewSubcatSlug('');
+    });
+  };
+
+  const handleOpenEditSubcategory = (sub: Subcategory) => {
+    setEditingSubcat(sub);
+    setEditSubcatRealm(sub.categoryId);
+    setEditSubcatName(sub.name);
+    setEditSubcatSlug(sub.slug);
+    setEditSubcatIsActive(sub.isActive !== false);
+  };
+
+  const handleSaveEditSubcategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubcat || !editSubcatName.trim()) return;
+    const slug = editSubcatSlug.trim() || editSubcatName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    await runAdminMutation(async () => {
+      await db.updateSubcategory(editingSubcat.id, {
+        categoryId: editSubcatRealm,
+        name: editSubcatName.trim(),
+        slug,
+        isActive: editSubcatIsActive,
+      });
+      setEditingSubcat(null);
     });
   };
 
@@ -1225,6 +1292,9 @@ export default function AdminDashboard() {
 
   const filteredProducts = products.filter((p) => {
     if (productCategoryFilter !== 'all' && p.categoryId !== productCategoryFilter && p.realmId !== productCategoryFilter) {
+      return false;
+    }
+    if (productSubcatFilter !== 'all' && p.subcategoryId !== productSubcatFilter) {
       return false;
     }
     const stock = p.stockQuantity ?? (p.inStock ? 15 : 0);
@@ -2949,7 +3019,12 @@ export default function AdminDashboard() {
               </div>
 
               <button
-                onClick={() => setIsNewProductOpen(true)}
+                onClick={() =>
+                  openNewProductModal(
+                    productCategoryFilter !== 'all' ? productCategoryFilter : undefined,
+                    productSubcatFilter !== 'all' ? productSubcatFilter : undefined
+                  )
+                }
                 className="px-3.5 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
@@ -2960,7 +3035,7 @@ export default function AdminDashboard() {
             {/* Filter and Search Bar */}
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-6 relative">
+                <div className="sm:col-span-5 relative">
                   <Search className="w-4 h-4 text-[#a8a29e] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -2974,7 +3049,10 @@ export default function AdminDashboard() {
                 <div className="sm:col-span-3">
                   <select
                     value={productCategoryFilter}
-                    onChange={(e) => setProductCategoryFilter(e.target.value)}
+                    onChange={(e) => {
+                      setProductCategoryFilter(e.target.value);
+                      setProductSubcatFilter('all');
+                    }}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   >
                     <option value="all">All Categories ({realms.length})</option>
@@ -2986,7 +3064,24 @@ export default function AdminDashboard() {
                   </select>
                 </div>
 
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-2">
+                  <select
+                    value={productSubcatFilter}
+                    onChange={(e) => setProductSubcatFilter(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                  >
+                    <option value="all">All Subcategories</option>
+                    {subcategories
+                      .filter((s) => productCategoryFilter === 'all' || s.categoryId === productCategoryFilter)
+                      .map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
                   <select
                     value={productStockFilter}
                     onChange={(e) => setProductStockFilter(e.target.value as 'all' | 'in_stock' | 'low_stock' | 'out_of_stock')}
@@ -3023,6 +3118,8 @@ export default function AdminDashboard() {
                 const isLow = stock <= 5 && stock > 0;
                 const isOut = stock <= 0;
                 const catObj = realms.find((r) => r.id === p.categoryId || r.id === p.realmId);
+                const subObj = subcategories.find((s) => s.id === p.subcategoryId);
+                const effectiveColors = getEffectiveProductColors(p, realms);
 
                 return (
                   <div
@@ -3031,9 +3128,10 @@ export default function AdminDashboard() {
                   >
                     <div>
                       {/* Category and Stock Pill */}
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-semibold text-[#7a1c3b] px-2 py-0.5 rounded bg-[#fbf3e4]/60 border border-[#c5a059]/30">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-semibold text-[#7a1c3b] px-2 py-0.5 rounded bg-[#fbf3e4]/60 border border-[#c5a059]/30 truncate">
                           {catObj?.icon || '🎀'} {catObj?.name || p.categoryName || p.realmName || 'Craft'}
+                          {subObj ? ` › ${subObj.name}` : p.subcategoryName ? ` › ${p.subcategoryName}` : ''}
                         </span>
 
                         <button
@@ -3104,6 +3202,13 @@ export default function AdminDashboard() {
                           </span>
                         )}
                       </div>
+
+                      {effectiveColors.length > 0 && (
+                        <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold text-[#6A5B60] shrink-0">Colours</span>
+                          <ColorSwatchRow colors={effectiveColors} size="sm" maxVisible={8} />
+                        </div>
+                      )}
 
                       {/* Bouquet Studio Configuration */}
                       <div className="mt-3 p-2.5 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2 text-xs">
@@ -3227,10 +3332,11 @@ export default function AdminDashboard() {
               </button>
             </div>
 
-            {/* Master Categories Grid */}
+            {/* Master Categories Grid (Category -> Subcategories -> Products Hierarchy) */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {realms.map((cat) => {
-                const count = products.filter((p) => p.categoryId === cat.id || p.realmId === cat.id).length;
+                const catProducts = products.filter((p) => p.categoryId === cat.id || p.realmId === cat.id);
+                const catSubcats = subcategories.filter((s) => s.categoryId === cat.id);
                 return (
                   <div
                     key={cat.id}
@@ -3262,28 +3368,92 @@ export default function AdminDashboard() {
                         {cat.description || 'Catalogue collection for Givento.in gifts.'}
                       </p>
 
+                      {/* Category-Wise Default Round Colors */}
+                      {cat.defaultColors && cat.defaultColors.length > 0 && (
+                        <div className="mb-2.5 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold text-[#6A5B60]">Colours</span>
+                          <ColorSwatchRow colors={cat.defaultColors} size="xs" maxVisible={8} />
+                        </div>
+                      )}
+
+                      {/* Nested Subcategories & Product Counts */}
+                      <div className="mb-2.5 p-2.5 rounded-lg bg-[#faf7f2] border border-[#EFE8E1] space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#6A5B60]">
+                          <span>Subcategories ({catSubcats.length})</span>
+                          <button
+                            type="button"
+                            onClick={() => openNewSubcatModal(cat.id)}
+                            className="text-[#7a1c3b] hover:underline cursor-pointer normal-case font-semibold"
+                          >
+                            + Subcategory
+                          </button>
+                        </div>
+
+                        {catSubcats.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {catSubcats.map((sub) => {
+                              const subCount = catProducts.filter((p) => p.subcategoryId === sub.id).length;
+                              return (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setProductCategoryFilter(cat.id);
+                                    setProductSubcatFilter(sub.id);
+                                    setActiveTab('products');
+                                  }}
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                                    sub.isActive
+                                      ? 'bg-white border-[#EFE8E1] text-[#1c1917] hover:border-[#7a1c3b] hover:text-[#7a1c3b]'
+                                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                                  }`}
+                                  title={`View ${subCount} products in ${sub.name}`}
+                                >
+                                  {sub.name} ({subCount})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#a8a29e]">
+                            No subcategories yet. Click + Subcategory to organize items.
+                          </p>
+                        )}
+                      </div>
+
                       <div className="flex items-center justify-between text-xs text-[#78716c] pt-2 border-t border-[#f5f5f4]">
-                        <span>Assigned items: <strong className="font-mono text-[#1c1917]">{count}</strong></span>
+                        <span>Assigned items: <strong className="font-mono text-[#1c1917]">{catProducts.length}</strong></span>
                         <span className="text-[11px] text-[#a8a29e]">Order: #{cat.sortOrder ?? 1}</span>
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2 border-t border-[#f5f5f4] flex items-center justify-end gap-2">
+                    <div className="mt-3 pt-2 border-t border-[#f5f5f4] flex items-center justify-between gap-2">
                       <button
-                        onClick={() => handleOpenEditCategory(cat)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#faf7f2] hover:bg-white border border-[#EFE8E1] text-xs font-medium text-[#1c1917] transition"
+                        type="button"
+                        onClick={() => openNewProductModal(cat.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fbf3e4] hover:bg-[#f6ebd3] border border-[#c5a059]/40 text-xs font-semibold text-[#7a1c3b] transition cursor-pointer"
                       >
-                        <Edit2 className="w-3.5 h-3.5 text-[#7a1c3b]" />
-                        <span>Edit</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Product</span>
                       </button>
 
-                      <button
-                        onClick={() => handleDeleteCategory(cat.id)}
-                        className="p-1 text-rose-600 hover:bg-rose-50 rounded transition"
-                        title="Delete category"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEditCategory(cat)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#faf7f2] hover:bg-white border border-[#EFE8E1] text-xs font-medium text-[#1c1917] transition"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 text-[#7a1c3b]" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteCategory(cat.id)}
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded transition"
+                          title="Delete category"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -3303,7 +3473,7 @@ export default function AdminDashboard() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsNewSubcatOpen(true)}
+                  onClick={() => openNewSubcatModal()}
                   className="px-3 py-1.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -3318,6 +3488,7 @@ export default function AdminDashboard() {
                       <tr>
                         <th className="p-3">Parent Category</th>
                         <th className="p-3">Subcategory Name</th>
+                        <th className="p-3">Products</th>
                         <th className="p-3">Slug</th>
                         <th className="p-3">Status</th>
                         <th className="p-3 text-right">Actions</th>
@@ -3326,12 +3497,26 @@ export default function AdminDashboard() {
                     <tbody className="divide-y divide-[#f5f5f4]">
                       {subcategories.map((sub) => {
                         const parent = realms.find((r) => r.id === sub.categoryId);
+                        const subCount = products.filter((p) => p.subcategoryId === sub.id).length;
                         return (
                           <tr key={sub.id} className="hover:bg-[#faf7f2]/50">
                             <td className="p-3 font-medium text-[#1c1917]">
                               {parent ? `${parent.icon || '🎀'} ${parent.name}` : sub.categoryId}
                             </td>
                             <td className="p-3 font-semibold text-[#7a1c3b]">{sub.name}</td>
+                            <td className="p-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProductCategoryFilter(sub.categoryId);
+                                  setProductSubcatFilter(sub.id);
+                                  setActiveTab('products');
+                                }}
+                                className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[11px] font-mono font-bold text-[#1c1917] hover:border-[#7a1c3b] cursor-pointer"
+                              >
+                                {subCount} items →
+                              </button>
+                            </td>
                             <td className="p-3 font-mono text-[11px] text-[#78716c]">{sub.slug}</td>
                             <td className="p-3">
                               <button
@@ -3345,7 +3530,22 @@ export default function AdminDashboard() {
                                 {sub.isActive ? 'Active' : 'Hidden'}
                               </button>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openNewProductModal(sub.categoryId, sub.id)}
+                                className="px-2 py-1 rounded bg-[#fbf3e4] border border-[#c5a059]/40 text-[11px] font-semibold text-[#7a1c3b] hover:bg-[#f6ebd3] cursor-pointer"
+                              >
+                                + Product
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditSubcategory(sub)}
+                                className="p-1 text-[#7a1c3b] hover:bg-[#faf7f2] rounded transition"
+                                title="Edit Subcategory"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteSubcategory(sub.id)}
@@ -5209,8 +5409,11 @@ export default function AdminDashboard() {
                   <select
                     value={newProductRealm}
                     onChange={(e) => {
-                      setNewProductRealm(e.target.value);
+                      const nextCatId = e.target.value;
+                      const nextCat = realms.find((r) => r.id === nextCatId);
+                      setNewProductRealm(nextCatId);
                       setNewProductSubcat('');
+                      setNewProductColors(nextCat?.defaultColors || []);
                     }}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   >
@@ -5340,6 +5543,16 @@ export default function AdminDashboard() {
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
+
+              <AdminColorPicker
+                label="Product Colour Options (Round Swatches)"
+                value={newProductColors}
+                onChange={setNewProductColors}
+                inheritSource={realms.find((r) => r.id === newProductRealm)?.defaultColors}
+                onResetToInherit={() =>
+                  setNewProductColors(realms.find((r) => r.id === newProductRealm)?.defaultColors || [])
+                }
+              />
 
               {/* Direct Image Upload Box */}
               <ImageUploader
@@ -5527,6 +5740,16 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <AdminColorPicker
+                label="Product Colour Options (Round Swatches)"
+                value={editProductColors}
+                onChange={setEditProductColors}
+                inheritSource={realms.find((r) => r.id === editProductCategory)?.defaultColors}
+                onResetToInherit={() =>
+                  setEditProductColors(realms.find((r) => r.id === editProductCategory)?.defaultColors || [])
+                }
+              />
+
               {/* Direct Image Upload / Replace Box */}
               <ImageUploader
                 value={editProductImage}
@@ -5623,6 +5846,12 @@ export default function AdminDashboard() {
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
+
+              <AdminColorPicker
+                label="Category Default Round Colours"
+                value={newCategoryColors}
+                onChange={setNewCategoryColors}
+              />
 
               <button
                 type="submit"
@@ -5722,6 +5951,12 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <AdminColorPicker
+                label="Category Default Round Colours"
+                value={editCategoryColors}
+                onChange={setEditCategoryColors}
+              />
+
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
@@ -5809,6 +6044,90 @@ export default function AdminDashboard() {
               >
                 Create Subcategory
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
+      {/* MODAL: EDIT SUBCATEGORY */}
+      {/* ==================================================== */}
+      {editingSubcat && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+            <button
+              onClick={() => setEditingSubcat(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
+            >
+              <X className="w-5 h-5 text-[#1c1917]" />
+            </button>
+
+            <h3 className="font-display text-2xl text-[#1c1917] mb-3">
+              Edit Subcategory
+            </h3>
+
+            <form onSubmit={handleSaveEditSubcategory} className="space-y-4 text-xs font-sans">
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Parent Category:</label>
+                <select
+                  value={editSubcatRealm}
+                  onChange={(e) => setEditSubcatRealm(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                >
+                  {realms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.icon || '🎀'} {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Subcategory Name:</label>
+                <input
+                  type="text"
+                  required
+                  value={editSubcatName}
+                  onChange={(e) => setEditSubcatName(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Slug:</label>
+                <input
+                  type="text"
+                  value={editSubcatSlug}
+                  onChange={(e) => setEditSubcatSlug(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                <input
+                  type="checkbox"
+                  checked={editSubcatIsActive}
+                  onChange={(e) => setEditSubcatIsActive(e.target.checked)}
+                  className="rounded text-[#7a1c3b]"
+                />
+                <span>Active in Storefront Filters</span>
+              </label>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingSubcat(null)}
+                  className="flex-1 py-2 bg-white border border-[#EFE8E1] text-[#44403c] rounded-lg font-medium text-xs hover:bg-[#faf7f2] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition"
+                >
+                  Save Subcategory
+                </button>
+              </div>
             </form>
           </div>
         </div>

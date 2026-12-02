@@ -29,6 +29,7 @@ export interface Category {
   tagColor?: 'peach' | 'rose' | 'mint' | 'sky' | 'gold' | 'lavender';
   tiltDeg?: number;
   highlightItem?: string;
+  defaultColors?: string[];
 }
 
 export type Realm = Category;
@@ -71,6 +72,7 @@ export interface Product {
   stockQuantity?: number;
   artCategory?: string;
   colors?: [string, string, string];
+  customColors?: string[];
 }
 
 export interface BasketItem {

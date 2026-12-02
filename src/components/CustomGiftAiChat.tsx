@@ -41,7 +41,6 @@ const INITIAL_SPEC: CustomStudioSelection = {
   resinColours: [],
   glitterColours: [],
   resinFrameSizeId: '6in',
-  resinClockDesignId: 'classic_round',
   resinTextType: 'none',
   photoSizeCm: 5,
   photoQty: 1,
@@ -55,7 +54,6 @@ const INITIAL_SPEC: CustomStudioSelection = {
   photoCardQty: 12,
   selectedProducts: [],
   bouquetSheetColor: 'Black',
-  bouquetSheetQty: 1,
   ribbonId: 'none',
   artificialDecorColor: 'Red',
   artificialDecorQty: 0,
@@ -81,7 +79,6 @@ export default function CustomGiftAiChat() {
   const [step, setStep] = useState<number>(1); // 1 = Module, 2..4 = Wizard Steps, 5 = Summary
   const [hasPickedModule, setHasPickedModule] = useState(false);
   const [spec, setSpec] = useState<CustomStudioSelection>(INITIAL_SPEC);
-  const [budgetText, setBudgetText] = useState<string>('');
 
   // Store catalog & configurable settings
   const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
@@ -123,24 +120,16 @@ export default function CustomGiftAiChat() {
     return map;
   }, [products]);
 
-  const effectiveSpec = useMemo<CustomStudioSelection>(() => {
-    const parsedBudget = Number(budgetText);
-    return {
-      ...spec,
-      budget: parsedBudget > 0 ? parsedBudget : undefined,
-    };
-  }, [spec, budgetText]);
-
   const totals = useMemo(
     () =>
       computeCustomStudioTotals(
-        effectiveSpec,
+        spec,
         catalogPriceById,
         settings?.customStudioConfig,
         shippingRules,
         true
       ),
-    [effectiveSpec, catalogPriceById, settings, shippingRules]
+    [spec, catalogPriceById, settings, shippingRules]
   );
 
   if (pathname?.startsWith('/admin')) {
@@ -163,7 +152,16 @@ export default function CustomGiftAiChat() {
   };
 
   const handleSelectBouquetCategory = (cat: BouquetCategoryId) => {
-    patchSpec({ bouquetCategory: cat, selectedProducts: [], chocolateSelections: [] });
+    const isFlower = cat === 'artificial_flower' || cat === 'pipe_cleaner';
+    patchSpec({
+      bouquetCategory: cat,
+      selectedProducts: [],
+      chocolateSelections: [],
+      ...(!isFlower &&
+      (spec.bouquetSheetColor === 'Net Black' || spec.bouquetSheetColor === 'Net White')
+        ? { bouquetSheetColor: 'Black' }
+        : {}),
+    });
     setStep(3);
   };
 
@@ -171,7 +169,6 @@ export default function CustomGiftAiChat() {
     setStep(1);
     setHasPickedModule(false);
     setSpec(INITIAL_SPEC);
-    setBudgetText('');
   };
 
   const selectedProductDetails = (spec.selectedProducts || [])
@@ -232,13 +229,6 @@ export default function CustomGiftAiChat() {
     if (spec.wantPhoto) {
       lines.push(`• Photos: ${spec.photoQty || 1} × ${spec.photoSizeCm || 5} cm (will share on WhatsApp)`);
     }
-    if (effectiveSpec.budget) {
-      lines.push(
-        totals.exceedsBudget
-          ? `• Budget: ₹${effectiveSpec.budget} (Exceeds by ₹${totals.budgetDifference})`
-          : `• Budget: ₹${effectiveSpec.budget} (Within budget)`
-      );
-    }
     lines.push(
       `• Estimated Total: ₹${totals.total.toLocaleString('en-IN')}${
         totals.needsConfirmation ? ' (+ items to be confirmed by Givento.in)' : ''
@@ -285,7 +275,7 @@ export default function CustomGiftAiChat() {
       image,
       totalPrice: totals.subtotalBeforeShipping,
       hasConfirmedByGivento: totals.needsConfirmation,
-      spec: effectiveSpec,
+      spec,
       personalisation: {
         Category: spec.module,
         Product: selectedTitle,
@@ -344,7 +334,7 @@ export default function CustomGiftAiChat() {
 
           {/* Step Body */}
           <div className="p-4 overflow-y-auto space-y-3 bg-[#FAF7F2] flex-1">
-            {/* STEP 1: Bouquet, Hamper, Resin Art + Optional Budget */}
+            {/* STEP 1: Bouquet, Hamper, Resin Art */}
             {step === 1 && (
               <div className="space-y-3">
                 <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs font-bold text-[#1C1917]">
@@ -363,20 +353,6 @@ export default function CustomGiftAiChat() {
                       <ArrowRight className="w-4 h-4 text-[#7A1C3B]" />
                     </button>
                   ))}
-                </div>
-
-                <div className="bg-white rounded-2xl border border-[#EFE8E1] p-3 text-xs space-y-1">
-                  <label className="font-bold text-[#1C1917] block">
-                    Your Budget (₹, optional)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={budgetText}
-                    onChange={(e) => setBudgetText(e.target.value)}
-                    placeholder="e.g. 500"
-                    className="w-full rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] px-3 py-1.5 text-xs focus:border-[#7A1C3B] focus:outline-none"
-                  />
                 </div>
               </div>
             )}
@@ -529,32 +505,6 @@ export default function CustomGiftAiChat() {
                       Price to be confirmed by Givento.in.
                     </p>
                   )}
-
-                  {/* Budget Comparison & Edit Budget */}
-                  <div className="pt-2 border-t border-[#EFE8E1] space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[#6A5B60]">Compare Budget (₹):</span>
-                      <input
-                        type="number"
-                        min={0}
-                        value={budgetText}
-                        onChange={(e) => setBudgetText(e.target.value)}
-                        placeholder="Optional"
-                        className="w-24 rounded-lg border border-[#EFE8E1] bg-[#FAF7F2] px-2 py-1 text-xs text-right tabular-nums"
-                      />
-                    </div>
-                    {effectiveSpec.budget && (
-                      <p
-                        className={`text-[11px] font-bold ${
-                          totals.exceedsBudget ? 'text-[#B3261E]' : 'text-emerald-700'
-                        }`}
-                      >
-                        {totals.exceedsBudget
-                          ? `Exceeds your ₹${effectiveSpec.budget} budget by ₹${totals.budgetDifference}`
-                          : `Within your ₹${effectiveSpec.budget} budget`}
-                      </p>
-                    )}
-                  </div>
 
                   <div className="pt-2 border-t border-[#EFE8E1] flex justify-between items-center text-sm font-bold text-[#7A1C3B]">
                     <span>Final Estimated Total</span>

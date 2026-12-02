@@ -298,46 +298,50 @@ export function StudioDecorSelectors({
         </div>
       </div>
 
-      {/* Artificial Flower Decorations */}
-      <div className="bg-white rounded-xl border border-[#EFE8E1] p-2.5 space-y-1.5">
+      {/* Artificial Flower Decorations: Colour first, then Quantity with prices */}
+      <div className="bg-white rounded-xl border border-[#EFE8E1] p-2.5 space-y-2">
         <div className="flex justify-between text-[11px] font-bold text-[#1C1917]">
           <span>Artificial Flower Decor (₹{ARTIFICIAL_DECOR_UNIT_PRICE}/pc)</span>
           <span className="text-[#7A1C3B]">₹{artificialQty * ARTIFICIAL_DECOR_UNIT_PRICE}</span>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {ARTIFICIAL_DECOR_QUANTITIES.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => onArtificialQtyChange(q)}
-              className={`px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
-                artificialQty === q
-                  ? 'bg-[#7A1C3B] text-white'
-                  : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917]'
-              }`}
-            >
-              {q === 0 ? 'None' : `${q} pcs (₹${q * ARTIFICIAL_DECOR_UNIT_PRICE})`}
-            </button>
-          ))}
-        </div>
-        {artificialQty > 0 && (
-          <div className="flex gap-1 pt-0.5">
+        <div>
+          <span className="text-[10px] font-semibold text-[#6A5B60] block mb-1">1. Choose Colour</span>
+          <div className="flex flex-wrap gap-1">
             {ARTIFICIAL_DECOR_COLORS.map((clr) => (
               <button
                 key={clr}
                 type="button"
                 onClick={() => onArtificialColorChange(clr)}
-                className={`px-2 py-0.5 rounded-full text-[10px] font-semibold cursor-pointer ${
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${
                   artificialColor === clr
                     ? 'bg-[#7A1C3B] text-white'
-                    : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#6A5B60]'
+                    : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917]'
                 }`}
               >
                 {clr}
               </button>
             ))}
           </div>
-        )}
+        </div>
+        <div>
+          <span className="text-[10px] font-semibold text-[#6A5B60] block mb-1">2. Select Quantity &amp; Price</span>
+          <div className="flex flex-wrap gap-1">
+            {ARTIFICIAL_DECOR_QUANTITIES.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => onArtificialQtyChange(q)}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                  artificialQty === q
+                    ? 'bg-[#7A1C3B] text-white'
+                    : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917]'
+                }`}
+              >
+                {q === 0 ? 'None (₹0)' : `${q} pcs (₹${q * ARTIFICIAL_DECOR_UNIT_PRICE})`}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Mini Flower Decorations */}
@@ -347,7 +351,7 @@ export function StudioDecorSelectors({
           <span className="text-[#7A1C3B]">₹{miniFlowerQty * MINI_FLOWER_UNIT_PRICE}</span>
         </div>
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {MINI_FLOWER_QUICK_QUANTITIES.map((q) => (
               <button
                 key={q}
@@ -359,7 +363,7 @@ export function StudioDecorSelectors({
                     : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917]'
                 }`}
               >
-                {q === 0 ? 'None' : `${q}`}
+                {q === 0 ? 'None (₹0)' : `${q} (₹${q * MINI_FLOWER_UNIT_PRICE})`}
               </button>
             ))}
           </div>

@@ -33,6 +33,8 @@ import { useWebsiteImages } from '../../../hooks/useWebsiteImages';
 import { resolveWebsiteImage } from '../../../lib/websiteImages';
 import { useWishlist } from '../../../context/WishlistContext';
 import { useBasket } from '../../../context/BasketContext';
+import { ColorSwatchRow } from '../../../components/ColorSwatchRow';
+import { getEffectiveProductColors, parseColorToken } from '../../../lib/colorSwatches';
 
 interface CategoryPageClientProps {
   slug: string;
@@ -62,6 +64,7 @@ export default function CategoryPageClient({
   const sortDropdownRef = React.useRef<HTMLDivElement>(null);
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [cardQuantities, setCardQuantities] = useState<Record<string, number>>({});
+  const [cardSelectedColors, setCardSelectedColors] = useState<Record<string, string>>({});
 
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { addToBasket } = useBasket();
@@ -218,7 +221,10 @@ export default function CategoryPageClient({
     e.preventDefault();
     e.stopPropagation();
     if (isProductOutOfStock(product)) return;
-    const added = addToBasket(product, qty);
+    const cardColors = getEffectiveProductColors(product, categories);
+    const chosen = cardSelectedColors[product.id] ?? cardColors[0];
+    const variants = chosen ? { Colour: parseColorToken(chosen).label } : undefined;
+    const added = addToBasket(product, qty, variants);
     if (!added) return;
     setAddedProductId(product.id);
     setTimeout(() => {
@@ -458,6 +464,8 @@ export default function CategoryPageClient({
                 : 'Price on chat';
 
               const mainImage = p.images?.[0] || catalogFallbackImage;
+              const cardColors = getEffectiveProductColors(p, categories);
+              const activeCardColor = cardSelectedColors[p.id] ?? cardColors[0];
 
               return (
                 <div
@@ -541,6 +549,20 @@ export default function CategoryPageClient({
                           </span>
                         )}
                       </div>
+
+                      {/* 4. Product Round Colour Swatches */}
+                      {cardColors.length > 0 && (
+                        <ColorSwatchRow
+                          colors={cardColors}
+                          selected={activeCardColor}
+                          onSelect={(token) =>
+                            setCardSelectedColors((prev) => ({ ...prev, [p.id]: token }))
+                          }
+                          size="sm"
+                          maxVisible={6}
+                          className="pt-1"
+                        />
+                      )}
                     </div>
                   </div>
 

@@ -1234,6 +1234,12 @@
     --tw-scale-z: 105%;
     scale: var(--tw-scale-x) var(--tw-scale-y);
   }
+  .scale-110 {
+    --tw-scale-x: 110%;
+    --tw-scale-y: 110%;
+    --tw-scale-z: 110%;
+    scale: var(--tw-scale-x) var(--tw-scale-y);
+  }
   .scale-\[0\.98\] {
     scale: 0.98;
   }
@@ -1498,6 +1504,11 @@
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
   }
+  :where(.space-x-1\.5 > :not(:last-child)) {
+    --tw-space-x-reverse: 0;
+    margin-inline-start: calc(calc(var(--spacing) * 1.5) * var(--tw-space-x-reverse));
+    margin-inline-end: calc(calc(var(--spacing) * 1.5) * calc(1 - var(--tw-space-x-reverse)));
+  }
   .gap-y-1 {
     row-gap: var(--spacing);
   }
@@ -1688,8 +1699,14 @@
     --tw-border-style: dashed;
     border-style: dashed;
   }
+  .border-\[\#1C1917\]\/30 {
+    border-color: color-mix(in oklab, #1C1917 30%, transparent);
+  }
   .border-\[\#1c1917\] {
     border-color: #1c1917;
+  }
+  .border-\[\#1c1917\]\/30 {
+    border-color: color-mix(in oklab, #1c1917 30%, transparent);
   }
   .border-\[\#2D1527\] {
     border-color: #2D1527;
@@ -1831,6 +1848,9 @@
   }
   .border-\[\#c5a059\]\/35 {
     border-color: color-mix(in oklab, #c5a059 35%, transparent);
+  }
+  .border-\[\#c5a059\]\/40 {
+    border-color: color-mix(in oklab, #c5a059 40%, transparent);
   }
   .border-\[\#cfb6bd\] {
     border-color: #cfb6bd;
@@ -3480,6 +3500,9 @@
   .capitalize {
     text-transform: capitalize;
   }
+  .normal-case {
+    text-transform: none;
+  }
   .uppercase {
     text-transform: uppercase;
   }
@@ -3637,6 +3660,10 @@
   }
   .ring-\[\#F8EED6\] {
     --tw-ring-color: #F8EED6;
+  }
+  .ring-offset-1 {
+    --tw-ring-offset-width: 1px;
+    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   }
   .ring-offset-2 {
     --tw-ring-offset-width: 2px;
@@ -3976,6 +4003,9 @@
     .hover\:border-\[\#7a1c3b\]\/40:hover {
       border-color: color-mix(in oklab, #7a1c3b 40%, transparent);
     }
+    .hover\:border-\[\#7a1c3b\]\/50:hover {
+      border-color: color-mix(in oklab, #7a1c3b 50%, transparent);
+    }
     .hover\:border-\[\#25D366\]:hover {
       border-color: #25D366;
     }
@@ -4209,6 +4239,9 @@
     .hover\:text-rose-600:hover {
       color: var(--color-rose-600);
     }
+    .hover\:text-rose-700:hover {
+      color: var(--color-rose-700);
+    }
     .hover\:text-rose-800:hover {
       color: var(--color-rose-800);
     }
@@ -4389,9 +4422,6 @@
     }
     .sm\:col-span-5 {
       grid-column: span 5 / span 5;
-    }
-    .sm\:col-span-6 {
-      grid-column: span 6 / span 6;
     }
     .sm\:col-span-7 {
       grid-column: span 7 / span 7;
@@ -5562,6 +5592,11 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
   inherits: false;
   initial-value: 0;
 }
+@property --tw-space-x-reverse {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
 @property --tw-divide-y-reverse {
   syntax: "*";
   inherits: false;
@@ -5863,6 +5898,7 @@ nextjs-portal, [data-nextjs-dev-indicator], [data-nextjs-toast-wrapper], div[dat
       --tw-pinch-zoom: initial;
       --tw-scroll-snap-strictness: proximity;
       --tw-space-y-reverse: 0;
+      --tw-space-x-reverse: 0;
       --tw-divide-y-reverse: 0;
       --tw-border-style: solid;
       --tw-gradient-position: initial;

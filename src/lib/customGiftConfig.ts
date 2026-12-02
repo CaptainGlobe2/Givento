@@ -108,17 +108,17 @@ export function getResinColourTierCharge(selectedCount: number): number {
 }
 
 export const RESIN_FRAME_SIZES = [
-  { id: '6in', name: '6 Inch', basePrice: 300, seaThemeCharge: 80 },
-  { id: '8in', name: '8 Inch', basePrice: 400, seaThemeCharge: 120 },
+  { id: '6in', name: '6 Inch', basePrice: 300, seaThemeCharge: 100 },
+  { id: '8in', name: '8 Inch', basePrice: 400, seaThemeCharge: 150 },
   { id: '10in', name: '10 Inch', basePrice: 700, seaThemeCharge: 200 },
-  { id: '12in', name: '12 Inch', basePrice: 1000, seaThemeCharge: 200 },
-  { id: '14in', name: '14 Inch', basePrice: 1500, seaThemeCharge: 250 },
+  { id: '12in', name: '12 Inch', basePrice: 1000, seaThemeCharge: 250 },
+  { id: '14in', name: '14 Inch', basePrice: 1500, seaThemeCharge: 300 },
 ] as const;
 
 export const RESIN_CLOCK_DESIGNS = [
   { id: 'classic_round', name: 'Classic Round Resin Clock Frame', note: 'Included with ₹200 clock base', needsConfirm: false },
   { id: 'geode_edge', name: 'Geode Edge Resin Clock Frame', note: 'Price to be confirmed by Givento.in.', needsConfirm: true },
-  { id: 'ocean_wave', name: 'Ocean Wave Clock Frame', note: 'Price to be confirmed by Givento.in.', needsConfirm: true },
+  { id: 'ocean_wave', name: 'Ocean Wave Clock Frame', note: 'Use Ocean / Sea Theme pricing by frame size', needsConfirm: false },
 ] as const;
 
 export const RESIN_PHOTO_BASE_SIZES = [5, 10, 15, 20, 25] as const;
@@ -183,7 +183,46 @@ export const PIPE_CLEANER_SUNFLOWER_PRICE = 80;
 export const PIPE_CLEANER_EXTRA_DECOR_PRICE = 30;
 
 export const BOUQUET_SHEET_COLORS = ['Black', 'White', 'Purple', 'Blue', 'Yellow', 'Green'] as const;
+export const BOUQUET_FLOWER_SHEET_COLORS = [
+  ...BOUQUET_SHEET_COLORS,
+  'Net Black',
+  'Net White',
+] as const;
 export const BOUQUET_SHEET_UNIT_PRICE = 20;
+
+export function getBouquetPieceCount(input: {
+  bouquetCategory?: BouquetCategoryId;
+  chocolateSelections?: Array<{ id: string; quantity: number }>;
+  artificialFlowerQty?: number;
+  pipeLilyQty?: number;
+  pipeSunflowerQty?: number;
+  photoCardSizeCm?: 5 | 10;
+  photoCardQty?: number;
+  selectedProducts?: Array<{ productId: string; quantity: number }>;
+}): number {
+  const bCat = input.bouquetCategory || 'chocolate';
+  if (bCat === 'chocolate') {
+    return (input.chocolateSelections || []).reduce((s, x) => s + Math.max(0, x.quantity || 0), 0);
+  }
+  if (bCat === 'artificial_flower') {
+    return Math.max(0, input.artificialFlowerQty || 3);
+  }
+  if (bCat === 'pipe_cleaner') {
+    return Math.max(0, (input.pipeLilyQty || 0) + (input.pipeSunflowerQty || 0));
+  }
+  if (bCat === 'photo_card') {
+    const sz = input.photoCardSizeCm === 10 ? 10 : 5;
+    return Math.max(sz === 5 ? 12 : 6, input.photoCardQty || (sz === 5 ? 12 : 6));
+  }
+  return (input.selectedProducts || []).reduce((s, x) => s + Math.max(0, x.quantity || 0), 0);
+}
+
+export function getBouquetSheetCount(pieceCount: number): 1 | 2 | 3 | 4 {
+  if (pieceCount <= 5) return 1;
+  if (pieceCount <= 8) return 2;
+  if (pieceCount <= 15) return 3;
+  return 4;
+}
 
 export const BOUQUET_SIZE_PREP = [
   { id: 'small', name: 'Small', charge: 60 },
@@ -235,7 +274,6 @@ export const HAMPER_WISH_PRINT_OPTIONS: Array<{
 
 export interface CustomStudioSelection {
   module: CustomGiftModule;
-  budget?: number;
   shippingRegion?: 'tamil_nadu' | 'outside_tn';
 
   // --- Resin State ---
@@ -281,7 +319,6 @@ export interface CustomStudioSelection {
   photoCardQty?: number;
   selectedProducts?: Array<{ productId: string; quantity: number }>;
   bouquetSheetColor?: string;
-  bouquetSheetQty?: 1 | 2;
   ribbonId?: string;
   artificialDecorColor?: string;
   artificialDecorQty?: number;
@@ -311,8 +348,6 @@ export interface StudioCalculationResult {
   shippingCharge: number;
   total: number;
   needsConfirmation: boolean;
-  exceedsBudget: boolean;
-  budgetDifference: number;
 }
 
 export function computeResinShipping(
@@ -417,20 +452,14 @@ export function computeCustomStudioTotals(
         lineItems.push({ label: `Sea Theme (${size.name})`, amount: size.seaThemeCharge });
       }
     } else if (product === 'resin_clock') {
+      const size =
+        RESIN_FRAME_SIZES.find((s) => s.id === input.resinFrameSizeId) || RESIN_FRAME_SIZES[0];
       lineItems.push({ label: 'Clock Base Price', amount: RESIN_CLOCK_BASE });
       basePrice += RESIN_CLOCK_BASE;
-      const clkDesign =
-        RESIN_CLOCK_DESIGNS.find((d) => d.id === input.resinClockDesignId) || RESIN_CLOCK_DESIGNS[0];
-      if (clkDesign.needsConfirm) {
-        needsConfirmation = true;
-        lineItems.push({
-          label: clkDesign.name,
-          amount: 0,
-          note: 'Price to be confirmed by Givento.in.',
-          needsConfirmation: true,
-        });
-      } else {
-        lineItems.push({ label: clkDesign.name, amount: 0, note: clkDesign.note });
+      lineItems.push({ label: `Resin Clock Frame (${size.name})`, amount: size.basePrice });
+      basePrice += size.basePrice;
+      if (input.wantSeaTheme) {
+        lineItems.push({ label: `Ocean / Sea Theme (${size.name})`, amount: size.seaThemeCharge });
       }
     } else if (product === 'resin_bookmark') {
       lineItems.push({ label: 'Plain Resin Bookmark Base', amount: RESIN_BOOKMARK_BASE });
@@ -546,8 +575,6 @@ export function computeCustomStudioTotals(
     }
 
     const total = subtotalBeforeShipping + shipInfo.fee;
-    const budget = Number(input.budget || 0);
-    const exceedsBudget = budget > 0 && total > budget;
     return {
       lineItems,
       basePrice,
@@ -555,8 +582,6 @@ export function computeCustomStudioTotals(
       shippingCharge: shipInfo.fee,
       total,
       needsConfirmation,
-      exceedsBudget,
-      budgetDifference: budget > 0 ? total - budget : 0,
     };
   }
 
@@ -628,10 +653,16 @@ export function computeCustomStudioTotals(
       });
     }
 
-    // Common bouquet customizations
-    const sheetQty = input.bouquetSheetQty === 2 ? 2 : 1;
+    // Common bouquet customizations (auto sheet count based on piece count)
+    const pieceCount = getBouquetPieceCount(input);
+    const sheetQty = getBouquetSheetCount(pieceCount);
+    const isFlowerBouquet = bCat === 'artificial_flower' || bCat === 'pipe_cleaner';
+    const chosenSheet =
+      !isFlowerBouquet && (input.bouquetSheetColor === 'Net Black' || input.bouquetSheetColor === 'Net White')
+        ? 'Black'
+        : input.bouquetSheetColor || 'Black';
     lineItems.push({
-      label: `${sheetQty} × ${input.bouquetSheetColor || 'Black'} Bouquet Sheet`,
+      label: `${sheetQty} × ${chosenSheet} Bouquet Sheet (${pieceCount} pcs)`,
       amount: sheetQty * BOUQUET_SHEET_UNIT_PRICE,
     });
 
@@ -679,7 +710,6 @@ export function computeCustomStudioTotals(
     });
 
     const total = lineItems.reduce((s, x) => s + x.amount, 0);
-    const budget = Number(input.budget || 0);
     return {
       lineItems,
       basePrice,
@@ -687,8 +717,6 @@ export function computeCustomStudioTotals(
       shippingCharge: 0,
       total,
       needsConfirmation,
-      exceedsBudget: budget > 0 && total > budget,
-      budgetDifference: budget > 0 ? total - budget : 0,
     };
   }
 
@@ -780,7 +808,6 @@ export function computeCustomStudioTotals(
   }
 
   const total = lineItems.reduce((s, x) => s + x.amount, 0);
-  const budget = Number(input.budget || 0);
   return {
     lineItems,
     basePrice,
@@ -788,7 +815,5 @@ export function computeCustomStudioTotals(
     shippingCharge: 0,
     total,
     needsConfirmation,
-    exceedsBudget: budget > 0 && total > budget,
-    budgetDifference: budget > 0 ? total - budget : 0,
   };
 }

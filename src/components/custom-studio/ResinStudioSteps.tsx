@@ -11,7 +11,6 @@ import {
   RESIN_AVAILABLE_COLOURS,
   RESIN_BOOKMARK_BASE,
   RESIN_CLOCK_BASE,
-  RESIN_CLOCK_DESIGNS,
   RESIN_FRAME_PACKAGING_FEE,
   RESIN_FRAME_SIZES,
   RESIN_GIFT_PACKAGING_FEE,
@@ -381,24 +380,31 @@ export function ResinStudioSteps({
       return (
         <div className="space-y-3">
           <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs space-y-0.5">
-            <p className="font-bold text-[#7A1C3B]">Clock Base Price: ₹{RESIN_CLOCK_BASE}</p>
-            <p className="text-[11px] text-[#6A5B60]">Select your clock frame design</p>
+            <p className="font-bold text-[#7A1C3B]">Clock Base Price: ₹{RESIN_CLOCK_BASE} (default)</p>
+            <p className="text-[11px] text-[#6A5B60]">
+              First select your Resin Clock Frame size (+₹{RESIN_CLOCK_BASE} clock base included)
+            </p>
           </div>
 
           <div className="space-y-1.5">
-            {RESIN_CLOCK_DESIGNS.map((clk) => (
+            {RESIN_FRAME_SIZES.map((sz) => (
               <button
-                key={clk.id}
+                key={sz.id}
                 type="button"
-                onClick={() => onPatch({ resinClockDesignId: clk.id })}
-                className={`w-full text-left rounded-xl border px-3.5 py-2.5 text-xs cursor-pointer ${
-                  (spec.resinClockDesignId || 'classic_round') === clk.id
-                    ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                    : 'border-[#EFE8E1] bg-white'
+                onClick={() => onPatch({ resinFrameSizeId: sz.id })}
+                className={`w-full flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold cursor-pointer ${
+                  (spec.resinFrameSizeId || '6in') === sz.id
+                    ? 'border-[#7A1C3B] bg-[#F6E9EE] text-[#7A1C3B]'
+                    : 'border-[#EFE8E1] bg-white text-[#1C1917]'
                 }`}
               >
-                <p className="font-bold text-[#1C1917]">{clk.name}</p>
-                <p className="text-[11px] font-semibold text-[#7A1C3B]">{clk.note}</p>
+                <span>{sz.name} Resin Frame</span>
+                <span className="text-right">
+                  ₹{sz.basePrice.toLocaleString('en-IN')}
+                  <span className="block text-[10px] font-medium text-[#6A5B60]">
+                    Total w/ clock ₹{(sz.basePrice + RESIN_CLOCK_BASE).toLocaleString('en-IN')}
+                  </span>
+                </span>
               </button>
             ))}
           </div>
@@ -764,11 +770,11 @@ export function ResinStudioSteps({
         </div>
       )}
 
-      {/* Optional Sea Theme (Resin Frame only) */}
-      {product === 'resin_frame' && (
+      {/* Optional Ocean / Sea Theme (Resin Frame & Resin Clock) */}
+      {(product === 'resin_frame' || product === 'resin_clock') && (
         <div className="bg-white rounded-2xl border border-[#EFE8E1] p-3 flex items-center justify-between">
           <div>
-            <p className="font-bold text-[#1C1917]">Add Sea Theme?</p>
+            <p className="font-bold text-[#1C1917]">Add Ocean / Sea Theme?</p>
             <p className="text-[10px] text-[#6A5B60]">
               {selectedFrameSize.name}: +₹{selectedFrameSize.seaThemeCharge}
             </p>

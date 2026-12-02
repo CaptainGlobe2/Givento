@@ -7,12 +7,15 @@ import {
   ARTIFICIAL_BOUQUET_QUANTITIES,
   ARTIFICIAL_BOUQUET_UNIT_PRICE,
   BOUQUET_CATEGORIES,
+  BOUQUET_FLOWER_SHEET_COLORS,
   BOUQUET_SHEET_COLORS,
   BOUQUET_SHEET_UNIT_PRICE,
   BOUQUET_SIZE_PREP,
   BouquetCategoryId,
   CustomStudioAdminConfig,
   CustomStudioSelection,
+  getBouquetPieceCount,
+  getBouquetSheetCount,
   PIPE_CLEANER_EXTRA_DECOR_PRICE,
   PIPE_CLEANER_LILY_COLORS,
   PIPE_CLEANER_LILY_PRICE,
@@ -331,49 +334,42 @@ export function BouquetStudioSteps({
   }
 
   // STEP 4: Common Bouquet Customization (Sheets, Ribbon, Art Flower Decor, Mini Flower, Wish Card, Size Preparation)
-  const sheetQty = spec.bouquetSheetQty === 2 ? 2 : 1;
+  const isFlowerBouquet = bCat === 'artificial_flower' || bCat === 'pipe_cleaner';
+  const pieceCount = getBouquetPieceCount(spec);
+  const sheetQty = getBouquetSheetCount(pieceCount);
+  const availableSheetColors = isFlowerBouquet ? BOUQUET_FLOWER_SHEET_COLORS : BOUQUET_SHEET_COLORS;
+  const activeSheetColor = availableSheetColors.includes((spec.bouquetSheetColor || 'Black') as never)
+    ? spec.bouquetSheetColor || 'Black'
+    : 'Black';
   const wishConfiguredPrice = adminConfig?.bouquetWishCardPrice ?? 0;
 
   return (
     <div className="space-y-3 text-xs">
-      {/* A. Bouquet Sheet Colours */}
+      {/* A. Bouquet Sheet Colours (Sheet count calculated automatically by piece count) */}
       <div className="bg-white rounded-2xl border border-[#EFE8E1] p-3 space-y-2">
         <div className="flex justify-between font-bold text-[#1C1917]">
-          <span>Bouquet Sheet Colours</span>
-          <span className="text-[#7A1C3B]">₹{sheetQty * BOUQUET_SHEET_UNIT_PRICE}</span>
+          <span>Bouquet Sheet Colour</span>
+          <span className="text-[#7A1C3B]">
+            {sheetQty} {sheetQty === 1 ? 'sheet' : 'sheets'} · ₹{sheetQty * BOUQUET_SHEET_UNIT_PRICE}
+          </span>
         </div>
         <p className="text-[10px] text-[#6A5B60]">
-          Small bouquet: normally 1 sheet (₹20) · Large bouquet: normally 2 sheets (₹40)
+          Auto sheet count for {pieceCount} {pieceCount === 1 ? 'piece' : 'pieces'}: {sheetQty} × ₹{BOUQUET_SHEET_UNIT_PRICE} (1–5 pcs: 1 · 6–8: 2 · 9–15: 3 · 16–25: 4)
         </p>
 
         <div className="flex flex-wrap gap-1">
-          {BOUQUET_SHEET_COLORS.map((clr) => (
+          {availableSheetColors.map((clr) => (
             <button
               key={clr}
               type="button"
               onClick={() => onPatch({ bouquetSheetColor: clr })}
               className={`px-2 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer ${
-                (spec.bouquetSheetColor || 'Black') === clr
+                activeSheetColor === clr
                   ? 'bg-[#7A1C3B] text-white'
                   : 'bg-[#FAF7F2] border border-[#EFE8E1]'
               }`}
             >
               {clr}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex gap-1.5 pt-0.5">
-          {([1, 2] as const).map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => onPatch({ bouquetSheetQty: q })}
-              className={`flex-1 py-1 rounded-xl border font-bold cursor-pointer ${
-                sheetQty === q ? 'border-[#7A1C3B] bg-[#F6E9EE] text-[#7A1C3B]' : 'border-[#EFE8E1]'
-              }`}
-            >
-              {q} {q === 1 ? 'Sheet' : 'Sheets'} (₹{q * BOUQUET_SHEET_UNIT_PRICE})
             </button>
           ))}
         </div>

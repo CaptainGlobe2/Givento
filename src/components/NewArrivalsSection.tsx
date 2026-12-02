@@ -4,9 +4,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Product } from '../types';
-import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
+import { Category, Product } from '../types';
+import { CATEGORIES as DEFAULT_CATEGORIES, PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
 import { db, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { getEffectiveProductColors, parseColorToken } from '../lib/colorSwatches';
+import { ColorSwatchRow } from './ColorSwatchRow';
 import { useWebsiteImages } from '../hooks/useWebsiteImages';
 import { resolveWebsiteImage } from '../lib/websiteImages';
 import { useBasket } from '../context/BasketContext';
@@ -21,6 +23,8 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   const [products, setProducts] = useState<Product[]>(
     initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS
   );
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -30,10 +34,10 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   useEffect(() => {
     let active = true;
     const syncProducts = () => {
-      db.getProducts().then((prods) => {
-        if (active && prods && prods.length > 0) {
-          setProducts(prods);
-        }
+      Promise.all([db.getProducts(), db.getCategories()]).then(([prods, cats]) => {
+        if (!active) return;
+        if (prods && prods.length > 0) setProducts(prods);
+        if (cats && cats.length > 0) setCategories(cats);
       });
     };
     syncProducts();
@@ -50,7 +54,10 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
     e.stopPropagation();
 
     if (isProductOutOfStock(product)) return;
-    const added = addToBasket(product, 1);
+    const cardColors = getEffectiveProductColors(product, categories);
+    const chosen = selectedColors[product.id] ?? cardColors[0];
+    const variants = chosen ? { Colour: parseColorToken(chosen).label } : undefined;
+    const added = addToBasket(product, 1, variants);
     if (!added) return;
     setAddedIds((prev) => ({ ...prev, [product.id]: true }));
 
@@ -131,6 +138,8 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                 : 'Price on chat';
 
             const mainImage = p.images?.[0] || catalogFallbackImage;
+            const cardColors = getEffectiveProductColors(p, categories);
+            const activeColor = selectedColors[p.id] ?? cardColors[0];
 
             return (
               <motion.div
@@ -202,6 +211,16 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                     {priceDisplay}
                   </div>
                 </Link>
+                {cardColors.length > 0 && (
+                  <ColorSwatchRow
+                    colors={cardColors}
+                    selected={activeColor}
+                    onSelect={(token) => setSelectedColors((prev) => ({ ...prev, [p.id]: token }))}
+                    size="xs"
+                    maxVisible={6}
+                    className="mt-1.5"
+                  />
+                )}
               </motion.div>
             );
           })}

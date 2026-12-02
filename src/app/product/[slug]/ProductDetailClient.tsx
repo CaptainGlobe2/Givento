@@ -4,9 +4,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notFound, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Product } from '../../../types';
-import { PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
+import { Category, Product } from '../../../types';
+import { CATEGORIES as DEFAULT_CATEGORIES, PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
 import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
+import { getEffectiveProductColors, parseColorToken } from '../../../lib/colorSwatches';
+import { ColorSwatchRow } from '../../../components/ColorSwatchRow';
 import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
@@ -42,6 +44,7 @@ export default function ProductDetailClient({
   const [product, setProduct] = useState<Product | undefined>(() =>
     initialProduct ?? DEFAULT_PRODUCTS.find((p) => p.slug === slug)
   );
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
 
   const [quantity, setQuantity] = useState(1);
@@ -71,24 +74,29 @@ export default function ProductDetailClient({
   useEffect(() => {
     let active = true;
     const syncProductDetail = () => {
-      db.getProducts().then((list) => {
+      Promise.all([db.getProducts(), db.getCategories()]).then(([list, cats]) => {
         if (!active) return;
+        if (cats && cats.length > 0) setCategories(cats);
         if (list && list.length > 0) {
           setAllProducts(list);
           const current = list.find((p) => p.slug === slug);
           if (current) {
             setProduct(current);
-            if (current.variants && current.variants.length > 0) {
-              setSelectedVariants((prev) => {
-                const next = { ...prev };
-                current.variants?.forEach((v) => {
+            const effColors = getEffectiveProductColors(current, cats);
+            setSelectedVariants((prev) => {
+              const next = { ...prev };
+              if (current.variants && current.variants.length > 0) {
+                current.variants.forEach((v) => {
                   if (!next[v.name] && v.options && v.options.length > 0) {
                     next[v.name] = v.options[0];
                   }
                 });
-                return next;
-              });
-            }
+              }
+              if (effColors.length > 0 && !next.Colour && !next.Color) {
+                next.Colour = parseColorToken(effColors[0]).label;
+              }
+              return next;
+            });
           }
         }
         setLoadingProduct(false);
@@ -208,10 +216,15 @@ export default function ProductDetailClient({
         .map(([k, v]) => [k, v.trim()])
         .filter(([, v]) => v.length > 0)
     );
+    const effectiveColors = getEffectiveProductColors(product, categories);
+    const mergedVariants: Record<string, string> = { ...selectedVariants };
+    if (effectiveColors.length > 0 && !mergedVariants.Colour && !mergedVariants.Color) {
+      mergedVariants.Colour = parseColorToken(effectiveColors[0]).label;
+    }
     const added = addToBasket(
       product,
       clampedQty,
-      selectedVariants,
+      mergedVariants,
       Object.keys(cleanedNotes).length > 0 ? cleanedNotes : undefined,
       photoUrl || undefined
     );
@@ -395,56 +408,95 @@ export default function ProductDetailClient({
             )}
           </div>
 
-          {/* Variant Option Pills (Matching Reference Image Pill Layout) */}
-          {product.variants && product.variants.length > 0 && (
-            <div className="space-y-3 pt-1">
-              {product.variants.map((variant) => (
-                <div key={variant.name} className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#1C1917] uppercase tracking-wider">
-                      {variant.name}:
-                    </span>
-                    <span className="text-[#7A1C3B] font-semibold">
-                      {selectedVariants[variant.name]}
-                    </span>
-                  </div>
+          {/* Round Colour Swatches & Variant Option Pills */}
+          {(() => {
+            const effectiveColors = getEffectiveProductColors(product, categories);
+            const hasColourVariant = (product.variants || []).some((v) => {
+              const n = v.name.trim().toLowerCase();
+              return n === 'colour' || n === 'color';
+            });
+            const nonColourVariants = (product.variants || []).filter((v) => {
+              const n = v.name.trim().toLowerCase();
+              return n !== 'colour' && n !== 'color';
+            });
+            const activeColourSelection =
+              selectedVariants.Colour ||
+              selectedVariants.Color ||
+              (effectiveColors[0] ? parseColorToken(effectiveColors[0]).label : '');
 
-                  <div className="flex flex-wrap gap-2.5">
-                    {variant.options.map((option, optIdx) => {
-                      const isSelected = selectedVariants[variant.name] === option;
-                      // Display dynamic price tag if it's size variant
-                      const optPrice =
-                        optIdx === 0
-                          ? product.price
-                          : product.price
-                          ? Math.round(product.price * (1 + optIdx * 0.3))
-                          : null;
+            if (!hasColourVariant && nonColourVariants.length === 0 && effectiveColors.length === 0) {
+              return null;
+            }
 
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => handleVariantSelect(variant.name, option)}
-                          className={`flex-1 min-w-[120px] py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-between active:scale-95 transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#F6E9EE] border-[1.5px] border-[#7A1C3B] text-[#7A1C3B] shadow-xs'
-                              : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917] hover:border-[#DFD5CB]'
-                          }`}
-                        >
-                          <span>{option}</span>
-                          {optPrice && (
-                            <span className="font-bold tabular-nums">
-                              ₹{optPrice.toLocaleString('en-IN')}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+            return (
+              <div className="space-y-3 pt-1">
+                {effectiveColors.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#1C1917] uppercase tracking-wider">
+                        Colour:
+                      </span>
+                      <span className="text-[#7A1C3B] font-semibold">
+                        {activeColourSelection}
+                      </span>
+                    </div>
+                    <ColorSwatchRow
+                      colors={effectiveColors}
+                      selected={activeColourSelection}
+                      onSelect={(_, label) => handleVariantSelect('Colour', label)}
+                      size="md"
+                      maxVisible={18}
+                    />
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                )}
+
+                {nonColourVariants.map((variant) => (
+                  <div key={variant.name} className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#1C1917] uppercase tracking-wider">
+                        {variant.name}:
+                      </span>
+                      <span className="text-[#7A1C3B] font-semibold">
+                        {selectedVariants[variant.name]}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2.5">
+                      {variant.options.map((option, optIdx) => {
+                        const isSelected = selectedVariants[variant.name] === option;
+                        const optPrice =
+                          optIdx === 0
+                            ? product.price
+                            : product.price
+                            ? Math.round(product.price * (1 + optIdx * 0.3))
+                            : null;
+
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => handleVariantSelect(variant.name, option)}
+                            className={`flex-1 min-w-[120px] py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-between active:scale-95 transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#F6E9EE] border-[1.5px] border-[#7A1C3B] text-[#7A1C3B] shadow-xs'
+                                : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917] hover:border-[#DFD5CB]'
+                            }`}
+                          >
+                            <span>{option}</span>
+                            {optPrice && (
+                              <span className="font-bold tabular-nums">
+                                ₹{optPrice.toLocaleString('en-IN')}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
 
           {/* Custom Notes & Personalisation Section (Admin Controlled Enable/Disable) */}
           {product.isPersonalised && (

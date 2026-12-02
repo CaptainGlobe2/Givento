@@ -148,6 +148,7 @@ export interface SiteSettings {
     resinFrameStonesPrice?: number;
     hamperWishParagraphPrice?: number;
     jewelleryCategoryUrl?: string;
+    categoryColors?: Record<string, string[]>;
   };
   websiteImages?: Record<string, string>;
 }
@@ -659,6 +660,18 @@ export function getStockCondition(product: Pick<Product, 'stockQuantity' | 'inSt
   return { status: 'in_stock', label: 'In Stock' };
 }
 
+export function mergeColourVariant(
+  variants: Product['variants'] | undefined,
+  customColors: string[] | undefined
+): NonNullable<Product['variants']> {
+  const cleanOthers = (variants || []).filter(
+    (v) => v.name.trim().toLowerCase() !== 'colour' && v.name.trim().toLowerCase() !== 'color'
+  );
+  const cleanColors = Array.from(new Set((customColors || []).map((c) => c.trim()).filter(Boolean)));
+  if (cleanColors.length === 0) return cleanOthers;
+  return [{ name: 'Colour', options: cleanColors }, ...cleanOthers];
+}
+
 export function mapRowToProduct(row: Record<string, unknown>): Product {
   const categoryId = String(row.category_id ?? row.categoryId ?? row.realmId ?? 'bouquets');
   const categoryName = String(row.category_name ?? row.categoryName ?? row.realmName ?? 'Bouquets');
@@ -667,6 +680,15 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
   const rawInStock = row.in_stock ?? row.inStock;
   const inStock = rawInStock === undefined ? stockQuantity > 0 : Boolean(rawInStock) && stockQuantity > 0;
   const priceType = String(row.price_type ?? row.priceType ?? 'fixed') as Product['priceType'];
+  const rawVariants = Array.isArray(row.variants) ? (row.variants as NonNullable<Product['variants']>) : [];
+  const colourVar = rawVariants.find((v) => {
+    const n = v.name.trim().toLowerCase();
+    return n === 'colour' || n === 'color';
+  });
+  const rawCustomColors = row.custom_colors ?? row.customColors;
+  const customColors = Array.isArray(rawCustomColors)
+    ? rawCustomColors.map(String).map((s) => s.trim()).filter(Boolean)
+    : (colourVar?.options || []).map(String).map((s) => s.trim()).filter(Boolean);
 
   return {
     id: String(row.id),
@@ -697,7 +719,7 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
     personalisationFields: Array.isArray(row.personalisation_fields ?? row.personalisationFields)
       ? ((row.personalisation_fields ?? row.personalisationFields) as Product['personalisationFields'])
       : [],
-    variants: Array.isArray(row.variants) ? (row.variants as Product['variants']) : [],
+    variants: customColors.length > 0 ? mergeColourVariant(rawVariants, customColors) : rawVariants,
     tiltDeg: row.tilt_deg != null ? Number(row.tilt_deg) : (row.tiltDeg != null ? Number(row.tiltDeg) : 0),
     tapeColor: (row.tape_color ?? row.tapeColor ?? 'yellow') as Product['tapeColor'],
     storySnippet: row.story_snippet != null ? String(row.story_snippet) : undefined,
@@ -708,11 +730,14 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
     stockQuantity,
     artCategory: String(row.art_category ?? row.artCategory ?? 'bouquet'),
     colors: Array.isArray(row.colors) && row.colors.length >= 3 ? (row.colors as [string, string, string]) : ['#e0a93a', '#7cc4a6', '#e0607e'],
+    customColors: customColors.length > 0 ? customColors : undefined,
   };
 }
 
 export function mapProductToRow(p: Product): Record<string, unknown> {
   const stock = getAvailableStock(p);
+  const syncedVariants =
+    p.customColors !== undefined ? mergeColourVariant(p.variants, p.customColors) : p.variants || [];
   return {
     id: p.id,
     slug: p.slug,
@@ -735,7 +760,7 @@ export function mapProductToRow(p: Product): Record<string, unknown> {
     is_new: !!p.isNew,
     is_personalised: !!p.isPersonalised,
     personalisation_fields: p.personalisationFields || [],
-    variants: p.variants || [],
+    variants: syncedVariants,
     tilt_deg: p.tiltDeg ?? 0,
     tape_color: p.tapeColor || 'yellow',
     story_snippet: p.storySnippet || null,
