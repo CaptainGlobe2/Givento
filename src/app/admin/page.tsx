@@ -10,8 +10,14 @@ import PrintablePackingSlipsModal, {
 } from '../../components/admin/PrintablePackingSlipsModal';
 import ManualOrderModal from '../../components/admin/ManualOrderModal';
 import AdminColorPicker from '../../components/admin/AdminColorPicker';
+import AdminCustomOptionsBuilder from '../../components/admin/AdminCustomOptionsBuilder';
 import { ColorSwatchRow } from '../../components/ColorSwatchRow';
 import { getEffectiveProductColors } from '../../lib/colorSwatches';
+import {
+  getEffectiveNonColourVariants,
+  getEffectivePersonalisationFields,
+  getNonColourVariants,
+} from '../../lib/productCustomOptions';
 import { computeDashboardTotals } from '../../lib/orderMetrics';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
@@ -28,6 +34,8 @@ import {
 } from '../../lib/database';
 import {
   Product,
+  ProductVariant,
+  PersonalisationField,
   Category,
   Realm,
   Subcategory,
@@ -240,6 +248,8 @@ export default function AdminDashboard() {
   const [newProductBadge, setNewProductBadge] = useState('New');
   const [newProductImage, setNewProductImage] = useState('');
   const [newProductColors, setNewProductColors] = useState<string[]>([]);
+  const [newProductVariants, setNewProductVariants] = useState<ProductVariant[]>([]);
+  const [newProductCustomFields, setNewProductCustomFields] = useState<PersonalisationField[]>([]);
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -254,6 +264,8 @@ export default function AdminDashboard() {
   const [editProductBadge, setEditProductBadge] = useState('');
   const [editProductImage, setEditProductImage] = useState('');
   const [editProductColors, setEditProductColors] = useState<string[]>([]);
+  const [editProductVariants, setEditProductVariants] = useState<ProductVariant[]>([]);
+  const [editProductCustomFields, setEditProductCustomFields] = useState<PersonalisationField[]>([]);
 
   // Category Management State
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
@@ -262,6 +274,8 @@ export default function AdminDashboard() {
   const [newCategoryIcon, setNewCategoryIcon] = useState('🎀');
   const [newCategoryDesc, setNewCategoryDesc] = useState('');
   const [newCategoryColors, setNewCategoryColors] = useState<string[]>([]);
+  const [newCategoryVariants, setNewCategoryVariants] = useState<ProductVariant[]>([]);
+  const [newCategoryCustomFields, setNewCategoryCustomFields] = useState<PersonalisationField[]>([]);
 
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editCategoryName, setEditCategoryName] = useState('');
@@ -271,6 +285,8 @@ export default function AdminDashboard() {
   const [editCategorySortOrder, setEditCategorySortOrder] = useState<number>(1);
   const [editCategoryIsActive, setEditCategoryIsActive] = useState<boolean>(true);
   const [editCategoryColors, setEditCategoryColors] = useState<string[]>([]);
+  const [editCategoryVariants, setEditCategoryVariants] = useState<ProductVariant[]>([]);
+  const [editCategoryCustomFields, setEditCategoryCustomFields] = useState<PersonalisationField[]>([]);
 
   // Subcategory management state
   const [isNewSubcatOpen, setIsNewSubcatOpen] = useState(false);
@@ -513,6 +529,11 @@ export default function AdminDashboard() {
     setNewProductRealm(targetCatId);
     setNewProductSubcat(subcategoryId || '');
     setNewProductColors(targetCat?.defaultColors || []);
+    setNewProductVariants(targetCat?.defaultVariants || []);
+    setNewProductCustomFields(targetCat?.defaultPersonalisationFields || []);
+    if ((targetCat?.defaultPersonalisationFields?.length || 0) > 0) {
+      setNewProductCustomNotesEnabled(true);
+    }
     setIsNewProductOpen(true);
   };
 
@@ -549,7 +570,9 @@ export default function AdminDashboard() {
         originalPrice: parsedActualPrice,
         shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
         description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
-        isPersonalised: newProductCustomNotesEnabled,
+        isPersonalised: newProductCustomNotesEnabled || newProductCustomFields.length > 0,
+        personalisationFields: newProductCustomFields.length > 0 ? newProductCustomFields : undefined,
+        variants: newProductVariants.length > 0 ? newProductVariants : undefined,
         badge: newProductBadge.trim() || undefined,
         images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
         customColors: newProductColors.length > 0 ? newProductColors : undefined,
@@ -566,6 +589,8 @@ export default function AdminDashboard() {
       setNewProductBadge('New');
       setNewProductImage('');
       setNewProductColors([]);
+      setNewProductVariants([]);
+      setNewProductCustomFields([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create product.');
@@ -587,6 +612,12 @@ export default function AdminDashboard() {
     setEditProductBadge(p.badge || '');
     setEditProductImage(p.images?.[0] || '/images/sunflower-bouquet.svg');
     setEditProductColors(p.customColors ?? catObj?.defaultColors ?? []);
+    const ownVars = getNonColourVariants(p.variants);
+    setEditProductVariants(ownVars.length > 0 ? ownVars : (catObj?.defaultVariants || []));
+    const ownFields = p.personalisationFields || [];
+    setEditProductCustomFields(
+      ownFields.length > 0 ? ownFields : (catObj?.defaultPersonalisationFields || [])
+    );
   };
 
   const handleSaveEditProduct = async (e: React.FormEvent) => {
@@ -616,7 +647,9 @@ export default function AdminDashboard() {
         originalPrice: parsedActualPrice,
         shortDescription: editProductDesc.trim(),
         description: editProductDesc.trim(),
-        isPersonalised: editProductCustomNotesEnabled,
+        isPersonalised: editProductCustomNotesEnabled || editProductCustomFields.length > 0,
+        personalisationFields: editProductCustomFields,
+        variants: editProductVariants,
         badge: editProductBadge.trim() || undefined,
         images: [editProductImage.trim()],
         customColors: editProductColors,
@@ -642,6 +675,8 @@ export default function AdminDashboard() {
         icon: newCategoryIcon.trim() || '🎀',
         description: newCategoryDesc.trim() || undefined,
         defaultColors: newCategoryColors,
+        defaultVariants: newCategoryVariants,
+        defaultPersonalisationFields: newCategoryCustomFields,
         sortOrder: realms.length + 1,
         isActive: true,
         groupKey: 'more',
@@ -652,6 +687,8 @@ export default function AdminDashboard() {
       setNewCategoryIcon('🎀');
       setNewCategoryDesc('');
       setNewCategoryColors([]);
+      setNewCategoryVariants([]);
+      setNewCategoryCustomFields([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create category.');
@@ -667,6 +704,8 @@ export default function AdminDashboard() {
     setEditCategorySortOrder(cat.sortOrder ?? 1);
     setEditCategoryIsActive(cat.isActive !== false);
     setEditCategoryColors(cat.defaultColors || []);
+    setEditCategoryVariants(cat.defaultVariants || []);
+    setEditCategoryCustomFields(cat.defaultPersonalisationFields || []);
   };
 
   const handleSaveEditCategory = async (e: React.FormEvent) => {
@@ -679,6 +718,8 @@ export default function AdminDashboard() {
         icon: editCategoryIcon.trim() || '🎀',
         description: editCategoryDesc.trim() || undefined,
         defaultColors: editCategoryColors,
+        defaultVariants: editCategoryVariants,
+        defaultPersonalisationFields: editCategoryCustomFields,
         sortOrder: Number(editCategorySortOrder),
         isActive: editCategoryIsActive,
         fantasyName: editCategoryName.trim(),
@@ -1712,7 +1753,7 @@ export default function AdminDashboard() {
                 {/* Add Product Button */}
                 <button
                   type="button"
-                  onClick={() => setIsNewProductOpen(true)}
+                  onClick={() => openNewProductModal()}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-[#FAF7F2] text-[#1C1917] border border-[#EFE8E1] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 text-[#7A1C3B]" />
@@ -3210,6 +3251,29 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
+                      {(() => {
+                        const effVars = getEffectiveNonColourVariants(p, realms);
+                        const effFields = getEffectivePersonalisationFields(p, realms);
+                        if (effVars.length === 0 && effFields.length === 0) return null;
+                        return (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {effVars.map((v) => (
+                              <span
+                                key={v.name}
+                                className="px-2 py-0.5 rounded bg-[#fbf3e4]/70 border border-[#c5a059]/30 text-[10px] font-semibold text-[#7a1c3b]"
+                              >
+                                {v.name}: {v.options.join(', ')}
+                              </span>
+                            ))}
+                            {effFields.length > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[10px] font-semibold text-[#6A5B60]">
+                                +{effFields.length} custom {effFields.length === 1 ? 'box' : 'boxes'}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
+
                       {/* Bouquet Studio Configuration */}
                       <div className="mt-3 p-2.5 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2 text-xs">
                         <label className="flex items-center gap-2 cursor-pointer font-semibold text-[#1c1917]">
@@ -3372,9 +3436,29 @@ export default function AdminDashboard() {
 
                       {/* Category-Wise Default Round Colors */}
                       {cat.defaultColors && cat.defaultColors.length > 0 && (
-                        <div className="mb-2.5 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
+                        <div className="mb-2 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
                           <span className="text-[10px] font-semibold text-[#6A5B60]">Colours</span>
                           <ColorSwatchRow colors={cat.defaultColors} size="xs" maxVisible={8} />
+                        </div>
+                      )}
+
+                      {/* Category-Wise Default Options */}
+                      {((cat.defaultVariants && cat.defaultVariants.length > 0) ||
+                        (cat.defaultPersonalisationFields && cat.defaultPersonalisationFields.length > 0)) && (
+                        <div className="mb-2.5 flex flex-wrap gap-1">
+                          {(cat.defaultVariants || []).map((v) => (
+                            <span
+                              key={v.name}
+                              className="px-2 py-0.5 rounded bg-[#fbf3e4]/70 border border-[#c5a059]/30 text-[10px] font-semibold text-[#7a1c3b]"
+                            >
+                              {v.name}: {v.options.join(', ')}
+                            </span>
+                          ))}
+                          {(cat.defaultPersonalisationFields || []).length > 0 && (
+                            <span className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[10px] font-semibold text-[#6A5B60]">
+                              +{cat.defaultPersonalisationFields?.length} custom boxes
+                            </span>
+                          )}
                         </div>
                       )}
 
@@ -5414,6 +5498,8 @@ export default function AdminDashboard() {
                       setNewProductRealm(nextCatId);
                       setNewProductSubcat('');
                       setNewProductColors(nextCat?.defaultColors || []);
+                      setNewProductVariants(nextCat?.defaultVariants || []);
+                      setNewProductCustomFields(nextCat?.defaultPersonalisationFields || []);
                     }}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   >
@@ -5552,6 +5638,21 @@ export default function AdminDashboard() {
                 onResetToInherit={() =>
                   setNewProductColors(realms.find((r) => r.id === newProductRealm)?.defaultColors || [])
                 }
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Custom Options & Text Boxes (Size, Shape, Name, etc.)"
+                variants={newProductVariants}
+                onVariantsChange={setNewProductVariants}
+                customFields={newProductCustomFields}
+                onCustomFieldsChange={setNewProductCustomFields}
+                categoryDefaultVariants={realms.find((r) => r.id === newProductRealm)?.defaultVariants}
+                categoryDefaultFields={realms.find((r) => r.id === newProductRealm)?.defaultPersonalisationFields}
+                onCopyFromCategory={() => {
+                  const cat = realms.find((r) => r.id === newProductRealm);
+                  setNewProductVariants(cat?.defaultVariants || []);
+                  setNewProductCustomFields(cat?.defaultPersonalisationFields || []);
+                }}
               />
 
               {/* Direct Image Upload Box */}
@@ -5750,6 +5851,21 @@ export default function AdminDashboard() {
                 }
               />
 
+              <AdminCustomOptionsBuilder
+                title="Custom Options & Text Boxes (Size, Shape, Name, etc.)"
+                variants={editProductVariants}
+                onVariantsChange={setEditProductVariants}
+                customFields={editProductCustomFields}
+                onCustomFieldsChange={setEditProductCustomFields}
+                categoryDefaultVariants={realms.find((r) => r.id === editProductCategory)?.defaultVariants}
+                categoryDefaultFields={realms.find((r) => r.id === editProductCategory)?.defaultPersonalisationFields}
+                onCopyFromCategory={() => {
+                  const cat = realms.find((r) => r.id === editProductCategory);
+                  setEditProductVariants(cat?.defaultVariants || []);
+                  setEditProductCustomFields(cat?.defaultPersonalisationFields || []);
+                }}
+              />
+
               {/* Direct Image Upload / Replace Box */}
               <ImageUploader
                 value={editProductImage}
@@ -5782,7 +5898,7 @@ export default function AdminDashboard() {
       {/* ==================================================== */}
       {isNewCategoryOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-xl my-4">
             <button
               onClick={() => setIsNewCategoryOpen(false)}
               className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
@@ -5853,6 +5969,14 @@ export default function AdminDashboard() {
                 onChange={setNewCategoryColors}
               />
 
+              <AdminCustomOptionsBuilder
+                title="Category Default Options (Applies to Products in Category)"
+                variants={newCategoryVariants}
+                onVariantsChange={setNewCategoryVariants}
+                customFields={newCategoryCustomFields}
+                onCustomFieldsChange={setNewCategoryCustomFields}
+              />
+
               <button
                 type="submit"
                 className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition mt-2"
@@ -5869,7 +5993,7 @@ export default function AdminDashboard() {
       {/* ==================================================== */}
       {editingCategory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-xl my-4">
             <button
               onClick={() => setEditingCategory(null)}
               className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
@@ -5955,6 +6079,14 @@ export default function AdminDashboard() {
                 label="Category Default Round Colours"
                 value={editCategoryColors}
                 onChange={setEditCategoryColors}
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Category Default Options (Applies to Products in Category)"
+                variants={editCategoryVariants}
+                onVariantsChange={setEditCategoryVariants}
+                customFields={editCategoryCustomFields}
+                onCustomFieldsChange={setEditCategoryCustomFields}
               />
 
               <div className="flex gap-2 pt-2">

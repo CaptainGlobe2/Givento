@@ -1173,9 +1173,6 @@
   .min-w-\[20px\] {
     min-width: 20px;
   }
-  .min-w-\[120px\] {
-    min-width: 120px;
-  }
   .min-w-\[130px\] {
     min-width: 130px;
   }
@@ -4422,6 +4419,9 @@
     }
     .sm\:col-span-5 {
       grid-column: span 5 / span 5;
+    }
+    .sm\:col-span-6 {
+      grid-column: span 6 / span 6;
     }
     .sm\:col-span-7 {
       grid-column: span 7 / span 7;

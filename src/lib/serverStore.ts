@@ -409,11 +409,19 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
         ...(settingsRes.data.value as Partial<SiteSettings>),
       };
     }
-    const catColors = snap.settings.customStudioConfig?.categoryColors || {};
-    snap.categories = snap.categories.map((c) => {
-      const savedColors = catColors[c.id] || catColors[c.slug];
-      return savedColors ? { ...c, defaultColors: savedColors } : c;
-    });
+    const catDefaults = snap.settings.customStudioConfig;
+    const hydrateCat = (c: Category): Category => {
+      const savedColors = catDefaults?.categoryColors?.[c.id] || catDefaults?.categoryColors?.[c.slug];
+      const savedVariants = catDefaults?.categoryVariants?.[c.id] || catDefaults?.categoryVariants?.[c.slug];
+      const savedFields = catDefaults?.categoryCustomFields?.[c.id] || catDefaults?.categoryCustomFields?.[c.slug];
+      return {
+        ...c,
+        ...(savedColors ? { defaultColors: savedColors } : {}),
+        ...(savedVariants ? { defaultVariants: savedVariants } : {}),
+        ...(savedFields ? { defaultPersonalisationFields: savedFields } : {}),
+      };
+    };
+    snap.categories = snap.categories.map(hydrateCat);
     if (!histRes.error && Array.isArray(histRes.data) && histRes.data.length > 0) {
       snap.statusHistory = histRes.data.map((r: Record<string, unknown>) => ({
         id: String(r.id),
@@ -745,28 +753,34 @@ export const serverStore = {
   // CATEGORIES
   async getCategories(): Promise<Category[]> {
     const snap = await ensureStoreInitialized();
-    const catColorsMap = snap.settings.customStudioConfig?.categoryColors || {};
+    const cfg = snap.settings.customStudioConfig;
     return [...snap.categories]
       .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99))
       .map((c) => {
-        const mapped = catColorsMap[c.id] || catColorsMap[c.slug];
-        return c.defaultColors !== undefined ? c : mapped ? { ...c, defaultColors: mapped } : c;
+        const savedColors = cfg?.categoryColors?.[c.id] || cfg?.categoryColors?.[c.slug];
+        const savedVariants = cfg?.categoryVariants?.[c.id] || cfg?.categoryVariants?.[c.slug];
+        const savedFields = cfg?.categoryCustomFields?.[c.id] || cfg?.categoryCustomFields?.[c.slug];
+        return {
+          ...c,
+          ...(c.defaultColors === undefined && savedColors ? { defaultColors: savedColors } : {}),
+          ...(c.defaultVariants === undefined && savedVariants ? { defaultVariants: savedVariants } : {}),
+          ...(c.defaultPersonalisationFields === undefined && savedFields
+            ? { defaultPersonalisationFields: savedFields }
+            : {}),
+        };
       });
   },
 
   async getCategoryBySlug(slug: string): Promise<Category | null> {
-    const snap = await ensureStoreInitialized();
-    const catColorsMap = snap.settings.customStudioConfig?.categoryColors || {};
-    const found =
-      snap.categories.find(
+    const list = await this.getCategories();
+    return (
+      list.find(
         (c) =>
           c.slug.toLowerCase() === slug.toLowerCase() ||
           c.id.toLowerCase() === slug.toLowerCase() ||
           c.groupKey?.toLowerCase() === slug.toLowerCase()
-      ) || null;
-    if (!found) return null;
-    const mapped = catColorsMap[found.id] || catColorsMap[found.slug];
-    return found.defaultColors !== undefined ? found : mapped ? { ...found, defaultColors: mapped } : found;
+      ) || null
+    );
   },
 
   async addCategory(newCategory: Partial<Category>): Promise<Category> {
@@ -784,6 +798,12 @@ export const serverStore = {
     const cleanDefaultColors = Array.isArray(newCategory.defaultColors)
       ? Array.from(new Set(newCategory.defaultColors.map((x) => x.trim()).filter(Boolean)))
       : undefined;
+    const cleanDefaultVariants = Array.isArray(newCategory.defaultVariants)
+      ? newCategory.defaultVariants.filter((v) => v.name.trim() && v.options.length > 0)
+      : undefined;
+    const cleanDefaultFields = Array.isArray(newCategory.defaultPersonalisationFields)
+      ? newCategory.defaultPersonalisationFields.filter((f) => f.label.trim())
+      : undefined;
     const cat: Category = {
       id,
       slug,
@@ -797,18 +817,44 @@ export const serverStore = {
       fantasyName: newCategory.fantasyName || newCategory.name || 'New Category',
       tagColor: newCategory.tagColor || 'peach',
       ...(cleanDefaultColors ? { defaultColors: cleanDefaultColors } : {}),
+      ...(cleanDefaultVariants ? { defaultVariants: cleanDefaultVariants } : {}),
+      ...(cleanDefaultFields ? { defaultPersonalisationFields: cleanDefaultFields } : {}),
     };
 
     snap.categories.push(cat);
-    if (cleanDefaultColors !== undefined) {
+    const hasConfigChanges =
+      cleanDefaultColors !== undefined ||
+      cleanDefaultVariants !== undefined ||
+      cleanDefaultFields !== undefined;
+    if (hasConfigChanges) {
       snap.settings = {
         ...snap.settings,
         customStudioConfig: {
           ...(snap.settings.customStudioConfig || {}),
-          categoryColors: {
-            ...(snap.settings.customStudioConfig?.categoryColors || {}),
-            [id]: cleanDefaultColors,
-          },
+          ...(cleanDefaultColors !== undefined
+            ? {
+                categoryColors: {
+                  ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                  [id]: cleanDefaultColors,
+                },
+              }
+            : {}),
+          ...(cleanDefaultVariants !== undefined
+            ? {
+                categoryVariants: {
+                  ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                  [id]: cleanDefaultVariants,
+                },
+              }
+            : {}),
+          ...(cleanDefaultFields !== undefined
+            ? {
+                categoryCustomFields: {
+                  ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                  [id]: cleanDefaultFields,
+                },
+              }
+            : {}),
         },
       };
     }
@@ -820,7 +866,7 @@ export const serverStore = {
         'categories.upsert',
         supabaseServer.from('categories').upsert([mapCategoryToRow(cat)], { onConflict: 'id' })
       );
-      if (cleanDefaultColors !== undefined) {
+      if (hasConfigChanges) {
         await runSupabaseSync(
           'site_settings.upsert',
           supabaseServer.from('site_settings').upsert(
@@ -843,21 +889,55 @@ export const serverStore = {
       updates.defaultColors !== undefined
         ? Array.from(new Set(updates.defaultColors.map((x) => x.trim()).filter(Boolean)))
         : undefined;
+    const cleanDefaultVariants =
+      updates.defaultVariants !== undefined
+        ? updates.defaultVariants.filter((v) => v.name.trim() && v.options.length > 0)
+        : undefined;
+    const cleanDefaultFields =
+      updates.defaultPersonalisationFields !== undefined
+        ? updates.defaultPersonalisationFields.filter((f) => f.label.trim())
+        : undefined;
     const updated: Category = {
       ...snap.categories[idx],
       ...updates,
       ...(cleanDefaultColors !== undefined ? { defaultColors: cleanDefaultColors } : {}),
+      ...(cleanDefaultVariants !== undefined ? { defaultVariants: cleanDefaultVariants } : {}),
+      ...(cleanDefaultFields !== undefined ? { defaultPersonalisationFields: cleanDefaultFields } : {}),
     };
     snap.categories[idx] = updated;
-    if (cleanDefaultColors !== undefined) {
+    const hasConfigChanges =
+      cleanDefaultColors !== undefined ||
+      cleanDefaultVariants !== undefined ||
+      cleanDefaultFields !== undefined;
+    if (hasConfigChanges) {
       snap.settings = {
         ...snap.settings,
         customStudioConfig: {
           ...(snap.settings.customStudioConfig || {}),
-          categoryColors: {
-            ...(snap.settings.customStudioConfig?.categoryColors || {}),
-            [id]: cleanDefaultColors,
-          },
+          ...(cleanDefaultColors !== undefined
+            ? {
+                categoryColors: {
+                  ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                  [id]: cleanDefaultColors,
+                },
+              }
+            : {}),
+          ...(cleanDefaultVariants !== undefined
+            ? {
+                categoryVariants: {
+                  ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                  [id]: cleanDefaultVariants,
+                },
+              }
+            : {}),
+          ...(cleanDefaultFields !== undefined
+            ? {
+                categoryCustomFields: {
+                  ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                  [id]: cleanDefaultFields,
+                },
+              }
+            : {}),
         },
       };
     }
@@ -869,7 +949,7 @@ export const serverStore = {
         'categories.update',
         supabaseServer.from('categories').update(mapCategoryToRow(updated)).eq('id', id)
       );
-      if (cleanDefaultColors !== undefined) {
+      if (hasConfigChanges) {
         await runSupabaseSync(
           'site_settings.upsert',
           supabaseServer.from('site_settings').upsert(

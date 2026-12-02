@@ -4,6 +4,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
+  Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   MapPin,
@@ -14,6 +16,8 @@ interface ExpoSlide {
   id: string;
   badge: string;
   badgeStyle: string;
+  statusLabel: string;
+  isAttended: boolean;
   title: string;
   summary: string;
   location: string;
@@ -26,6 +30,8 @@ const EXPO_SLIDES: ExpoSlide[] = [
     id: 'upcoming-adirai',
     badge: 'Upcoming Expo',
     badgeStyle: 'bg-[#F6E9EE] text-[#7A1C3B] border-[#FADDE3]',
+    statusLabel: '',
+    isAttended: false,
     title: 'Adirai Handcraft & Boutique Fair',
     summary: 'Shop our bouquets, Nikah frames, and stainless steel jewellery live.',
     location: 'Adirampattinam, Tamil Nadu',
@@ -36,6 +42,8 @@ const EXPO_SLIDES: ExpoSlide[] = [
     id: 'attended-thanjavur',
     badge: 'Attended Expo',
     badgeStyle: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    statusLabel: 'Completed Exhibition',
+    isAttended: true,
     title: 'Thanjavur Artisan & Gift Pop-Up',
     summary: 'Thank you to everyone who visited our booth for custom bouquets and frames.',
     location: 'Thanjavur, Tamil Nadu',
@@ -132,6 +140,16 @@ export default function ExpoSection() {
                     >
                       {activeSlide.badge}
                     </span>
+                    {activeSlide.statusLabel && (
+                      <span className="text-xs font-body text-[#8C827A] inline-flex items-center gap-1">
+                        {activeSlide.isAttended ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Calendar className="w-3.5 h-3.5 text-[#7A1C3B]" />
+                        )}
+                        <span>{activeSlide.statusLabel}</span>
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-heading font-normal text-lg sm:text-2xl text-[#1C1917] leading-snug">

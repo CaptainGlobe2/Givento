@@ -30,6 +30,8 @@ export interface Category {
   tiltDeg?: number;
   highlightItem?: string;
   defaultColors?: string[];
+  defaultVariants?: ProductVariant[];
+  defaultPersonalisationFields?: PersonalisationField[];
 }
 
 export type Realm = Category;

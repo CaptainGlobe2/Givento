@@ -1,5 +1,7 @@
 import {
   Product,
+  ProductVariant,
+  PersonalisationField,
   Category,
   Realm,
   Subcategory,
@@ -149,6 +151,8 @@ export interface SiteSettings {
     hamperWishParagraphPrice?: number;
     jewelleryCategoryUrl?: string;
     categoryColors?: Record<string, string[]>;
+    categoryVariants?: Record<string, ProductVariant[]>;
+    categoryCustomFields?: Record<string, PersonalisationField[]>;
   };
   websiteImages?: Record<string, string>;
 }
