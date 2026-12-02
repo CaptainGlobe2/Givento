@@ -8,6 +8,7 @@ import CircularCategories from './CircularCategories';
 import NewArrivalsSection from './NewArrivalsSection';
 import CustomerReviewsSection from './CustomerReviewsSection';
 import ExpoSection from './ExpoSection';
+import CustomGiftAiChat from './CustomGiftAiChat';
 import HomeContactSection from './HomeContactSection';
 import Footer from './Footer';
 import { Category, Product } from '../types';
@@ -62,6 +63,11 @@ export default function HomeClient({
         <CustomerReviewsSection />
 
         <ExpoSection />
+
+        <CustomGiftAiChat
+          products={initialProducts}
+          categories={initialCategories}
+        />
 
         <HomeContactSection />
       </main>

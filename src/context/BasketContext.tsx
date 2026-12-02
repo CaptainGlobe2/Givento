@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BasketItem, Product } from '../types';
 import { CustomBouquetLine } from '../types/bouquet';
+import type { CustomGiftSelectionSummary } from '../lib/customGiftConfig';
 import { useAuth } from './AuthContext';
 import { getAvailableStock, isProductOutOfStock } from '../lib/storeTypes';
 
@@ -27,6 +28,16 @@ interface BasketContextType {
     photoUrl?: string
   ) => boolean;
   addCustomBouquetToBasket: (bouquet: CustomBouquetLine) => boolean;
+  addCustomGiftToBasket: (payload: {
+    key: string;
+    name: string;
+    description: string;
+    image?: string;
+    totalPrice: number;
+    hasConfirmedByGivento?: boolean;
+    spec: CustomGiftSelectionSummary;
+    personalisation: Record<string, string>;
+  }) => boolean;
   removeFromBasket: (itemId: string) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   clearBasket: () => void;
@@ -235,6 +246,78 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const performAddCustomGiftToBasket = (payload: {
+    key: string;
+    name: string;
+    description: string;
+    image?: string;
+    totalPrice: number;
+    hasConfirmedByGivento?: boolean;
+    spec: CustomGiftSelectionSummary;
+    personalisation: Record<string, string>;
+  }) => {
+    setItems((prev) => {
+      const existingIndex = prev.findIndex((i) => i.customGiftSpec?.key === payload.key);
+      let next: BasketItem[];
+      if (existingIndex > -1) {
+        next = prev.map((item, idx) =>
+          idx === existingIndex ? { ...item, quantity: item.quantity + 1 } : item
+        );
+      } else {
+        const customProduct: Product = {
+          id: `custom-gift-${payload.key}`,
+          slug: 'custom-gift',
+          name: payload.name,
+          realmId: payload.spec.giftType,
+          realmName:
+            payload.spec.giftType === 'bouquet'
+              ? 'Custom Bouquet'
+              : payload.spec.giftType === 'hamper'
+              ? 'Custom Hamper'
+              : 'Custom Resin',
+          priceType: payload.hasConfirmedByGivento ? 'on_request' : 'fixed',
+          price: payload.hasConfirmedByGivento ? null : payload.totalPrice,
+          priceFrom: payload.hasConfirmedByGivento ? payload.totalPrice : undefined,
+          shortDescription: payload.description,
+          description: payload.description,
+          images: [payload.image || '/images/sunflower-bouquet.svg'],
+          inStock: true,
+          isPersonalised: true,
+        };
+        const newItem: BasketItem = {
+          id: `cg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          product: customProduct,
+          quantity: 1,
+          personalisationData: payload.personalisation,
+          customGiftSpec: {
+            ...payload.spec,
+            key: payload.key,
+            totalPrice: payload.totalPrice,
+            hasConfirmedByGivento: payload.hasConfirmedByGivento,
+          },
+        };
+        next = [...prev, newItem];
+      }
+      persistBasketItems(next);
+      return next;
+    });
+  };
+
+  const addCustomGiftToBasket = (payload: {
+    key: string;
+    name: string;
+    description: string;
+    image?: string;
+    totalPrice: number;
+    hasConfirmedByGivento?: boolean;
+    spec: CustomGiftSelectionSummary;
+    personalisation: Record<string, string>;
+  }): boolean => {
+    return requireAuth('Sign in with your email to add your custom gift to cart.', () => {
+      performAddCustomGiftToBasket(payload);
+    });
+  };
+
   const removeFromBasket = (itemId: string) => {
     setItems((prev) => {
       const next = prev.filter((i) => i.id !== itemId);
@@ -251,7 +334,9 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) => {
       const target = prev.find((i) => i.id === itemId);
       const maxStock =
-        target && !target.isCustomBouquet ? getAvailableStock(target.product) : 999;
+        target && !target.isCustomBouquet && !target.customGiftSpec
+          ? getAvailableStock(target.product)
+          : 999;
       const clampedQty = maxStock > 0 ? Math.min(quantity, maxStock) : quantity;
       const next = prev.map((i) => (i.id === itemId ? { ...i, quantity: clampedQty } : i));
       persistBasketItems(next);
@@ -367,6 +452,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
         setSendAsGift,
         addToBasket,
         addCustomBouquetToBasket,
+        addCustomGiftToBasket,
         removeFromBasket,
         updateQuantity,
         clearBasket,

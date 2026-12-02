@@ -894,6 +894,9 @@
   .max-h-\[94vh\] {
     max-height: 94vh;
   }
+  .max-h-\[320px\] {
+    max-height: 320px;
+  }
   .max-h-full {
     max-height: 100%;
   }
@@ -1109,6 +1112,9 @@
   }
   .max-w-\[520px\] {
     max-width: 520px;
+  }
+  .max-w-\[920px\] {
+    max-width: 920px;
   }
   .max-w-\[1180px\] {
     max-width: 1180px;
@@ -1733,6 +1739,9 @@
   .border-\[\#C5A059\]\/30 {
     border-color: color-mix(in oklab, #C5A059 30%, transparent);
   }
+  .border-\[\#C5A059\]\/40 {
+    border-color: color-mix(in oklab, #C5A059 40%, transparent);
+  }
   .border-\[\#D4AF37\]\/60 {
     border-color: color-mix(in oklab, #D4AF37 60%, transparent);
   }
@@ -2098,6 +2107,9 @@
   }
   .bg-\[\#F6E9EE\] {
     background-color: #F6E9EE;
+  }
+  .bg-\[\#F6E9EE\]\/60 {
+    background-color: color-mix(in oklab, #F6E9EE 60%, transparent);
   }
   .bg-\[\#F6E9EE\]\/70 {
     background-color: color-mix(in oklab, #F6E9EE 70%, transparent);
@@ -3730,9 +3742,6 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .\[clip-path\:polygon\(50\%_0\%\,100\%_25\%\,100\%_75\%\,50\%_100\%\,0\%_75\%\,0\%_25\%\)\] {
-    clip-path: polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
-  }
   @media (hover: hover) {
     .group-hover\:translate-x-0\.5:is(:where(.group):hover *) {
       --tw-translate-x: calc(var(--spacing) * 0.5);
@@ -3943,6 +3952,9 @@
     .hover\:border-\[\#7A1C3B\]\/40:hover {
       border-color: color-mix(in oklab, #7A1C3B 40%, transparent);
     }
+    .hover\:border-\[\#7A1C3B\]\/50:hover {
+      border-color: color-mix(in oklab, #7A1C3B 50%, transparent);
+    }
     .hover\:border-\[\#7a1c3b\]:hover {
       border-color: #7a1c3b;
     }
@@ -3951,6 +3963,9 @@
     }
     .hover\:border-\[\#25D366\]:hover {
       border-color: #25D366;
+    }
+    .hover\:border-\[\#D5CCC3\]:hover {
+      border-color: #D5CCC3;
     }
     .hover\:border-\[\#D9C8BC\]:hover {
       border-color: #D9C8BC;
@@ -4053,6 +4068,9 @@
     }
     .hover\:bg-\[\#FDF3F5\]:hover {
       background-color: #FDF3F5;
+    }
+    .hover\:bg-\[\#f4e6c9\]:hover {
+      background-color: #f4e6c9;
     }
     .hover\:bg-\[\#f5ece1\]:hover {
       background-color: #f5ece1;
@@ -4522,6 +4540,9 @@
     }
     .sm\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .sm\:grid-cols-5 {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
     }
     .sm\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));

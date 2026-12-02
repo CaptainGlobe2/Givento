@@ -177,6 +177,7 @@ export interface CheckoutItemInput {
     cardMessage?: string;
     hasPhotos?: boolean;
   };
+  customGiftSpec?: import('./customGiftConfig').CustomGiftSelectionSummary;
 }
 
 export interface StoreSnapshot {
@@ -562,8 +563,9 @@ export const INITIAL_CUSTOMIZATION_OPTIONS: CustomizationOption[] = [
   { id: 'res-opt-pl', typeId: 'resin', groupName: 'product_type', name: 'Arabic Calligraphy Name Plaque', priceModifier: 499, stock: 15, isActive: true },
   { id: 'res-opt-pg', typeId: 'resin', groupName: 'product_type', name: 'Phone Grip Pop-Socket', priceModifier: 179, stock: 35, isActive: true },
   { id: 'res-shp-init', typeId: 'resin', groupName: 'shape', name: 'Letter Initial (A–Z)', priceModifier: 0, stock: 100, isActive: true },
-  { id: 'res-shp-hex', typeId: 'resin', groupName: 'shape', name: 'Geometric Hexagon', priceModifier: 0, stock: 100, isActive: true },
+  { id: 'res-shp-cir', typeId: 'resin', groupName: 'shape', name: 'Circle', priceModifier: 0, stock: 100, isActive: true },
   { id: 'res-shp-hrt', typeId: 'resin', groupName: 'shape', name: 'Heart', priceModifier: 0, stock: 100, isActive: true },
+  { id: 'res-shp-sqr', typeId: 'resin', groupName: 'shape', name: 'Square', priceModifier: 0, stock: 100, isActive: true },
   { id: 'res-shp-geo', typeId: 'resin', groupName: 'shape', name: 'Raw Geode Edge', priceModifier: 30, stock: 40, isActive: true },
   { id: 'res-shp-arch', typeId: 'resin', groupName: 'shape', name: 'Boutique Arch', priceModifier: 40, stock: 30, isActive: true },
   { id: 'res-col-clr', typeId: 'resin', groupName: 'color_tint', name: 'Crystal Clear (Glass Effect)', priceModifier: 0, stock: 100, isActive: true },

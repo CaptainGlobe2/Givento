@@ -92,15 +92,29 @@ export default function ResinBuilder() {
     return grouped.packaging.find((o) => o.id === selectedPackagingId) || grouped.packaging[0];
   }, [grouped.packaging, selectedPackagingId]);
 
+  const needsResinPackaging = useMemo(() => {
+    const nm = currentProductType?.name || '';
+    return /frame|clock/i.test(nm);
+  }, [currentProductType]);
+
   // Total price calculation
   const calculatedTotal = useMemo(() => {
     let tot = currentProductType?.priceModifier || 199;
     tot += currentShape?.priceModifier || 0;
     tot += currentTint?.priceModifier || 0;
     tot += currentFlakes?.priceModifier || 0;
-    tot += currentPackaging?.priceModifier || 0;
+    if (needsResinPackaging) {
+      tot += currentPackaging?.priceModifier || 0;
+    }
     return tot;
-  }, [currentProductType, currentShape, currentTint, currentFlakes, currentPackaging]);
+  }, [
+    currentProductType,
+    currentShape,
+    currentTint,
+    currentFlakes,
+    currentPackaging,
+    needsResinPackaging,
+  ]);
 
   // Price animation bump
   useEffect(() => {
@@ -129,17 +143,11 @@ export default function ResinBuilder() {
 
   // Add to Bag
   const handleAddToBag = () => {
-    const selectedOptionIds = [
-      currentProductType?.id,
-      currentShape?.id,
-      currentTint?.id,
-      currentFlakes?.id,
-      currentPackaging?.id,
-    ].filter(Boolean) as string[];
-
     const finalName = currentShape?.name.includes('Initial')
       ? `${currentProductType?.name || 'Resin Keepsake'} (Letter ${selectedLetter})`
       : `${currentProductType?.name || 'Resin Keepsake'} (${currentShape?.name})`;
+
+    const pkgLabel = needsResinPackaging ? currentPackaging?.name || 'Protective Packaging' : 'Not needed';
 
     const customResinProduct: Product = {
       id: `resin-custom-${Date.now()}`,
@@ -152,7 +160,7 @@ export default function ResinBuilder() {
       priceType: 'fixed',
       price: calculatedTotal,
       shortDescription: `Handcrafted resin with ${currentFlakes?.name}, ${currentTint?.name} tint.`,
-      description: `Bespoke hand-poured epoxy resin keepsake. Shape: ${currentShape?.name}, Color: ${currentTint?.name}, Flakes: ${currentFlakes?.name}, Packaging: ${currentPackaging?.name}.`,
+      description: `Bespoke hand-poured epoxy resin keepsake. Shape: ${currentShape?.name}, Color: ${currentTint?.name}, Flakes: ${currentFlakes?.name}, Packaging: ${pkgLabel}.`,
       images: ['/images/resin-keychain.svg'],
       inStock: true,
       isPersonalised: true,
@@ -165,7 +173,7 @@ export default function ResinBuilder() {
       'Color Tint': currentTint?.name || '',
       'Flakes & Foil': currentFlakes?.name || '',
       'Name / Calligraphy Text': nameText.trim() || 'No name requested',
-      'Packaging': currentPackaging?.name || '',
+      'Packaging': pkgLabel,
       ...(specialNotes.trim() ? { 'Artisan Instructions': specialNotes.trim() } : {}),
     };
 
@@ -251,7 +259,7 @@ export default function ResinBuilder() {
               <span>Select shape &amp; silhouette</span>
             </h3>
             <p className="m-0 mb-3.5 ml-10 text-[0.84rem] text-[#6a5b60]">
-              Custom letter initials, geometric hexagons, hearts, or raw geode edges.
+              Custom letter initials, circles, hearts, squares, or raw geode edges.
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-3.5">
@@ -440,26 +448,36 @@ export default function ResinBuilder() {
               <span>Packaging &amp; artisan notes</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3.5">
-              {grouped.packaging.map((pkg) => {
-                const isSelected = selectedPackagingId === pkg.id;
-                return (
-                  <button
-                    key={pkg.id}
-                    type="button"
-                    onClick={() => setSelectedPackagingId(pkg.id)}
-                    className={`relative flex items-center justify-between text-left bg-white border-[1.5px] rounded-[6px] p-3 transition-colors cursor-pointer ${
-                      isSelected ? 'border-[#7a1c3b] bg-[#f6e9ee]' : 'border-[#e8dcdc] hover:border-[#cfb6bd]'
-                    }`}
-                  >
-                    <b className="font-bold text-[0.88rem] text-[#231a1d]">{pkg.name}</b>
-                    <span className="font-bold text-[0.84rem] text-[#7a1c3b]">
-                      {pkg.priceModifier > 0 ? `+₹${pkg.priceModifier}` : 'Included'}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="mb-3 rounded-[8px] border border-[#C5A059]/40 bg-[#FBF3E4] p-2.5 text-xs text-[#231a1d]">
+              <strong className="text-[#7A1C3B]">Printing Notice:</strong> Custom printing is available only in <strong>BLACK</strong> colour.
             </div>
+
+            {needsResinPackaging ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3.5">
+                {grouped.packaging.map((pkg) => {
+                  const isSelected = selectedPackagingId === pkg.id;
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => setSelectedPackagingId(pkg.id)}
+                      className={`relative flex items-center justify-between text-left bg-white border-[1.5px] rounded-[6px] p-3 transition-colors cursor-pointer ${
+                        isSelected ? 'border-[#7a1c3b] bg-[#f6e9ee]' : 'border-[#e8dcdc] hover:border-[#cfb6bd]'
+                      }`}
+                    >
+                      <b className="font-bold text-[0.88rem] text-[#231a1d]">{pkg.name}</b>
+                      <span className="font-bold text-[0.84rem] text-[#7a1c3b]">
+                        {pkg.priceModifier > 0 ? `+₹${pkg.priceModifier}` : 'Included'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mb-3.5 text-xs text-[#6a5b60] bg-[#faf6f4] border border-[#e8dcdc] rounded-[6px] p-2.5">
+                Resin packaging is only required for Resin Frame &amp; Clock — no packaging charge needed for {currentProductType?.name || 'this item'}.
+              </p>
+            )}
 
             <div>
               <label htmlFor="resinNotes" className="block text-xs font-bold text-[#231a1d] mb-1">
@@ -495,8 +513,8 @@ export default function ResinBuilder() {
           <div className="bg-[#faf6f4] rounded-[10px] p-4 flex items-center justify-center min-h-[220px] relative overflow-hidden border border-[#e8dcdc]">
             <div
               className={`relative flex items-center justify-center transition-all duration-300 shadow-md ${
-                currentShape?.name.includes('Hexagon')
-                  ? 'w-36 h-36 [clip-path:polygon(50%_0%,100%_25%,100%_75%,50%_100%,0%_75%,0%_25%)]'
+                currentShape?.name.includes('Circle')
+                  ? 'w-36 h-36 rounded-full'
                   : currentShape?.name.includes('Heart')
                   ? 'w-36 h-36 rounded-[50%_50%_50%_50%/60%_60%_40%_40%]'
                   : currentShape?.name.includes('Geode')
@@ -596,9 +614,11 @@ export default function ResinBuilder() {
               </span>
             </li>
             <li className="flex justify-between gap-2.5 py-1.5 border-b border-[#e8dcdc]">
-              <span>Packaging: {currentPackaging?.name}</span>
+              <span>Packaging: {needsResinPackaging ? currentPackaging?.name : 'Not needed'}</span>
               <span className="font-bold tabular-nums">
-                {currentPackaging?.priceModifier ? `+₹${currentPackaging.priceModifier}` : 'Included'}
+                {needsResinPackaging && currentPackaging?.priceModifier
+                  ? `+₹${currentPackaging.priceModifier}`
+                  : '₹0'}
               </span>
             </li>
           </ul>

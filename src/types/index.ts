@@ -84,6 +84,11 @@ export interface BasketItem {
   giftNote?: string;
   isCustomBouquet?: boolean;
   customBouquet?: import('./bouquet').CustomBouquetLine;
+  customGiftSpec?: import('../lib/customGiftConfig').CustomGiftSelectionSummary & {
+    key: string;
+    totalPrice: number;
+    hasConfirmedByGivento?: boolean;
+  };
 }
 
 export interface ExpoEvent {
