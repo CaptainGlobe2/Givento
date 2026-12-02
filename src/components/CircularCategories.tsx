@@ -205,7 +205,7 @@ export default function CircularCategories({
   };
 
   return (
-    <section className="bg-white pt-5 pb-3 sm:pt-7 sm:pb-4 border-b border-[#EFE8E1]/60">
+    <section className="bg-gradient-to-b from-[#FAF7F2] via-white to-white pt-4 pb-5 sm:pt-6 sm:pb-6 border-b border-[#EFE8E1]/70">
       <div className="max-w-[1180px] mx-auto px-3 sm:px-6">
         {headline && (
           <h2 className="font-display font-normal text-xl sm:text-2xl text-[#1C1917] tracking-tight mb-4 text-center">
@@ -261,9 +261,9 @@ export default function CircularCategories({
                   >
                     {/* Circular Avatar Container */}
                     <div
-                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[#FAF7F2] p-0.5 transition-all duration-300 relative flex items-center justify-center ${isSelected
+                      className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-white p-1 transition-all duration-300 relative flex items-center justify-center shadow-2xs ${isSelected
                           ? 'ring-2 ring-[#7A1C3B] ring-offset-2 scale-105 shadow-sm'
-                          : 'ring-1 ring-[#EFE8E1] group-hover:scale-105 group-hover:ring-[#7A1C3B]/50'
+                          : 'ring-1 ring-[#E6DACF] group-hover:scale-105 group-hover:ring-[#C5A059]'
                         }`}
                     >
                       {categoryImage ? (
@@ -285,9 +285,9 @@ export default function CircularCategories({
 
                     {/* Category Label */}
                     <span
-                      className={`font-body text-xs sm:text-[13px] leading-tight text-center mt-2 truncate w-full transition-colors ${isSelected
+                      className={`font-body text-[11px] sm:text-[13px] leading-snug text-center mt-2 line-clamp-2 w-full px-0.5 transition-colors ${isSelected
                           ? 'font-bold text-[#7A1C3B]'
-                          : 'font-medium text-[#57534E] group-hover:text-[#1C1917]'
+                          : 'font-medium text-[#4A4244] group-hover:text-[#7A1C3B]'
                         }`}
                     >
                       {item.name}
