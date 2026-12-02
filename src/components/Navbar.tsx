@@ -27,6 +27,7 @@ import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
 import { db, subscribeStoreUpdates } from '../lib/database';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
+import { IS_GIFT_ASSISTANT_LIVE } from '../lib/assistantDefaults';
 
 interface NavbarProps {
   searchQuery?: string;
@@ -336,17 +337,19 @@ export default function Navbar({
                 Studio &amp; Orders
               </span>
 
-              <Link
-                href="/gift-assistant"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE] transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#C5A059]" />
-                  AI Gift Assistant
-                </span>
-                <ChevronRight className="w-4 h-4 text-[#7A1C3B]" />
-              </Link>
+              {IS_GIFT_ASSISTANT_LIVE && (
+                <Link
+                  href="/gift-assistant"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center justify-between p-2.5 rounded-lg text-sm font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE] transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#C5A059]" />
+                    AI Gift Assistant
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#7A1C3B]" />
+                </Link>
+              )}
 
               <Link
                 href="/login"

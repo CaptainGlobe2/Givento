@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
+import { IS_GIFT_ASSISTANT_LIVE } from '../../../../lib/assistantDefaults';
 import { serverStore } from '../../../../lib/serverStore';
 import { AssistantOrderSummary } from '../../../../types/assistant';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  if (!IS_GIFT_ASSISTANT_LIVE) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  }
+
   try {
     const body = (await request.json()) as Partial<AssistantOrderSummary>;
     if (!body || !body.category || !body.budgetLabel || !Array.isArray(body.lines)) {

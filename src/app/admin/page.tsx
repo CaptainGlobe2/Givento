@@ -103,7 +103,11 @@ import {
 import { exportWorkshopReportPdf } from '../../lib/pdfExport';
 import AssistantConfigPanel from '../../components/admin/AssistantConfigPanel';
 import { AssistantConfig, AssistantOrderSummary } from '../../types/assistant';
-import { DEFAULT_ASSISTANT_CONFIG, mergeAssistantConfig } from '../../lib/assistantDefaults';
+import {
+  DEFAULT_ASSISTANT_CONFIG,
+  IS_GIFT_ASSISTANT_LIVE,
+  mergeAssistantConfig,
+} from '../../lib/assistantDefaults';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -1457,22 +1461,24 @@ export default function AdminDashboard() {
               </span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('assistant')}
-              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'assistant'
-                ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
-                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
-                }`}
-            >
-              <Sparkles className="w-4 h-4 text-[#C5A059]" />
-              <span>AI Gift Assistant</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'assistant' ? 'bg-[#C5A059] text-[#141110]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+            {IS_GIFT_ASSISTANT_LIVE && (
+              <button
+                onClick={() => setActiveTab('assistant')}
+                className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'assistant'
+                  ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
+                  : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
                   }`}
               >
-                {assistantSummaries.length}
-              </span>
-            </button>
+                <Sparkles className="w-4 h-4 text-[#C5A059]" />
+                <span>AI Gift Assistant</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'assistant' ? 'bg-[#C5A059] text-[#141110]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+                    }`}
+                >
+                  {assistantSummaries.length}
+                </span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('users')}
@@ -4306,7 +4312,7 @@ export default function AdminDashboard() {
         {/* ==================================================== */}
         {/* TAB 7B: AI GIFT ASSISTANT CONFIG & ORDER SUMMARIES */}
         {/* ==================================================== */}
-        {activeTab === 'assistant' && (
+        {IS_GIFT_ASSISTANT_LIVE && activeTab === 'assistant' && (
           <AssistantConfigPanel
             config={mergeAssistantConfig(settings?.assistantConfig || DEFAULT_ASSISTANT_CONFIG)}
             summaries={assistantSummaries}

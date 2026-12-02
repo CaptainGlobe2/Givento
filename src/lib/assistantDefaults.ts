@@ -1,5 +1,12 @@
 import { AssistantConfig } from '../types/assistant';
 
+/**
+ * Master visibility switch for the AI Gift Recommendation & Customization Assistant.
+ * Set NEXT_PUBLIC_GIFT_ASSISTANT_LIVE=true (or change default to `true`) to bring it live.
+ */
+export const IS_GIFT_ASSISTANT_LIVE =
+  process.env.NEXT_PUBLIC_GIFT_ASSISTANT_LIVE === 'true';
+
 export const DEFAULT_ASSISTANT_CONFIG: AssistantConfig = {
   budgetOptions: [
     { id: 'under-200', label: 'Under ₹200', max: 200, isActive: true },
