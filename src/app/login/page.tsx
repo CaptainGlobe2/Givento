@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
+import ExpoSection from '../../components/ExpoSection';
 import { useAuth } from '../../context/AuthContext';
 import {
   Mail,
@@ -168,6 +169,8 @@ export default function CustomerLoginPage() {
               <span>Browse Crafts</span>
             </Link>
           </div>
+
+          <ExpoSection compact />
 
           <button
             type="button"

@@ -3,11 +3,10 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Navbar from './Navbar';
-import Hero from './Hero';
+import HeroCarousel from './HeroCarousel';
 import CircularCategories from './CircularCategories';
 import NewArrivalsSection from './NewArrivalsSection';
 import CustomerReviewsSection from './CustomerReviewsSection';
-import ExpoSection from './ExpoSection';
 import HomeContactSection from './HomeContactSection';
 import Footer from './Footer';
 import { Category, Product } from '../types';
@@ -48,7 +47,7 @@ export default function HomeClient({
       />
 
       <main className="flex-1">
-        <Hero />
+        <HeroCarousel initialWebsiteImages={initialWebsiteImages} />
 
         <CircularCategories
           selectedGroup=""
@@ -60,8 +59,6 @@ export default function HomeClient({
         <NewArrivalsSection initialProducts={initialProducts} />
 
         <CustomerReviewsSection />
-
-        <ExpoSection />
 
         <HomeContactSection />
       </main>

@@ -20,6 +20,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
+import ExpoSection from './ExpoSection';
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -207,6 +208,11 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                   </motion.div>
                 );
               })}
+
+              <div className="h-px bg-[#EFE8E1] my-3" />
+
+              {/* Meet Us at Local Expos */}
+              <ExpoSection compact />
 
               <div className="h-px bg-[#EFE8E1] my-3" />
 
