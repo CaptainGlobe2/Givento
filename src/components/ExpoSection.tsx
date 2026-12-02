@@ -95,12 +95,6 @@ export default function ExpoSection() {
         {/* Section Heading */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 pb-3 border-b border-[#EFE8E1]">
           <div>
-            <div className="inline-flex items-center gap-1.5 mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
-                Studio Stalls &amp; Exhibitions
-              </span>
-            </div>
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
               Meet Us at Local Expos
             </h2>

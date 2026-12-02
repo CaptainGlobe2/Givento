@@ -80,12 +80,6 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
         {/* Section Header: "New Arrivals" on Left, "See all" on Right */}
         <div className="flex items-end justify-between gap-4 mb-5 sm:mb-7 pb-3 border-b border-[#EFE8E1]">
           <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
-                Fresh From Our Studio
-              </span>
-            </div>
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl tracking-tight text-[#1C1917]">
               New Arrivals
             </h2>
