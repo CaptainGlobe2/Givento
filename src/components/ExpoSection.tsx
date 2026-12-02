@@ -1,25 +1,21 @@
 'use client';
 
-import React, { useCallback, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   MapPin,
   Sparkles,
 } from 'lucide-react';
 import { InstagramIcon } from './Icons';
 
-interface ExpoSlide {
+interface ExpoCardData {
   id: string;
+  edition: string;
   badge: string;
-  badgeStyle: string;
-  dotColor: string;
   statusLabel: string;
-  eyebrowNote: string;
   isAttended: boolean;
   title: string;
   summary: string;
@@ -29,14 +25,12 @@ interface ExpoSlide {
   ctaHref: string;
 }
 
-const EXPO_SLIDES: ExpoSlide[] = [
+const EXPO_CARDS: ExpoCardData[] = [
   {
     id: 'upcoming-adirai',
+    edition: '01',
     badge: 'Upcoming Expo',
-    badgeStyle: 'bg-[#7A1C3B]/10 text-[#7A1C3B] border-[#7A1C3B]/20',
-    dotColor: 'bg-[#7A1C3B]',
     statusLabel: 'Next Exhibition',
-    eyebrowNote: 'Live Studio Stall',
     isAttended: false,
     title: 'Adirai Handcraft & Boutique Fair',
     summary: 'Shop our handcrafted bouquets, Nikah frames, and stainless steel jewellery live.',
@@ -47,15 +41,13 @@ const EXPO_SLIDES: ExpoSlide[] = [
   },
   {
     id: 'attended-thanjavur',
+    edition: '02',
     badge: 'Attended Expo',
-    badgeStyle: 'bg-emerald-500/10 text-emerald-800 border-emerald-500/25',
-    dotColor: 'bg-emerald-600',
     statusLabel: 'Completed Exhibition',
-    eyebrowNote: 'Expo Highlights',
     isAttended: true,
     title: 'Thanjavur Artisan & Gift Pop-Up',
     summary: 'Thank you to everyone who visited our booth for custom bouquets and personalised frames.',
-    highlights: ['Pop-Up Showcase', 'Custom Orders', 'Loved by Visitors'],
+    highlights: ['Pop-Up Showcase', 'Custom Orders', 'Visitor Favourites'],
     location: 'Thanjavur, Tamil Nadu',
     ctaLabel: 'See Expo Highlights',
     ctaHref: 'https://www.instagram.com/givento.in/',
@@ -63,58 +55,23 @@ const EXPO_SLIDES: ExpoSlide[] = [
 ];
 
 export default function ExpoSection() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [direction, setDirection] = useState(1);
-  const touchStartX = useRef<number | null>(null);
-
-  const goNext = useCallback(() => {
-    setDirection(1);
-    setActiveIndex((prev) => (prev + 1) % EXPO_SLIDES.length);
-  }, []);
-
-  const goPrev = useCallback(() => {
-    setDirection(-1);
-    setActiveIndex((prev) => (prev - 1 + EXPO_SLIDES.length) % EXPO_SLIDES.length);
-  }, []);
-
-  const goToIndex = (index: number) => {
-    if (index === activeIndex) return;
-    setDirection(index > activeIndex ? 1 : -1);
-    setActiveIndex(index);
-  };
-
-  const activeSlide = EXPO_SLIDES[activeIndex];
-
   return (
     <section
       id="expos"
-      className="py-10 sm:py-14 bg-[#FAF7F2] border-b border-[#EFE8E1]"
-      onTouchStart={(e) => {
-        touchStartX.current = e.touches[0]?.clientX ?? null;
-      }}
-      onTouchEnd={(e) => {
-        const start = touchStartX.current;
-        touchStartX.current = null;
-        if (start === null) return;
-        const delta = (e.changedTouches[0]?.clientX ?? start) - start;
-        if (delta <= -40) goNext();
-        else if (delta >= 40) goPrev();
-      }}
+      className="py-12 sm:py-16 bg-[#FAF7F2] border-b border-[#EFE8E1]"
     >
-      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 space-y-6">
+      <div className="max-w-[1180px] mx-auto px-4 sm:px-6 space-y-7">
         {/* Section Heading */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 pb-3.5 border-b border-[#E9DFD4]">
-          <div>
-            <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
-              Meet Us at Local Expos
-            </h2>
-          </div>
+          <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
+            Meet Us at Local Expos
+          </h2>
 
           <a
             href="https://www.instagram.com/givento.in/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#E5D7C8] hover:border-[#7A1C3B]/50 text-xs font-semibold text-[#7A1C3B] hover:text-[#5A1230] shadow-2xs group transition-all self-start sm:self-auto"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#E5D7C8] hover:border-[#7A1C3B]/50 text-xs font-semibold text-[#7A1C3B] hover:text-[#5A1230] shadow-2xs group transition-all self-start sm:self-auto"
           >
             <InstagramIcon className="w-3.5 h-3.5" />
             <span>@givento.in on Instagram</span>
@@ -122,148 +79,188 @@ export default function ExpoSection() {
           </a>
         </div>
 
-        {/* Single-Row Sliding Expo Card (1 Slide Visible at a Time: Upcoming -> Attended) */}
-        <div className="relative flex items-center gap-2.5 sm:gap-4">
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label="Previous expo"
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-[#E2D3C4] bg-white hover:bg-[#7A1C3B] hover:border-[#7A1C3B] hover:text-white text-[#7A1C3B] flex items-center justify-center shrink-0 shadow-xs active:scale-90 transition-all cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
+        {/* Asymmetric Dual Editorial Showcase (Zero Prev/Next Buttons) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+          {EXPO_CARDS.map((card, idx) => {
+            const isSpotlight = !card.isAttended;
 
-          <div className="flex-1 min-w-0 relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FFFDF9] via-white to-[#FDF5EE] border border-[#E5D5C4] shadow-[0_14px_38px_-14px_rgba(122,28,59,0.12)]">
-            {/* Subtle Gold-to-Wine Boutique Top Border Hairline */}
-            <div
-              aria-hidden="true"
-              className="h-1 w-full bg-gradient-to-r from-[#7A1C3B] via-[#C5A059] to-[#7A1C3B]/40"
-            />
-
-            {/* Soft Decorative Glows */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full bg-[#C5A059]/10 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-12 -left-10 w-36 h-36 rounded-full bg-[#7A1C3B]/[0.05] blur-2xl"
-            />
-
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={activeSlide.id}
-                initial={{ opacity: 0, x: direction > 0 ? 48 : -48 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: direction > 0 ? -48 : 48 }}
-                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                className="relative flex flex-col md:flex-row items-stretch touch-pan-y"
+            return (
+              <motion.article
+                key={card.id}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{ duration: 0.4, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
+                className={`${
+                  isSpotlight
+                    ? 'lg:col-span-7 bg-gradient-to-br from-[#7A1C3B] via-[#671531] to-[#480C20] text-white border-[#C5A059]/45 shadow-[0_18px_42px_-16px_rgba(122,28,59,0.45)] ring-1 ring-inset ring-white/10'
+                    : 'lg:col-span-5 bg-gradient-to-br from-[#FFFDF9] via-white to-[#F7EFE6] text-[#1C1917] border-[#E4D3C0] shadow-[0_14px_34px_-14px_rgba(60,40,30,0.12)]'
+                } relative overflow-hidden rounded-[28px] border flex flex-col justify-between`}
               >
-                {/* Left / Main Story Details */}
-                <div className="flex-1 p-5 sm:p-7 space-y-3 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-body font-bold tracking-wider uppercase ${activeSlide.badgeStyle}`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${activeSlide.dotColor} ${
-                          !activeSlide.isAttended ? 'animate-pulse' : ''
-                        }`}
-                      />
-                      {activeSlide.badge}
-                    </span>
+                {/* Decorative Top Hairline Accent */}
+                <div
+                  aria-hidden="true"
+                  className={`h-1 w-full ${
+                    isSpotlight
+                      ? 'bg-gradient-to-r from-[#F7D983] via-[#C5A059] to-[#F7D983]/30'
+                      : 'bg-gradient-to-r from-[#C5A059] via-[#E5C67E] to-[#7A1C3B]/35'
+                  }`}
+                />
 
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF5EE] border border-[#EFE3D6] text-[11px] font-body font-medium text-[#6A5B60]">
-                      {activeSlide.isAttended ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Calendar className="w-3.5 h-3.5 text-[#C5A059]" />
-                      )}
-                      <span>{activeSlide.statusLabel}</span>
-                    </span>
-                  </div>
+                {/* Soft Ambient Glows */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -top-12 -right-12 w-44 h-44 rounded-full blur-2xl ${
+                    isSpotlight ? 'bg-[#F7D983]/15' : 'bg-[#C5A059]/12'
+                  }`}
+                />
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute -bottom-10 -left-10 w-36 h-36 rounded-full blur-2xl ${
+                    isSpotlight ? 'bg-white/10' : 'bg-[#7A1C3B]/[0.05]'
+                  }`}
+                />
 
-                  <h3 className="font-heading font-normal text-xl sm:text-2xl md:text-[28px] text-[#1C1917] leading-snug tracking-tight">
-                    {activeSlide.title}
-                  </h3>
-
-                  <p className="font-body text-xs sm:text-sm text-[#5E5450] leading-relaxed max-w-xl">
-                    {activeSlide.summary}
-                  </p>
-
-                  {/* Highlight Tags */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    {activeSlide.highlights.map((tag) => (
-                      <span
-                        key={tag}
-                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-[#EDE3D8] text-[11px] font-body font-medium text-[#6A5B60] shadow-2xs"
-                      >
-                        <Sparkles className="w-2.5 h-2.5 text-[#C5A059]" />
-                        <span>{tag}</span>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Right Invitation Action Column */}
-                <div className="md:w-72 bg-[#FAF4EC]/80 border-t md:border-t-0 md:border-l border-[#EFE4D7] p-5 sm:p-6 flex flex-col justify-between gap-4 shrink-0">
-                  <div className="space-y-2">
-                    <span className="text-[10px] font-body font-bold tracking-[0.18em] uppercase text-[#C5A059] block">
-                      {activeSlide.eyebrowNote}
-                    </span>
-
-                    <div className="flex items-center gap-2.5 bg-white/90 border border-[#EAE0D5] rounded-2xl px-3.5 py-2.5 shadow-2xs">
-                      <span className="w-8 h-8 rounded-full bg-[#F6E9EE] text-[#7A1C3B] flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-body text-[#8C827A] block leading-none mb-1">
-                          Venue City
+                {/* Main Card Content */}
+                <div className="relative p-6 sm:p-7 flex-1 flex flex-col justify-between gap-6">
+                  <div className="space-y-4">
+                    {/* Top Row: Badges + Edition Tag */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-body font-bold tracking-wider uppercase ${
+                            isSpotlight
+                              ? 'bg-white/12 border-white/25 text-[#F7D983]'
+                              : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isSpotlight ? 'bg-[#F7D983] animate-pulse' : 'bg-emerald-600'
+                            }`}
+                          />
+                          {card.badge}
                         </span>
-                        <span className="text-xs font-body font-semibold text-[#1C1917] truncate block">
-                          {activeSlide.location}
+
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-body font-medium ${
+                            isSpotlight
+                              ? 'bg-black/15 border-white/15 text-white/85'
+                              : 'bg-[#FAF5EE] border-[#EFE3D6] text-[#6A5B60]'
+                          }`}
+                        >
+                          {card.isAttended ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Calendar className="w-3.5 h-3.5 text-[#F7D983]" />
+                          )}
+                          <span>{card.statusLabel}</span>
                         </span>
                       </div>
+
+                      <span
+                        aria-hidden="true"
+                        className={`font-heading text-2xl sm:text-3xl leading-none select-none ${
+                          isSpotlight ? 'text-white/20' : 'text-[#C5A059]/45'
+                        }`}
+                      >
+                        {card.edition}
+                      </span>
+                    </div>
+
+                    {/* Title & Summary */}
+                    <div className="space-y-2">
+                      <h3
+                        className={`font-heading font-normal text-2xl sm:text-[26px] leading-snug tracking-tight ${
+                          isSpotlight ? 'text-white' : 'text-[#1C1917]'
+                        }`}
+                      >
+                        {card.title}
+                      </h3>
+
+                      <p
+                        className={`font-body text-xs sm:text-sm leading-relaxed ${
+                          isSpotlight ? 'text-white/82' : 'text-[#5E5450]'
+                        }`}
+                      >
+                        {card.summary}
+                      </p>
+                    </div>
+
+                    {/* Craft Highlights Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {card.highlights.map((tag) => (
+                        <span
+                          key={tag}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-body font-medium ${
+                            isSpotlight
+                              ? 'bg-white/10 border-white/15 text-white/90'
+                              : 'bg-white border-[#ECE1D5] text-[#6A5B60] shadow-2xs'
+                          }`}
+                        >
+                          <Sparkles
+                            className={`w-2.5 h-2.5 ${
+                              isSpotlight ? 'text-[#F7D983]' : 'text-[#C5A059]'
+                            }`}
+                          />
+                          <span>{tag}</span>
+                        </span>
+                      ))}
                     </div>
                   </div>
 
-                  <a
-                    href={activeSlide.ctaHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-full bg-[#7A1C3B] hover:bg-[#5E132C] text-white font-body text-xs sm:text-sm font-semibold shadow-sm hover:shadow-md active:scale-95 transition-all group cursor-pointer"
+                  {/* Ticket-Style Perforated Footer: Venue + CTA */}
+                  <div
+                    className={`pt-4 border-t border-dashed flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 ${
+                      isSpotlight ? 'border-[#C5A059]/40' : 'border-[#DFCEBC]'
+                    }`}
                   >
-                    <span>{activeSlide.ctaLabel}</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                  </a>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                          isSpotlight
+                            ? 'bg-white/12 text-[#F7D983]'
+                            : 'bg-[#F6E9EE] text-[#7A1C3B]'
+                        }`}
+                      >
+                        <MapPin className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <span
+                          className={`text-[10px] font-body uppercase tracking-wider block leading-none mb-1 ${
+                            isSpotlight ? 'text-white/60' : 'text-[#8C827A]'
+                          }`}
+                        >
+                          Venue City
+                        </span>
+                        <span
+                          className={`text-xs font-body font-semibold truncate block ${
+                            isSpotlight ? 'text-white' : 'text-[#1C1917]'
+                          }`}
+                        >
+                          {card.location}
+                        </span>
+                      </div>
+                    </div>
+
+                    <a
+                      href={card.ctaHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full font-body text-xs sm:text-sm font-bold shadow-sm hover:shadow-md active:scale-95 transition-all group whitespace-nowrap cursor-pointer ${
+                        isSpotlight
+                          ? 'bg-[#F7D983] hover:bg-[#F1CD68] text-[#480C20]'
+                          : 'bg-[#7A1C3B] hover:bg-[#5E132C] text-white'
+                      }`}
+                    >
+                      <span>{card.ctaLabel}</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                    </a>
+                  </div>
                 </div>
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label="Next expo"
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full border border-[#E2D3C4] bg-white hover:bg-[#7A1C3B] hover:border-[#7A1C3B] hover:text-white text-[#7A1C3B] flex items-center justify-center shrink-0 shadow-xs active:scale-90 transition-all cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
-        </div>
-
-        {/* Minimal Slider Dots */}
-        <div className="flex items-center justify-center gap-2 pt-1">
-          {EXPO_SLIDES.map((slide, idx) => (
-            <button
-              key={slide.id}
-              type="button"
-              onClick={() => goToIndex(idx)}
-              aria-label={`Show ${slide.badge}`}
-              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                idx === activeIndex ? 'w-8 bg-[#7A1C3B]' : 'w-2 bg-[#DBC8B8] hover:bg-[#7A1C3B]/50'
-              }`}
-            />
-          ))}
+              </motion.article>
+            );
+          })}
         </div>
       </div>
     </section>
