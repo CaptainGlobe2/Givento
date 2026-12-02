@@ -353,6 +353,8 @@ export const RESIN_WEBSITE_COLORS: ResinColorChoice[] = [
 
 export interface CustomGiftSelectionSummary {
   giftType: CustomGiftType;
+  bouquetItems?: Array<{ id: string; quantity: number }>;
+  sheetId?: string;
   selectedProducts?: Array<{ productId: string; quantity: number }>;
   chocolates?: Array<{ id: string; quantity: number }>;
   decorIds?: string[];
@@ -369,7 +371,8 @@ export interface CustomGiftSelectionSummary {
 
 export function computeCustomGiftTotals(
   input: CustomGiftSelectionSummary,
-  catalogPriceById: Map<string, number>
+  catalogPriceById: Map<string, number>,
+  bouquetPriceById?: Map<string, number>
 ): {
   productsSubtotal: number;
   chocolatesSubtotal: number;
@@ -382,15 +385,28 @@ export function computeCustomGiftTotals(
   sizeLabel: string;
   hasConfirmedByGivento: boolean;
 } {
-  const productsSubtotal = (input.selectedProducts || []).reduce((sum, line) => {
+  const bouquetItemsSubtotal = (input.bouquetItems || []).reduce((sum, b) => {
+    const unit = bouquetPriceById?.get(b.id) ?? 0;
+    return sum + unit * Math.max(1, b.quantity);
+  }, 0);
+
+  const bouquetItemsQty = (input.bouquetItems || []).reduce(
+    (sum, b) => sum + Math.max(1, b.quantity),
+    0
+  );
+
+  const catalogSubtotal = (input.selectedProducts || []).reduce((sum, line) => {
     const unit = catalogPriceById.get(line.productId) ?? 0;
     return sum + unit * Math.max(1, line.quantity);
   }, 0);
 
-  const selectedProductQty = (input.selectedProducts || []).reduce(
+  const catalogQty = (input.selectedProducts || []).reduce(
     (sum, l) => sum + Math.max(1, l.quantity),
     0
   );
+
+  const productsSubtotal = bouquetItemsQty > 0 ? bouquetItemsSubtotal + catalogSubtotal : catalogSubtotal;
+  const selectedProductQty = bouquetItemsQty > 0 ? bouquetItemsQty + catalogQty : catalogQty;
 
   const chocolatesSubtotal = (input.chocolates || []).reduce((sum, c) => {
     const found = HAMPER_CHOCOLATE_CHOICES.find((x) => x.id === c.id);

@@ -85,6 +85,10 @@ export async function computeAuthoritativeCheckout(params: {
     const unit = dp.price ?? dp.priceFrom ?? 0;
     catalogPriceById.set(dp.id, Number(unit) || 0);
   }
+  const bouquetPriceById = new Map<string, number>();
+  for (const bi of dbBouquetItems) {
+    bouquetPriceById.set(bi.id, Number(bi.price) || 0);
+  }
 
   for (const item of items) {
     const q = Math.max(1, Number(item.quantity) || 1);
@@ -173,6 +177,35 @@ export async function computeAuthoritativeCheckout(params: {
       const spec = item.customGiftSpec;
       const chosenProductLabels: string[] = [];
 
+      if (spec.bouquetItems && spec.bouquetItems.length > 0) {
+        const decrementList: Array<{ id: string; quantity: number }> = [];
+        for (const bi of spec.bouquetItems) {
+          const matchedBi = dbBouquetItems.find((x) => x.id === bi.id);
+          const lineQty = Math.max(1, Number(bi.quantity) || 1);
+          const reqQty = lineQty * q;
+          if (!matchedBi) {
+            return {
+              ok: false,
+              status: 400,
+              error: 'One of the selected bouquet items is no longer available.',
+            };
+          }
+          if (matchedBi.stock < reqQty) {
+            return {
+              ok: false,
+              status: 400,
+              error: `Bouquet item "${matchedBi.name}" only has ${matchedBi.stock} left in stock (needed ${reqQty}).`,
+            };
+          }
+          chosenProductLabels.push(`${lineQty}x ${matchedBi.name}`);
+          decrementList.push({ id: matchedBi.id, quantity: reqQty });
+        }
+        const sheetIdToDecrement = spec.sheetId || dbSheets[0]?.id || 's1';
+        stockDecrements.push(async () => {
+          await serverStore.decrementBouquetStock(sheetIdToDecrement, decrementList);
+        });
+      }
+
       for (const sp of spec.selectedProducts || []) {
         const dp = catalogProductById.get(sp.productId);
         const lineQty = Math.max(1, Number(sp.quantity) || 1);
@@ -198,7 +231,7 @@ export async function computeAuthoritativeCheckout(params: {
         });
       }
 
-      const totals = computeCustomGiftTotals(spec, catalogPriceById);
+      const totals = computeCustomGiftTotals(spec, catalogPriceById, bouquetPriceById);
       if (totals.hasConfirmedByGivento) {
         hasPriceOnRequest = true;
       }
@@ -221,7 +254,11 @@ export async function computeAuthoritativeCheckout(params: {
           ? `Custom Hamper (${totals.sizeLabel})`
           : RESIN_KINDS.find((k) => k.id === spec.resinKindId)?.name || 'Custom Resin Gift';
 
-      const wrapName = BOUQUET_WRAP_COLORS.find((w) => w.id === spec.wrapColorId)?.name;
+      const sheetName = spec.sheetId
+        ? dbSheets.find((s) => s.id === spec.sheetId)?.name
+        : undefined;
+      const wrapName =
+        sheetName || BOUQUET_WRAP_COLORS.find((w) => w.id === spec.wrapColorId)?.name;
       const resinColorName = RESIN_WEBSITE_COLORS.find((c) => c.id === spec.resinColorId)?.name;
       const clockStyleName = RESIN_CLOCK_STYLES.find((c) => c.id === spec.resinClockStyleId)?.name;
 
