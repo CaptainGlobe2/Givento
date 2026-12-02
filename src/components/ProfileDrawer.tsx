@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   X,
+  Calendar,
   Package,
   Heart,
   ShoppingBag,
@@ -20,7 +21,6 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useBasket } from '../context/BasketContext';
 import { useWishlist } from '../context/WishlistContext';
-import ExpoSection from './ExpoSection';
 
 interface ProfileDrawerProps {
   isOpen: boolean;
@@ -162,6 +162,14 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                   iconBoxClass: 'bg-[#FDF0F3] text-[#7A1C3B]',
                   external: true,
                 },
+                {
+                  href: '/expos',
+                  title: 'Local Expos',
+                  subtitle: 'Upcoming & attended studio stalls',
+                  icon: Calendar,
+                  iconBoxClass: 'bg-[#FDF0F3] text-[#7A1C3B]',
+                  external: false,
+                },
               ].map((item, idx) => {
                 const IconComp = item.icon;
                 const cardClass =
@@ -208,11 +216,6 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                   </motion.div>
                 );
               })}
-
-              <div className="h-px bg-[#EFE8E1] my-3" />
-
-              {/* Meet Us at Local Expos */}
-              <ExpoSection compact />
 
               <div className="h-px bg-[#EFE8E1] my-3" />
 
