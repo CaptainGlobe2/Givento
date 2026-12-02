@@ -15,6 +15,8 @@ import {
   AiMessage,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
+import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
+import { DEFAULT_ASSISTANT_CONFIG, mergeAssistantConfig } from './assistantDefaults';
 import {
   type OrderChannel,
   type OrderStatus,
@@ -97,6 +99,7 @@ const localAiConversations: AiConversation[] = [];
 const localAiMessages: AiMessage[] = [];
 let localSettings: SiteSettings = { ...INITIAL_SETTINGS };
 let localUsers: CustomerUser[] = [];
+let localAssistantSummaries: AssistantOrderSummary[] = [];
 
 function persistLocalCache() {
   if (typeof window === 'undefined') return;
@@ -292,6 +295,7 @@ async function fetchAdminDataset(): Promise<boolean> {
       if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
       if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
       if (Array.isArray(data.users)) localUsers = data.users;
+      if (Array.isArray(data.assistantSummaries)) localAssistantSummaries = data.assistantSummaries;
       if (data.settings) localSettings = data.settings;
       persistLocalCache();
       return true;
@@ -1470,5 +1474,65 @@ export const db = {
       // ignore
     }
     return null;
+  },
+
+  // AI GIFT ASSISTANT CONFIG & ORDER SUMMARIES
+  async getAssistantConfig(): Promise<AssistantConfig> {
+    await fetchPublicCatalog();
+    return mergeAssistantConfig(localSettings?.assistantConfig || DEFAULT_ASSISTANT_CONFIG);
+  },
+
+  async saveAssistantConfig(config: AssistantConfig): Promise<AssistantConfig> {
+    const res = await mutateAdminStore<SiteSettings>(
+      'updateAssistantConfig',
+      config as unknown as Record<string, unknown>
+    );
+    if (res.result) {
+      localSettings = res.result;
+    } else {
+      localSettings = { ...localSettings, assistantConfig: config };
+    }
+    persistLocalCache();
+    return mergeAssistantConfig(localSettings.assistantConfig);
+  },
+
+  async getAssistantSummaries(): Promise<AssistantOrderSummary[]> {
+    await fetchAdminDataset();
+    return localAssistantSummaries;
+  },
+
+  async saveAssistantSummary(summary: AssistantOrderSummary): Promise<AssistantOrderSummary> {
+    if (typeof window === 'undefined') return summary;
+    const res = await fetch('/api/assistant/summary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(summary),
+    });
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errData.error || 'Failed to save customization summary.');
+    }
+    const data = (await res.json()) as { summary?: AssistantOrderSummary };
+    const saved = data.summary || summary;
+    localAssistantSummaries = [saved, ...localAssistantSummaries.filter((x) => x.id !== saved.id)];
+    notifyStoreUpdated('orders');
+    return saved;
+  },
+
+  async updateAssistantSummaryStatus(
+    id: string,
+    status: AssistantOrderSummary['status']
+  ): Promise<AssistantOrderSummary | null> {
+    const res = await mutateAdminStore<AssistantOrderSummary>('updateAssistantSummaryStatus', {
+      id,
+      status,
+    });
+    const idx = localAssistantSummaries.findIndex((s) => s.id === id);
+    if (res.result && idx >= 0) {
+      localAssistantSummaries[idx] = res.result;
+    } else if (idx >= 0) {
+      localAssistantSummaries[idx] = { ...localAssistantSummaries[idx], status };
+    }
+    return res.result || localAssistantSummaries[idx] || null;
   },
 };

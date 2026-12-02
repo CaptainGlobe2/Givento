@@ -41,6 +41,9 @@ export async function GET() {
       users: [...snap.users].sort(
         (a, b) => new Date(b.lastLoginAt).getTime() - new Date(a.lastLoginAt).getTime()
       ),
+      assistantSummaries: [...(snap.assistantSummaries || [])].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      ),
       syncStatus: serverStore.getSyncStatus(),
     },
     {
@@ -115,6 +118,17 @@ export async function POST(request: Request) {
       }
       case 'updateSettings': {
         const result = await serverStore.updateSettings(payload as never);
+        return NextResponse.json({ success: true, result });
+      }
+      case 'updateAssistantConfig': {
+        const result = await serverStore.updateAssistantConfig(payload as never);
+        return NextResponse.json({ success: true, result });
+      }
+      case 'updateAssistantSummaryStatus': {
+        const result = await serverStore.updateAssistantSummaryStatus(
+          String(payload.id),
+          payload.status as never
+        );
         return NextResponse.json({ success: true, result });
       }
       case 'createWrappingSheet': {
