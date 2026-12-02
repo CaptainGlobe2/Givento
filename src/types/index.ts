@@ -84,7 +84,7 @@ export interface BasketItem {
   giftNote?: string;
   isCustomBouquet?: boolean;
   customBouquet?: import('./bouquet').CustomBouquetLine;
-  customGiftSpec?: import('../lib/customGiftConfig').CustomGiftSelectionSummary & {
+  customGiftSpec?: import('../lib/customGiftConfig').CustomStudioSelection & {
     key: string;
     totalPrice: number;
     hasConfirmedByGivento?: boolean;

@@ -5,41 +5,68 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
+  Edit3,
   MessageCircle,
-  Minus,
-  Plus,
   RotateCcw,
   ShoppingBag,
   Sparkles,
   X,
 } from 'lucide-react';
-import { Category, Product } from '../types';
-import { BouquetGroup, BouquetItem, WrappingSheet } from '../types/bouquet';
+import { Category, Product, ShippingRule } from '../types';
+import { SiteSettings } from '../lib/storeTypes';
 import { useBasket } from '../context/BasketContext';
 import { db, subscribeStoreUpdates } from '../lib/database';
-import { DEFAULT_BOUQUET_ITEMS, DEFAULT_WRAPPING_SHEETS, BOUQUET_GROUPS } from '../data/sampleBouquetData';
 import { CATEGORIES as DEFAULT_CATEGORIES, PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
 import {
-  BOUQUET_MAX_PRODUCTS,
-  computeCustomGiftTotals,
-  CustomGiftType,
-  getAutoBouquetTier,
-  getHamperSizeTier,
-  HAMPER_CHOCOLATE_CHOICES,
-  HAMPER_SIZE_TIERS,
-  OPTIONAL_DECOR_CHOICES,
-  RESIN_CLOCK_STYLES,
-  RESIN_FRAME_AND_CLOCK_SIZES,
-  RESIN_KINDS,
-  RESIN_PACKING_CHARGE,
-  RESIN_WEBSITE_COLORS,
-  ResinClockStyleOption,
-  ResinKindId,
-  ResinSizeOption,
+  BOUQUET_CATEGORIES,
+  BouquetCategoryId,
+  computeCustomStudioTotals,
+  CustomGiftModule,
+  CustomStudioSelection,
+  HAMPER_TYPES,
+  RESIN_MAIN_PRODUCTS,
+  ResinMainProductId,
 } from '../lib/customGiftConfig';
+import { ResinStudioSteps } from './custom-studio/ResinStudioSteps';
+import { BouquetStudioSteps } from './custom-studio/BouquetStudioSteps';
+import { HamperStudioSteps } from './custom-studio/HamperStudioSteps';
 
-const GIFT_TYPE_BUTTONS: Array<{ id: CustomGiftType; label: string }> = [
+const INITIAL_SPEC: CustomStudioSelection = {
+  module: 'resin',
+  shippingRegion: 'tamil_nadu',
+  resinProduct: 'resin_keychain',
+  resinKeychainType: 'letter',
+  letterCount: 1,
+  letters: ['A', 'B'],
+  resinColours: [],
+  glitterColours: [],
+  resinFrameSizeId: '6in',
+  resinClockDesignId: 'classic_round',
+  resinTextType: 'none',
+  photoSizeCm: 5,
+  photoQty: 1,
+  bouquetCategory: 'chocolate',
+  chocolateSelections: [],
+  artificialFlowerQty: 3,
+  pipeLilyQty: 0,
+  pipeLilyColor: 'Pink',
+  pipeSunflowerQty: 0,
+  photoCardSizeCm: 5,
+  photoCardQty: 12,
+  selectedProducts: [],
+  bouquetSheetColor: 'Black',
+  bouquetSheetQty: 1,
+  ribbonId: 'none',
+  artificialDecorColor: 'Red',
+  artificialDecorQty: 0,
+  miniFlowerQty: 0,
+  bouquetSize: 'small',
+  hamperType: 'premium',
+  hamperSize: 'small',
+  hamperWishType: 'none',
+};
+
+const MODULE_OPTIONS: Array<{ id: CustomGiftModule; label: string }> = [
   { id: 'bouquet', label: 'Bouquet' },
   { id: 'hamper', label: 'Hamper' },
   { id: 'resin', label: 'Resin Art' },
@@ -51,12 +78,16 @@ export default function CustomGiftAiChat() {
   const { addCustomGiftToBasket } = useBasket();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [step, setStep] = useState<number>(1); // 1 = Module, 2..4 = Wizard Steps, 5 = Summary
+  const [hasPickedModule, setHasPickedModule] = useState(false);
+  const [spec, setSpec] = useState<CustomStudioSelection>(INITIAL_SPEC);
+  const [budgetText, setBudgetText] = useState<string>('');
 
-  // Live catalog & previous bouquet store data
+  // Store catalog & configurable settings
   const [products, setProducts] = useState<Product[]>(DEFAULT_PRODUCTS);
   const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
-  const [bouquetItems, setBouquetItems] = useState<BouquetItem[]>(DEFAULT_BOUQUET_ITEMS);
-  const [wrappingSheets, setWrappingSheets] = useState<WrappingSheet[]>(DEFAULT_WRAPPING_SHEETS);
+  const [settings, setSettings] = useState<SiteSettings | null>(null);
+  const [shippingRules, setShippingRules] = useState<ShippingRule[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -64,15 +95,15 @@ export default function CustomGiftAiChat() {
       Promise.all([
         db.getProducts(),
         db.getCategories(),
-        db.getBouquetItems(),
-        db.getWrappingSheets(),
+        db.getSettings(),
+        db.getShippingRules(),
       ])
-        .then(([prods, cats, bItems, sheets]) => {
+        .then(([prods, cats, sett, rules]) => {
           if (!active) return;
           if (prods && prods.length > 0) setProducts(prods);
           if (cats && cats.length > 0) setCategories(cats);
-          if (bItems && bItems.length > 0) setBouquetItems(bItems);
-          if (sheets && sheets.length > 0) setWrappingSheets(sheets);
+          if (sett) setSettings(sett);
+          if (rules && rules.length > 0) setShippingRules(rules);
         })
         .catch(() => {});
     };
@@ -84,474 +115,226 @@ export default function CustomGiftAiChat() {
     };
   }, []);
 
-  // Wizard state
-  const [step, setStep] = useState<number>(1);
-  const [giftType, setGiftType] = useState<CustomGiftType | null>(null);
-
-  // Bouquet selections (previous bouquet data)
-  const [bouquetGroupFilter, setBouquetGroupFilter] = useState<'all' | BouquetGroup>('all');
-  const [bouquetQtys, setBouquetQtys] = useState<Record<string, number>>({});
-  const [selectedSheetId, setSelectedSheetId] = useState<string>('s1');
-
-  // Hamper category drilldown + selections
-  const [hamperTab, setHamperTab] = useState<'categories' | 'chocolates'>('categories');
-  const [activeCategorySlug, setActiveCategorySlug] = useState<string | null>(null);
-  const [hamperProductQtys, setHamperProductQtys] = useState<Record<string, number>>({});
-  const [chocolateQtys, setChocolateQtys] = useState<Record<string, number>>({});
-  const [hamperSizeId, setHamperSizeId] = useState<string>(HAMPER_SIZE_TIERS[1].id);
-
-  // Shared Optional Decorations & Notes (Bouquet & Hamper)
-  const [selectedDecorIds, setSelectedDecorIds] = useState<string[]>([]);
-  const [customNote, setCustomNote] = useState<string>('');
-
-  // Resin selections
-  const [resinKindId, setResinKindId] = useState<ResinKindId>('resin-keychain');
-  const [resinSizeId, setResinSizeId] = useState<ResinSizeOption['id']>('sz-6');
-  const [resinClockStyleId, setResinClockStyleId] =
-    useState<ResinClockStyleOption['id']>('clk-classic');
-  const [resinShapeId, setResinShapeId] = useState<string>('initial');
-  const [resinColorId, setResinColorId] = useState<string>(RESIN_WEBSITE_COLORS[1].id);
-  const [initialLetter, setInitialLetter] = useState<string>('A');
-
-  const [addedFeedback, setAddedFeedback] = useState(false);
-
-  const activeCategories = useMemo(
-    () => categories.filter((c) => c.isActive !== false),
-    [categories]
-  );
-
-  const inStockProducts = useMemo(
-    () => products.filter((p) => p.inStock !== false),
-    [products]
-  );
-
-  const availableSheets = useMemo(
-    () => wrappingSheets.filter((s) => s.active !== false && s.stock > 0),
-    [wrappingSheets]
-  );
-
-  const activeSheetObj = useMemo(
-    () => availableSheets.find((s) => s.id === selectedSheetId) || availableSheets[0],
-    [availableSheets, selectedSheetId]
-  );
-
   const catalogPriceById = useMemo(() => {
     const map = new Map<string, number>();
-    products.forEach((p) => map.set(p.id, Number(p.price ?? p.priceFrom ?? 0)));
+    products.forEach((p) => {
+      map.set(p.id, Number(p.price ?? p.priceFrom ?? 0));
+    });
     return map;
   }, [products]);
 
-  const bouquetPriceById = useMemo(() => {
-    const map = new Map<string, number>();
-    bouquetItems.forEach((b) => map.set(b.id, Number(b.price) || 0));
-    return map;
-  }, [bouquetItems]);
+  const effectiveSpec = useMemo<CustomStudioSelection>(() => {
+    const parsedBudget = Number(budgetText);
+    return {
+      ...spec,
+      budget: parsedBudget > 0 ? parsedBudget : undefined,
+    };
+  }, [spec, budgetText]);
 
-  const productsByCategory = useMemo(() => {
-    const map = new Map<string, Product[]>();
-    activeCategories.forEach((c) => map.set(c.slug, []));
-    inStockProducts.forEach((p) => {
-      const matched = activeCategories.find(
-        (c) =>
-          c.id === p.categoryId ||
-          c.id === p.realmId ||
-          c.slug === p.categoryId ||
-          c.slug === p.realmId
-      );
-      if (matched) {
-        const list = map.get(matched.slug) || [];
-        list.push(p);
-        map.set(matched.slug, list);
-      }
-    });
-    return map;
-  }, [activeCategories, inStockProducts]);
-
-  const activeResinKind = useMemo(
-    () => RESIN_KINDS.find((k) => k.id === resinKindId) || RESIN_KINDS[0],
-    [resinKindId]
-  );
-
-  const selectedBouquetEntries = useMemo(
+  const totals = useMemo(
     () =>
-      Object.entries(bouquetQtys)
-        .filter(([, q]) => q > 0)
-        .map(([id, quantity]) => ({ id, quantity })),
-    [bouquetQtys]
-  );
-
-  const selectedHamperProductEntries = useMemo(
-    () =>
-      Object.entries(hamperProductQtys)
-        .filter(([, q]) => q > 0)
-        .map(([productId, quantity]) => ({ productId, quantity })),
-    [hamperProductQtys]
-  );
-
-  const selectedChocolateEntries = useMemo(
-    () =>
-      Object.entries(chocolateQtys)
-        .filter(([, q]) => q > 0)
-        .map(([id, quantity]) => ({ id, quantity })),
-    [chocolateQtys]
-  );
-
-  const bouquetItemCount = useMemo(
-    () => selectedBouquetEntries.reduce((sum, x) => sum + x.quantity, 0),
-    [selectedBouquetEntries]
-  );
-
-  const hamperProductCount = useMemo(
-    () => selectedHamperProductEntries.reduce((sum, x) => sum + x.quantity, 0),
-    [selectedHamperProductEntries]
-  );
-
-  const chocolateCount = useMemo(
-    () => selectedChocolateEntries.reduce((sum, x) => sum + x.quantity, 0),
-    [selectedChocolateEntries]
-  );
-
-  const hamperTier = useMemo(() => getHamperSizeTier(hamperSizeId), [hamperSizeId]);
-  const bouquetTier = useMemo(() => getAutoBouquetTier(bouquetItemCount), [bouquetItemCount]);
-
-  const currentSelectionSummary = useMemo(
-    () => ({
-      giftType: giftType || 'bouquet',
-      bouquetItems: giftType === 'bouquet' ? selectedBouquetEntries : [],
-      sheetId: giftType === 'bouquet' ? activeSheetObj?.id : undefined,
-      selectedProducts: giftType === 'hamper' ? selectedHamperProductEntries : [],
-      chocolates: giftType === 'hamper' ? selectedChocolateEntries : [],
-      decorIds: giftType === 'resin' ? [] : selectedDecorIds,
-      hamperSizeId: giftType === 'hamper' ? hamperSizeId : undefined,
-      resinKindId: giftType === 'resin' ? resinKindId : undefined,
-      resinSizeId:
-        giftType === 'resin' && activeResinKind.needsFrameSize ? resinSizeId : undefined,
-      resinClockStyleId:
-        giftType === 'resin' && activeResinKind.needsClockStyle ? resinClockStyleId : undefined,
-      resinShapeId: giftType === 'resin' ? resinShapeId : undefined,
-      resinColorId: giftType === 'resin' ? resinColorId : undefined,
-      initialLetter:
-        giftType === 'resin' && resinShapeId === 'initial' ? initialLetter : undefined,
-      customNote: customNote.trim() || undefined,
-    }),
-    [
-      giftType,
-      selectedBouquetEntries,
-      activeSheetObj,
-      selectedHamperProductEntries,
-      selectedChocolateEntries,
-      selectedDecorIds,
-      hamperSizeId,
-      resinKindId,
-      activeResinKind,
-      resinSizeId,
-      resinClockStyleId,
-      resinShapeId,
-      resinColorId,
-      initialLetter,
-      customNote,
-    ]
-  );
-
-  const liveTotals = useMemo(
-    () => computeCustomGiftTotals(currentSelectionSummary, catalogPriceById, bouquetPriceById),
-    [currentSelectionSummary, catalogPriceById, bouquetPriceById]
-  );
-
-  const filteredBouquetItems = useMemo(
-    () =>
-      bouquetItems.filter(
-        (it) => it.stock > 0 && (bouquetGroupFilter === 'all' || it.group === bouquetGroupFilter)
+      computeCustomStudioTotals(
+        effectiveSpec,
+        catalogPriceById,
+        settings?.customStudioConfig,
+        shippingRules,
+        true
       ),
-    [bouquetItems, bouquetGroupFilter]
+    [effectiveSpec, catalogPriceById, settings, shippingRules]
   );
 
   if (pathname?.startsWith('/admin')) {
     return null;
   }
 
-  const totalSteps = giftType === 'bouquet' ? 4 : giftType ? 5 : 4;
+  const patchSpec = (patch: Partial<CustomStudioSelection>) => {
+    setSpec((prev) => ({ ...prev, ...patch }));
+  };
 
-  const handleSelectGiftType = (nextType: CustomGiftType) => {
-    if (giftType !== nextType) {
-      setBouquetQtys({});
-      setHamperProductQtys({});
-      setChocolateQtys({});
-      setSelectedDecorIds([]);
-      setActiveCategorySlug(null);
-      setCustomNote('');
-      setAddedFeedback(false);
-    }
-    setGiftType(nextType);
+  const handleSelectModule = (mod: CustomGiftModule) => {
+    setSpec({ ...INITIAL_SPEC, module: mod });
+    setHasPickedModule(true);
     setStep(2);
   };
 
-  const handleReset = () => {
-    setStep(1);
-    setGiftType(null);
-    setActiveCategorySlug(null);
-    setBouquetQtys({});
-    setHamperProductQtys({});
-    setChocolateQtys({});
-    setSelectedDecorIds([]);
-    setCustomNote('');
-    setAddedFeedback(false);
-  };
-
-  const handleSelectResinKind = (kindId: ResinKindId) => {
-    setResinKindId(kindId);
-    const kind = RESIN_KINDS.find((k) => k.id === kindId) || RESIN_KINDS[0];
-    setResinShapeId(kind.shapes[0]?.id || 'classic');
+  const handleSelectResinProduct = (id: ResinMainProductId) => {
+    patchSpec({ resinProduct: id });
     setStep(3);
   };
 
-  const updateBouquetQty = (id: string, delta: number, maxStock: number) => {
-    setBouquetQtys((prev) => {
-      const cur = prev[id] || 0;
-      const nextVal = Math.max(0, cur + delta);
-      if (delta > 0 && (bouquetItemCount >= BOUQUET_MAX_PRODUCTS || nextVal > maxStock)) {
-        return prev;
-      }
-      const next = { ...prev };
-      if (nextVal === 0) delete next[id];
-      else next[id] = nextVal;
-      return next;
-    });
+  const handleSelectBouquetCategory = (cat: BouquetCategoryId) => {
+    patchSpec({ bouquetCategory: cat, selectedProducts: [], chocolateSelections: [] });
+    setStep(3);
   };
 
-  const updateHamperProductQty = (productId: string, delta: number) => {
-    setHamperProductQtys((prev) => {
-      const cur = prev[productId] || 0;
-      const nextVal = Math.max(0, cur + delta);
-      if (delta > 0 && hamperProductCount + chocolateCount >= hamperTier.maxItems) {
-        return prev;
-      }
-      const next = { ...prev };
-      if (nextVal === 0) delete next[productId];
-      else next[productId] = nextVal;
-      return next;
-    });
+  const handleRestart = () => {
+    setStep(1);
+    setHasPickedModule(false);
+    setSpec(INITIAL_SPEC);
+    setBudgetText('');
   };
 
-  const updateChocolateQty = (chocId: string, delta: number) => {
-    setChocolateQtys((prev) => {
-      const cur = prev[chocId] || 0;
-      const nextVal = Math.max(0, cur + delta);
-      if (delta > 0 && hamperProductCount + chocolateCount >= hamperTier.maxItems) {
-        return prev;
-      }
-      const next = { ...prev };
-      if (nextVal === 0) delete next[chocId];
-      else next[chocId] = nextVal;
-      return next;
-    });
-  };
+  const selectedProductDetails = (spec.selectedProducts || [])
+    .map((sp) => {
+      const p = products.find((x) => x.id === sp.productId);
+      const unit = Number(p?.price ?? p?.priceFrom ?? 0);
+      return p ? `${sp.quantity}x ${p.name}${unit > 0 ? ` (₹${unit * sp.quantity})` : ''}` : '';
+    })
+    .filter(Boolean);
 
-  const toggleDecor = (id: string) => {
-    setSelectedDecorIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
+  const selectedTitle =
+    spec.module === 'resin'
+      ? RESIN_MAIN_PRODUCTS.find((p) => p.id === spec.resinProduct)?.name || 'Resin Art'
+      : spec.module === 'bouquet'
+      ? BOUQUET_CATEGORIES.find((c) => c.id === spec.bouquetCategory)?.name || 'Bouquet'
+      : HAMPER_TYPES.find((h) => h.id === spec.hamperType)?.name || 'Hamper';
 
   const canProceedNext =
     step === 1
-      ? Boolean(giftType)
-      : giftType === 'bouquet' && step === 2
-      ? bouquetItemCount > 0
-      : giftType === 'hamper' && step === 3
-      ? hamperProductCount + chocolateCount > 0
+      ? hasPickedModule
+      : spec.module === 'bouquet' && step === 3
+      ? (() => {
+          if (spec.bouquetCategory === 'chocolate') {
+            return (spec.chocolateSelections || []).some((x) => x.quantity > 0);
+          }
+          if (spec.bouquetCategory === 'pipe_cleaner') {
+            return (spec.pipeLilyQty || 0) + (spec.pipeSunflowerQty || 0) > 0;
+          }
+          if (spec.bouquetCategory === 'jewellery' || spec.bouquetCategory === 'mixed') {
+            return (spec.selectedProducts || []).length > 0;
+          }
+          return true;
+        })()
+      : spec.module === 'hamper' && step === 3
+      ? (spec.selectedProducts || []).length > 0 ||
+        (spec.chocolateSelections || []).some((x) => x.quantity > 0)
       : true;
 
-  const buildOrderSummaryText = () => {
-    const decorNames = selectedDecorIds
-      .map((id) => OPTIONAL_DECOR_CHOICES.find((d) => d.id === id)?.name || '')
-      .filter(Boolean);
-
+  const buildWhatsAppText = () => {
     const lines: string[] = [
-      'Hello Givento.in! Here is my custom gift order:',
-      `• Gift Type: ${
-        giftType === 'bouquet'
-          ? 'Bouquet'
-          : giftType === 'hamper'
-          ? 'Hamper'
-          : activeResinKind.name
-      }`,
+      'Hello Givento.in! Custom Order Summary:',
+      `• Category: ${spec.module === 'resin' ? 'Resin Art' : spec.module === 'bouquet' ? 'Bouquet' : 'Hamper'}`,
+      `• Product: ${selectedTitle}`,
     ];
-
-    if (giftType === 'bouquet') {
-      const bItemNames = selectedBouquetEntries
-        .map(({ id, quantity }) => {
-          const b = bouquetItems.find((x) => x.id === id);
-          return b ? `${quantity}x ${b.name}` : '';
-        })
-        .filter(Boolean);
-      lines.push(`• Auto Bouquet Size: ${liveTotals.sizeLabel} (₹${liveTotals.baseOrSizeFee})`);
-      if (activeSheetObj) lines.push(`• Wrapping Sheet: ${activeSheetObj.name}`);
-      if (bItemNames.length > 0) lines.push(`• Items: ${bItemNames.join(', ')}`);
-      if (decorNames.length > 0) lines.push(`• Decorations: ${decorNames.join(', ')}`);
-      lines.push(`• Packing Charge: ₹${liveTotals.packingCharge}`);
-      lines.push(`• Working Charge: ₹${liveTotals.workingCharge}`);
-    } else if (giftType === 'hamper') {
-      const pNames = selectedHamperProductEntries
-        .map(({ productId, quantity }) => {
-          const p = products.find((x) => x.id === productId);
-          return p ? `${quantity}x ${p.name}` : '';
-        })
-        .filter(Boolean);
-      const cNames = selectedChocolateEntries
-        .map(({ id, quantity }) => {
-          const c = HAMPER_CHOCOLATE_CHOICES.find((x) => x.id === id);
-          return c ? `${quantity}x ${c.name}` : '';
-        })
-        .filter(Boolean);
-      lines.push(`• Box Size: ${hamperTier.label} (₹${hamperTier.boxPrice})`);
-      if (pNames.length > 0) lines.push(`• Products: ${pNames.join(', ')}`);
-      if (cNames.length > 0) lines.push(`• Chocolates: ${cNames.join(', ')}`);
-      if (decorNames.length > 0) lines.push(`• Decorations: ${decorNames.join(', ')}`);
-      lines.push(`• Packing Charge: ₹${liveTotals.packingCharge}`);
-      lines.push(`• Working Charge: ₹${liveTotals.workingCharge}`);
-    } else {
-      const colorName = RESIN_WEBSITE_COLORS.find((c) => c.id === resinColorId)?.name;
-      const shapeName = activeResinKind.shapes.find((s) => s.id === resinShapeId)?.name;
-      const sizeObj = RESIN_FRAME_AND_CLOCK_SIZES.find((s) => s.id === resinSizeId);
-      const clockStyle = RESIN_CLOCK_STYLES.find((c) => c.id === resinClockStyleId);
-      if (activeResinKind.needsClockStyle && clockStyle) {
-        lines.push(`• Clock Frame: ${clockStyle.name} (${clockStyle.subtitle})`);
-      }
-      if (activeResinKind.needsFrameSize && sizeObj) {
-        lines.push(`• Frame Size: ${sizeObj.name}`);
-      }
-      if (shapeName) {
-        lines.push(`• Shape: ${resinShapeId === 'initial' ? `Initial ${initialLetter}` : shapeName}`);
-      }
-      if (colorName) lines.push(`• Colour: ${colorName}`);
-      lines.push(
-        `• Resin Packaging: ${
-          activeResinKind.needsPackaging ? `₹${RESIN_PACKING_CHARGE}` : 'Not required (₹0)'
-        }`
-      );
-      if (liveTotals.workingCharge > 0) lines.push(`• Working Charge: ₹${liveTotals.workingCharge}`);
+    if (selectedProductDetails.length > 0) {
+      lines.push(`• Selected Products: ${selectedProductDetails.join(', ')}`);
     }
-
-    if (customNote.trim()) lines.push(`• Note: "${customNote.trim()}"`);
+    totals.lineItems.forEach((li) => {
+      lines.push(
+        `• ${li.label}: ${li.needsConfirmation ? li.note || 'Price to be confirmed by Givento.in.' : `₹${li.amount}`}`
+      );
+    });
+    if (spec.customNameText) lines.push(`• Custom Name: "${spec.customNameText}"`);
+    if (spec.resinCustomText) lines.push(`• Custom Text: "${spec.resinCustomText}"`);
+    if (spec.spotifyCodeText) lines.push(`• Spotify Song/Code: ${spec.spotifyCodeText}`);
+    if (spec.wishCardMessage) lines.push(`• Wish Card Message: "${spec.wishCardMessage}"`);
+    if (spec.hamperWishMessage) lines.push(`• Wish Card Message: "${spec.hamperWishMessage}"`);
+    if (spec.wantPhoto) {
+      lines.push(`• Photos: ${spec.photoQty || 1} × ${spec.photoSizeCm || 5} cm (will share on WhatsApp)`);
+    }
+    if (effectiveSpec.budget) {
+      lines.push(
+        totals.exceedsBudget
+          ? `• Budget: ₹${effectiveSpec.budget} (Exceeds by ₹${totals.budgetDifference})`
+          : `• Budget: ₹${effectiveSpec.budget} (Within budget)`
+      );
+    }
     lines.push(
-      liveTotals.hasConfirmedByGivento
-        ? `• Base Total: ₹${liveTotals.total} (+ Design charge confirmed by Givento.in)`
-        : `• Total: ₹${liveTotals.total}`
+      `• Estimated Total: ₹${totals.total.toLocaleString('en-IN')}${
+        totals.needsConfirmation ? ' (+ items to be confirmed by Givento.in)' : ''
+      }`
     );
-    return lines;
+    return lines.join('\n');
   };
 
+  const whatsappHref = `https://wa.me/919344013255?text=${encodeURIComponent(buildWhatsAppText())}`;
+
   const handleAddToBag = () => {
-    if (!giftType) return;
-    const summaryLines = buildOrderSummaryText();
-    const decorNames = selectedDecorIds
-      .map((id) => OPTIONAL_DECOR_CHOICES.find((d) => d.id === id)?.name || '')
-      .filter(Boolean);
-
-    const key = [
-      giftType,
-      selectedSheetId,
-      hamperSizeId,
-      resinKindId,
-      resinSizeId,
-      resinClockStyleId,
-      resinShapeId,
-      resinColorId,
-      initialLetter,
-      selectedBouquetEntries.map((x) => `${x.id}:${x.quantity}`).join(','),
-      selectedHamperProductEntries.map((x) => `${x.productId}:${x.quantity}`).join(','),
-      selectedChocolateEntries.map((x) => `${x.id}:${x.quantity}`).join(','),
-      selectedDecorIds.join('+'),
-      customNote.trim(),
-    ].join('|');
-
-    const title =
-      giftType === 'bouquet'
-        ? `Custom Bouquet · ${bouquetTier.label}`
-        : giftType === 'hamper'
-        ? `Custom Hamper · ${hamperTier.label}`
-        : activeResinKind.name;
+    const key = JSON.stringify({
+      m: spec.module,
+      rp: spec.resinProduct,
+      rk: spec.resinKeychainType,
+      rl: spec.letters,
+      rc: spec.resinColours,
+      rg: spec.glitterColours,
+      bc: spec.bouquetCategory,
+      bs: spec.bouquetSize,
+      ht: spec.hamperType,
+      hs: spec.hamperSize,
+      sp: spec.selectedProducts,
+      cs: spec.chocolateSelections,
+      tx: spec.resinCustomText || spec.customNameText || spec.wishCardMessage || spec.hamperWishMessage,
+    });
 
     const image =
-      giftType === 'bouquet'
+      spec.module === 'bouquet'
         ? '/images/sunflower-bouquet.svg'
-        : giftType === 'hamper'
+        : spec.module === 'hamper'
         ? '/images/gift-for-her.svg'
-        : resinKindId === 'resin-clock'
+        : spec.resinProduct === 'resin_clock'
         ? '/images/resin-clock.svg'
         : '/images/resin-keychain.svg';
 
     const ok = addCustomGiftToBasket({
       key,
-      name: title,
-      description: summaryLines.slice(1, 4).join(' · '),
+      name: selectedTitle,
+      description: totals.lineItems
+        .slice(0, 3)
+        .map((li) => li.label)
+        .join(' · '),
       image,
-      totalPrice: liveTotals.total,
-      hasConfirmedByGivento: liveTotals.hasConfirmedByGivento,
-      spec: currentSelectionSummary,
+      totalPrice: totals.subtotalBeforeShipping,
+      hasConfirmedByGivento: totals.needsConfirmation,
+      spec: effectiveSpec,
       personalisation: {
-        Summary: liveTotals.sizeLabel,
-        ...(decorNames.length > 0 ? { Decorations: decorNames.join(', ') } : {}),
-        ...(liveTotals.packingCharge > 0 ? { Packing: `₹${liveTotals.packingCharge}` } : {}),
-        ...(liveTotals.workingCharge > 0 ? { Working: `₹${liveTotals.workingCharge}` } : {}),
-        ...(customNote.trim() ? { Message: customNote.trim() } : {}),
+        Category: spec.module,
+        Product: selectedTitle,
+        ...(selectedProductDetails.length > 0 ? { Products: selectedProductDetails.join(', ') } : {}),
+        ...(spec.customNameText ? { 'Custom Name': spec.customNameText } : {}),
+        ...(spec.resinCustomText ? { 'Custom Text': spec.resinCustomText } : {}),
+        ...(spec.wishCardMessage ? { 'Wish Card': spec.wishCardMessage } : {}),
+        ...(spec.hamperWishMessage ? { 'Wish Card': spec.hamperWishMessage } : {}),
       },
     });
-
     if (ok) {
-      setAddedFeedback(true);
       setIsOpen(false);
       router.push('/cart');
     }
   };
 
-  const whatsappUrl = `https://wa.me/919344013255?text=${encodeURIComponent(
-    buildOrderSummaryText().join('\n')
-  )}`;
-
-  const activeCategoryObj = activeCategories.find((c) => c.slug === activeCategorySlug) || null;
-  const activeCategoryProducts = activeCategorySlug
-    ? productsByCategory.get(activeCategorySlug) || []
-    : [];
-
   return (
     <div className="fixed bottom-20 right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end">
-      {/* Expanded Corner Chat Card */}
       {isOpen && (
         <div
           role="dialog"
-          aria-label="Givento Custom Gift AI Chat"
-          className="mb-3 w-[calc(100vw-24px)] sm:w-[390px] max-h-[76vh] bg-white rounded-3xl border border-[#EFE8E1] shadow-2xl flex flex-col overflow-hidden"
+          aria-label="Givento Custom Gift Builder"
+          className="mb-3 w-[calc(100vw-24px)] sm:w-[400px] max-h-[78vh] bg-white rounded-3xl border border-[#EFE8E1] shadow-2xl flex flex-col overflow-hidden"
         >
-          {/* Compact Chat Header */}
+          {/* Compact Header */}
           <div className="px-4 py-3 bg-[#7A1C3B] text-white flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="w-4 h-4 text-[#FBF3E4] shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-bold leading-tight truncate">Givento Gift AI</p>
+                <p className="text-sm font-bold leading-tight truncate">Givento Custom</p>
                 <p className="text-[11px] text-white/80 leading-tight">
-                  Step {step} of {totalSteps}
-                  {giftType ? ` · Total ₹${liveTotals.total}` : ''}
+                  Step {step} of 5{hasPickedModule ? ` · ₹${totals.total.toLocaleString('en-IN')}` : ''}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {giftType && (
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  aria-label="Restart chat"
-                  className="p-1.5 rounded-full hover:bg-white/15 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleRestart}
+                aria-label="Restart selection"
+                className="p-1.5 rounded-full hover:bg-white/15 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Close AI chat"
+                aria-label="Close custom studio"
                 className="p-1.5 rounded-full hover:bg-white/15 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -559,692 +342,263 @@ export default function CustomGiftAiChat() {
             </div>
           </div>
 
-          {/* Scrollable Step Content */}
+          {/* Step Body */}
           <div className="p-4 overflow-y-auto space-y-3 bg-[#FAF7F2] flex-1">
-            {/* STEP 1: Simple 3 Buttons */}
+            {/* STEP 1: Bouquet, Hamper, Resin Art + Optional Budget */}
             {step === 1 && (
               <div className="space-y-3">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl rounded-tl-xs px-3.5 py-2.5 text-xs text-[#1C1917]">
-                  Hi! Choose what you would like to customise:
+                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs font-bold text-[#1C1917]">
+                  What would you like to customize?
                 </div>
 
-                <div className="grid grid-cols-1 gap-2">
-                  {GIFT_TYPE_BUTTONS.map((btn) => (
+                <div className="space-y-1.5">
+                  {MODULE_OPTIONS.map((m) => (
                     <button
-                      key={btn.id}
+                      key={m.id}
                       type="button"
-                      onClick={() => handleSelectGiftType(btn.id)}
-                      className="w-full px-4 py-3 rounded-2xl border border-[#EFE8E1] bg-white hover:border-[#7A1C3B] hover:bg-[#F6E9EE]/60 text-left text-sm font-bold text-[#1C1917] flex items-center justify-between transition-colors cursor-pointer"
+                      onClick={() => handleSelectModule(m.id)}
+                      className="w-full px-4 py-3 rounded-2xl border border-[#EFE8E1] bg-white hover:border-[#7A1C3B] hover:bg-[#F6E9EE]/60 text-left text-sm font-bold text-[#1C1917] flex items-center justify-between cursor-pointer"
                     >
-                      <span>{btn.label}</span>
+                      <span>{m.label}</span>
                       <ArrowRight className="w-4 h-4 text-[#7A1C3B]" />
                     </button>
                   ))}
                 </div>
-              </div>
-            )}
 
-            {/* BOUQUET STEP 2: Previous Bouquet Data (Items) + Auto Size */}
-            {giftType === 'bouquet' && step === 2 && (
-              <div className="space-y-3">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 space-y-1">
-                  <p className="text-xs font-bold text-[#1C1917]">
-                    Pick your bouquet items (up to 18)
-                  </p>
-                  <p className="text-[11px] text-[#7A1C3B] font-semibold">
-                    {bouquetItemCount > 0
-                      ? `Auto Size: ${bouquetTier.label} (${bouquetTier.rangeLabel}) · ₹${bouquetTier.sizePrice}`
-                      : '1–3: ₹60 · 4–7: ₹80 · 8–12: ₹100 · 13–18: ₹130'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {BOUQUET_GROUPS.map((g) => (
-                    <button
-                      key={g.key}
-                      type="button"
-                      onClick={() => setBouquetGroupFilter(g.key)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize cursor-pointer ${
-                        bouquetGroupFilter === g.key
-                          ? 'bg-[#7A1C3B] text-white'
-                          : 'bg-white border border-[#EFE8E1] text-[#6A5B60]'
-                      }`}
-                    >
-                      {g.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="space-y-2 max-h-[260px] overflow-y-auto pr-0.5">
-                  {filteredBouquetItems.map((it) => {
-                    const qty = bouquetQtys[it.id] || 0;
-                    return (
-                      <div
-                        key={it.id}
-                        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 bg-white ${
-                          qty > 0 ? 'border-[#7A1C3B]' : 'border-[#EFE8E1]'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#1C1917] truncate">{it.name}</p>
-                          <p className="text-[11px] font-semibold text-[#7A1C3B]">₹{it.price}</p>
-                        </div>
-
-                        {qty > 0 ? (
-                          <div className="inline-flex items-center rounded-full border border-[#7A1C3B] px-1">
-                            <button
-                              type="button"
-                              onClick={() => updateBouquetQty(it.id, -1, it.stock)}
-                              className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="px-1.5 text-xs font-bold text-[#1C1917]">{qty}</span>
-                            <button
-                              type="button"
-                              onClick={() => updateBouquetQty(it.id, 1, it.stock)}
-                              disabled={bouquetItemCount >= BOUQUET_MAX_PRODUCTS || qty >= it.stock}
-                              className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] disabled:opacity-35 cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => updateBouquetQty(it.id, 1, it.stock)}
-                            disabled={bouquetItemCount >= BOUQUET_MAX_PRODUCTS}
-                            className="px-3 py-1 rounded-full bg-[#7A1C3B] text-white text-[11px] font-bold cursor-pointer"
-                          >
-                            Add
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className="bg-white rounded-2xl border border-[#EFE8E1] p-3 text-xs space-y-1">
+                  <label className="font-bold text-[#1C1917] block">
+                    Your Budget (₹, optional)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={budgetText}
+                    onChange={(e) => setBudgetText(e.target.value)}
+                    placeholder="e.g. 500"
+                    className="w-full rounded-xl border border-[#EFE8E1] bg-[#FAF7F2] px-3 py-1.5 text-xs focus:border-[#7A1C3B] focus:outline-none"
+                  />
                 </div>
               </div>
             )}
 
-            {/* BOUQUET STEP 3: Previous Wrapping Sheets & Optional Decorations */}
-            {giftType === 'bouquet' && step === 3 && (
-              <div className="space-y-3">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs space-y-0.5">
-                  <p className="font-bold text-[#1C1917]">
-                    {bouquetTier.label} Bouquet ({bouquetItemCount} items)
-                  </p>
-                  <p className="text-[11px] text-[#6A5B60]">
-                    Size ₹{bouquetTier.sizePrice} · Packing ₹{bouquetTier.packingCharge} · Working ₹
-                    {bouquetTier.workingCharge}
-                  </p>
-                </div>
+            {/* RESIN ART STEPS 2-4 */}
+            {spec.module === 'resin' && step >= 2 && step <= 4 && (
+              <ResinStudioSteps
+                step={step}
+                spec={spec}
+                onPatch={patchSpec}
+                onSelectMainProduct={handleSelectResinProduct}
+                adminConfig={settings?.customStudioConfig}
+              />
+            )}
 
-                <div>
-                  <span className="text-[11px] font-bold text-[#1C1917] block mb-1.5">
-                    Wrapping sheet
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {availableSheets.map((s) => {
-                      const active = activeSheetObj?.id === s.id;
-                      return (
+            {/* BOUQUET STEPS 2-4 */}
+            {spec.module === 'bouquet' && step >= 2 && step <= 4 && (
+              <BouquetStudioSteps
+                step={step}
+                spec={spec}
+                onPatch={patchSpec}
+                onSelectCategory={handleSelectBouquetCategory}
+                categories={categories}
+                products={products}
+                adminConfig={settings?.customStudioConfig}
+              />
+            )}
+
+            {/* HAMPER STEPS 2-4 */}
+            {spec.module === 'hamper' && step >= 2 && step <= 4 && (
+              <HamperStudioSteps
+                step={step}
+                spec={spec}
+                onPatch={patchSpec}
+                categories={categories}
+                products={products}
+                adminConfig={settings?.customStudioConfig}
+              />
+            )}
+
+            {/* STEP 5: FINAL ORDER SUMMARY */}
+            {step === 5 && (
+              <div className="space-y-3 text-xs">
+                <div className="bg-white rounded-2xl border border-[#EFE8E1] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between border-b border-[#EFE8E1] pb-1.5">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-[#7A1C3B] block">
+                        {spec.module === 'resin'
+                          ? 'Resin Art'
+                          : spec.module === 'bouquet'
+                          ? 'Bouquet'
+                          : 'Hamper'}
+                      </span>
+                      <p className="text-sm font-bold text-[#1C1917]">{selectedTitle}</p>
+                    </div>
+                    <span className="text-xs font-bold text-[#7A1C3B]">
+                      Base ₹{totals.basePrice}
+                    </span>
+                  </div>
+
+                  {/* Shipping Region Selector for Resin */}
+                  {spec.module === 'resin' && (
+                    <div className="flex items-center justify-between gap-2 py-1 border-b border-[#EFE8E1]">
+                      <span className="font-semibold text-[#6A5B60]">Delivery location:</span>
+                      <div className="flex gap-1">
                         <button
-                          key={s.id}
                           type="button"
-                          onClick={() => setSelectedSheetId(s.id)}
-                          className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                            active
-                              ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                              : 'border-[#EFE8E1] bg-white'
+                          onClick={() => patchSpec({ shippingRegion: 'tamil_nadu' })}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                            (spec.shippingRegion || 'tamil_nadu') === 'tamil_nadu'
+                              ? 'bg-[#7A1C3B] text-white'
+                              : 'bg-[#FAF7F2] border border-[#EFE8E1]'
                           }`}
                         >
-                          <span
-                            className="w-4 h-4 rounded border border-black/15 shrink-0"
-                            style={{ backgroundColor: s.base }}
-                          />
-                          <span className="font-semibold text-[#1C1917] truncate">{s.name}</span>
+                          Tamil Nadu
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[11px] font-bold text-[#1C1917] block mb-1.5">
-                    Add Optional Decorations
-                  </span>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {OPTIONAL_DECOR_CHOICES.map((d) => {
-                      const checked = selectedDecorIds.includes(d.id);
-                      return (
                         <button
-                          key={d.id}
                           type="button"
-                          onClick={() => toggleDecor(d.id)}
-                          className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                            checked
-                              ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                              : 'border-[#EFE8E1] bg-white'
+                          onClick={() => patchSpec({ shippingRegion: 'outside_tn' })}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                            spec.shippingRegion === 'outside_tn'
+                              ? 'bg-[#7A1C3B] text-white'
+                              : 'bg-[#FAF7F2] border border-[#EFE8E1]'
                           }`}
                         >
-                          <span className="font-semibold text-[#1C1917]">{d.name}</span>
-                          <span className="font-bold text-[#7A1C3B]">+₹{d.price}</span>
+                          Outside TN
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <input
-                  type="text"
-                  value={customNote}
-                  onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Card wish note (optional)"
-                  className="w-full rounded-xl border border-[#EFE8E1] bg-white px-3 py-2 text-xs text-[#1C1917] focus:border-[#7A1C3B] focus:outline-none"
-                />
-              </div>
-            )}
-
-            {/* HAMPER STEP 2: Box Size */}
-            {giftType === 'hamper' && step === 2 && (
-              <div className="space-y-2.5">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs text-[#1C1917]">
-                  Select your hamper box size (₹15 packing included):
-                </div>
-
-                {HAMPER_SIZE_TIERS.map((tier) => {
-                  const active = hamperSizeId === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      onClick={() => {
-                        setHamperSizeId(tier.id);
-                        setStep(3);
-                      }}
-                      className={`w-full text-left rounded-2xl border px-3.5 py-2.5 cursor-pointer ${
-                        active ? 'border-[#7A1C3B] bg-[#F6E9EE]' : 'border-[#EFE8E1] bg-white'
-                      }`}
-                    >
-                      <div className="flex justify-between text-xs font-bold text-[#1C1917]">
-                        <span>{tier.label}</span>
-                        <span className="text-[#7A1C3B]">₹{tier.boxPrice}</span>
-                      </div>
-                      <p className="text-[11px] text-[#6A5B60] mt-0.5">
-                        {tier.description} Packing ₹{tier.packingCharge} · Working ₹{tier.workingCharge}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* HAMPER STEP 3: Pick Products from Givento.in Categories + Chocolates */}
-            {giftType === 'hamper' && step === 3 && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 bg-white border border-[#EFE8E1] rounded-2xl px-3 py-2 text-xs">
-                  <span className="font-bold text-[#1C1917]">Pick Products from Givento.in</span>
-                  <span className="font-bold text-[#7A1C3B]">
-                    {hamperProductCount + chocolateCount}/{hamperTier.maxItems}
-                  </span>
-                </div>
-
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHamperTab('categories');
-                      setActiveCategorySlug(null);
-                    }}
-                    className={`flex-1 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                      hamperTab === 'categories'
-                        ? 'bg-[#7A1C3B] text-white'
-                        : 'bg-white border border-[#EFE8E1] text-[#6A5B60]'
-                    }`}
-                  >
-                    Categories
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHamperTab('chocolates')}
-                    className={`flex-1 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
-                      hamperTab === 'chocolates'
-                        ? 'bg-[#7A1C3B] text-white'
-                        : 'bg-white border border-[#EFE8E1] text-[#6A5B60]'
-                    }`}
-                  >
-                    Chocolates ({chocolateCount})
-                  </button>
-                </div>
-
-                {hamperTab === 'categories' ? (
-                  activeCategoryObj ? (
-                    <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveCategorySlug(null)}
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A1C3B] cursor-pointer"
-                      >
-                        <ArrowLeft className="w-3 h-3" />
-                        <span>Back to Categories ({activeCategoryObj.name})</span>
-                      </button>
-
-                      <div className="space-y-1.5 max-h-[230px] overflow-y-auto pr-0.5">
-                        {activeCategoryProducts.map((p) => {
-                          const qty = hamperProductQtys[p.id] || 0;
-                          const price = Number(p.price ?? p.priceFrom ?? 0);
-                          return (
-                            <div
-                              key={p.id}
-                              className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 bg-white ${
-                                qty > 0 ? 'border-[#7A1C3B]' : 'border-[#EFE8E1]'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-[#1C1917] truncate">{p.name}</p>
-                                {p.shortDescription && (
-                                  <p className="text-[10px] text-[#6A5B60] truncate">
-                                    {p.shortDescription}
-                                  </p>
-                                )}
-                                <p className="text-[11px] font-bold text-[#7A1C3B]">
-                                  {price > 0 ? `₹${price}` : 'Ask price'}
-                                </p>
-                              </div>
-
-                              {qty > 0 ? (
-                                <div className="inline-flex items-center rounded-full border border-[#7A1C3B] px-1">
-                                  <button
-                                    type="button"
-                                    onClick={() => updateHamperProductQty(p.id, -1)}
-                                    className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] cursor-pointer"
-                                  >
-                                    <Minus className="w-3 h-3" />
-                                  </button>
-                                  <span className="px-1.5 text-xs font-bold">{qty}</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => updateHamperProductQty(p.id, 1)}
-                                    disabled={hamperProductCount + chocolateCount >= hamperTier.maxItems}
-                                    className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] disabled:opacity-35 cursor-pointer"
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => updateHamperProductQty(p.id, 1)}
-                                  disabled={hamperProductCount + chocolateCount >= hamperTier.maxItems}
-                                  className="px-3 py-1 rounded-full bg-[#7A1C3B] text-white text-[11px] font-bold cursor-pointer"
-                                >
-                                  Add
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
                       </div>
                     </div>
-                  ) : (
-                    <div className="grid grid-cols-2 gap-1.5 max-h-[240px] overflow-y-auto">
-                      {activeCategories.map((c) => {
-                        const list = productsByCategory.get(c.slug) || [];
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => setActiveCategorySlug(c.slug)}
-                            className="text-left rounded-xl border border-[#EFE8E1] bg-white hover:border-[#7A1C3B] px-3 py-2 cursor-pointer"
-                          >
-                            <p className="text-xs font-bold text-[#1C1917] truncate">{c.name}</p>
-                            <p className="text-[10px] text-[#6A5B60]">{list.length} items →</p>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )
-                ) : (
-                  <div className="space-y-1.5 max-h-[230px] overflow-y-auto">
-                    {HAMPER_CHOCOLATE_CHOICES.map((ch) => {
-                      const qty = chocolateQtys[ch.id] || 0;
-                      return (
-                        <div
-                          key={ch.id}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 bg-white ${
-                            qty > 0 ? 'border-[#7A1C3B]' : 'border-[#EFE8E1]'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#1C1917]">{ch.name}</p>
-                            <p className="text-[10px] text-[#6A5B60] truncate">{ch.description}</p>
-                            <p className="text-[11px] font-bold text-[#7A1C3B]">₹{ch.price}</p>
-                          </div>
+                  )}
 
-                          {qty > 0 ? (
-                            <div className="inline-flex items-center rounded-full border border-[#7A1C3B] px-1">
-                              <button
-                                type="button"
-                                onClick={() => updateChocolateQty(ch.id, -1)}
-                                className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] cursor-pointer"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="px-1.5 text-xs font-bold">{qty}</span>
-                              <button
-                                type="button"
-                                onClick={() => updateChocolateQty(ch.id, 1)}
-                                disabled={hamperProductCount + chocolateCount >= hamperTier.maxItems}
-                                className="w-6 h-6 flex items-center justify-center text-[#7A1C3B] disabled:opacity-35 cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => updateChocolateQty(ch.id, 1)}
-                              disabled={hamperProductCount + chocolateCount >= hamperTier.maxItems}
-                              className="px-3 py-1 rounded-full bg-[#7A1C3B] text-white text-[11px] font-bold cursor-pointer"
-                            >
-                              Add
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* HAMPER STEP 4: Optional Decorations */}
-            {giftType === 'hamper' && step === 4 && (
-              <div className="space-y-3">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs font-bold text-[#1C1917]">
-                  Add Optional Decorations
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {OPTIONAL_DECOR_CHOICES.map((d) => {
-                    const checked = selectedDecorIds.includes(d.id);
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => toggleDecor(d.id)}
-                        className={`flex items-center justify-between rounded-xl border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                          checked ? 'border-[#7A1C3B] bg-[#F6E9EE]' : 'border-[#EFE8E1] bg-white'
-                        }`}
-                      >
-                        <span className="font-semibold text-[#1C1917]">{d.name}</span>
-                        <span className="font-bold text-[#7A1C3B]">+₹{d.price}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <input
-                  type="text"
-                  value={customNote}
-                  onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Card wish note (optional)"
-                  className="w-full rounded-xl border border-[#EFE8E1] bg-white px-3 py-2 text-xs text-[#1C1917] focus:border-[#7A1C3B] focus:outline-none"
-                />
-              </div>
-            )}
-
-            {/* RESIN STEP 2: 5 Simple Buttons */}
-            {giftType === 'resin' && step === 2 && (
-              <div className="space-y-2.5">
-                <div className="bg-white border border-[#EFE8E1] rounded-2xl px-3.5 py-2.5 text-xs font-bold text-[#1C1917]">
-                  Choose your resin art
-                </div>
-
-                <div className="space-y-1.5">
-                  {RESIN_KINDS.map((kind) => {
-                    const active = resinKindId === kind.id;
-                    return (
-                      <button
-                        key={kind.id}
-                        type="button"
-                        onClick={() => handleSelectResinKind(kind.id)}
-                        className={`w-full flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-bold cursor-pointer transition-colors ${
-                          active
-                            ? 'border-[#7A1C3B] bg-[#F6E9EE] text-[#7A1C3B]'
-                            : 'border-[#EFE8E1] bg-white text-[#1C1917] hover:border-[#7A1C3B]/50'
-                        }`}
-                      >
-                        <span>{kind.name}</span>
-                        <span className="text-[#7A1C3B]">
-                          {kind.id === 'resin-clock' ? 'Base ₹200' : `₹${kind.basePrice}`}
+                  {/* Itemized Breakdown */}
+                  <div className="space-y-1">
+                    {totals.lineItems.map((li, idx) => (
+                      <div key={idx} className="flex justify-between gap-2 text-[#1C1917]">
+                        <span className="text-[#6A5B60]">{li.label}</span>
+                        <span className="font-bold shrink-0">
+                          {li.needsConfirmation
+                            ? 'Confirmed by Givento.in'
+                            : li.amount > 0
+                            ? `₹${li.amount}`
+                            : li.note || '₹0'}
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* RESIN STEP 3: Shape / Size / Clock Design & Website Colors */}
-            {giftType === 'resin' && step === 3 && (
-              <div className="space-y-3">
-                {activeResinKind.needsClockStyle && (
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-[#1C1917] block">
-                      Clock Base Price: ₹200
-                    </span>
-                    {RESIN_CLOCK_STYLES.map((clk) => (
-                      <button
-                        key={clk.id}
-                        type="button"
-                        onClick={() => setResinClockStyleId(clk.id)}
-                        className={`w-full text-left rounded-xl border px-3 py-2 text-xs cursor-pointer ${
-                          resinClockStyleId === clk.id
-                            ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                            : 'border-[#EFE8E1] bg-white'
-                        }`}
-                      >
-                        <p className="font-bold text-[#1C1917]">{clk.name}</p>
-                        <p className="text-[11px] text-[#7A1C3B]">{clk.subtitle}</p>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeResinKind.needsFrameSize && (
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-[#1C1917] block">
-                      {activeResinKind.id === 'resin-clock' ? 'Clock Frame Size' : 'Resin Frame Size'}
-                    </span>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {RESIN_FRAME_AND_CLOCK_SIZES.map((sz) => (
-                        <button
-                          key={sz.id}
-                          type="button"
-                          onClick={() => setResinSizeId(sz.id)}
-                          className={`rounded-xl border px-2.5 py-2 text-left text-[11px] cursor-pointer ${
-                            resinSizeId === sz.id
-                              ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                              : 'border-[#EFE8E1] bg-white'
-                          }`}
-                        >
-                          <p className="font-bold text-[#1C1917]">{sz.name}</p>
-                          <p className="text-[#7A1C3B]">Working ₹{sz.workingCharge}</p>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {activeResinKind.shapes.length > 0 && (
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-[#1C1917] block">Shape</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {activeResinKind.shapes.map((shp) => (
-                        <button
-                          key={shp.id}
-                          type="button"
-                          onClick={() => setResinShapeId(shp.id)}
-                          className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
-                            resinShapeId === shp.id
-                              ? 'border-[#7A1C3B] bg-[#F6E9EE] text-[#7A1C3B]'
-                              : 'border-[#EFE8E1] bg-white text-[#1C1917]'
-                          }`}
-                        >
-                          {shp.name}
-                        </button>
-                      ))}
-                    </div>
-
-                    {resinShapeId === 'initial' && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => (
-                          <button
-                            key={ch}
-                            type="button"
-                            onClick={() => setInitialLetter(ch)}
-                            className={`w-6 h-6 rounded text-[11px] font-bold cursor-pointer ${
-                              initialLetter === ch
-                                ? 'bg-[#7A1C3B] text-white'
-                                : 'bg-white border border-[#EFE8E1] text-[#1C1917]'
-                            }`}
-                          >
-                            {ch}
-                          </button>
-                        ))}
                       </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-[#1C1917] block">Colour</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {RESIN_WEBSITE_COLORS.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setResinColorId(c.id)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer ${
-                          resinColorId === c.id
-                            ? 'border-[#7A1C3B] bg-[#F6E9EE]'
-                            : 'border-[#EFE8E1] bg-white'
-                        }`}
-                      >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/15"
-                          style={{ backgroundColor: c.swatch }}
-                        />
-                        <span>{c.name}</span>
-                      </button>
                     ))}
                   </div>
-                </div>
-              </div>
-            )}
 
-            {/* RESIN STEP 4: Notice, Packaging & Note */}
-            {giftType === 'resin' && step === 4 && (
-              <div className="space-y-3">
-                <div className="rounded-xl border border-[#C5A059]/40 bg-[#FBF3E4] px-3 py-2 text-xs text-[#1C1917]">
-                  <strong>Printing Notice:</strong> Printing is available only in <strong>BLACK</strong> colour.
-                </div>
-
-                <div className="rounded-xl border border-[#EFE8E1] bg-white px-3 py-2 text-xs text-[#1C1917]">
-                  <strong>Resin Packaging:</strong>{' '}
-                  {activeResinKind.needsPackaging
-                    ? `₹${RESIN_PACKING_CHARGE} (for Frame & Clock)`
-                    : 'Not needed'}
-                </div>
-
-                <input
-                  type="text"
-                  value={customNote}
-                  onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Name or text to embed (optional)"
-                  className="w-full rounded-xl border border-[#EFE8E1] bg-white px-3 py-2 text-xs text-[#1C1917] focus:border-[#7A1C3B] focus:outline-none"
-                />
-              </div>
-            )}
-
-            {/* FINAL SUMMARY STEP */}
-            {((giftType === 'bouquet' && step === 4) ||
-              ((giftType === 'hamper' || giftType === 'resin') && step === 5)) && (
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-[#EFE8E1] bg-white p-3.5 space-y-1.5 text-xs">
-                  <div className="flex justify-between font-bold text-[#1C1917]">
-                    <span>
-                      {giftType === 'bouquet'
-                        ? `Auto Size (${bouquetTier.label})`
-                        : giftType === 'hamper'
-                        ? `Box (${hamperTier.label})`
-                        : activeResinKind.name}
-                    </span>
-                    <span>₹{liveTotals.baseOrSizeFee}</span>
-                  </div>
-
-                  {liveTotals.productsSubtotal > 0 && (
-                    <div className="flex justify-between text-[#6A5B60]">
-                      <span>Items</span>
-                      <span>₹{liveTotals.productsSubtotal}</span>
+                  {/* Personalisation Text Preserved Verbatim */}
+                  {(selectedProductDetails.length > 0 ||
+                    spec.customNameText ||
+                    spec.resinCustomText ||
+                    spec.spotifyCodeText ||
+                    spec.wishCardMessage ||
+                    spec.hamperWishMessage ||
+                    spec.wantPhoto) && (
+                    <div className="pt-2 border-t border-[#EFE8E1] space-y-1 text-[11px] text-[#6A5B60]">
+                      {selectedProductDetails.length > 0 && (
+                        <p>
+                          <strong>Products:</strong> {selectedProductDetails.join(', ')}
+                        </p>
+                      )}
+                      {spec.wantPhoto && (
+                        <p>
+                          <strong>Photo:</strong> {spec.photoQty || 1} × {spec.photoSizeCm || 5} cm
+                          (collected on WhatsApp)
+                        </p>
+                      )}
+                      {spec.spotifyCodeText && (
+                        <p>
+                          <strong>Spotify Code:</strong> {spec.spotifyCodeText}
+                        </p>
+                      )}
+                      {(spec.customNameText || spec.resinCustomText) && (
+                        <p>
+                          <strong>Exact Text:</strong> &ldquo;
+                          {spec.customNameText || spec.resinCustomText}&rdquo;
+                        </p>
+                      )}
+                      {(spec.wishCardMessage || spec.hamperWishMessage) && (
+                        <p>
+                          <strong>Wish Card Message:</strong> &ldquo;
+                          {spec.wishCardMessage || spec.hamperWishMessage}&rdquo;
+                        </p>
+                      )}
                     </div>
                   )}
 
-                  {liveTotals.chocolatesSubtotal > 0 && (
-                    <div className="flex justify-between text-[#6A5B60]">
-                      <span>Chocolates</span>
-                      <span>₹{liveTotals.chocolatesSubtotal}</span>
-                    </div>
-                  )}
-
-                  {liveTotals.decorSubtotal > 0 && (
-                    <div className="flex justify-between text-[#6A5B60]">
-                      <span>Decorations</span>
-                      <span>₹{liveTotals.decorSubtotal}</span>
-                    </div>
-                  )}
-
-                  <div className="flex justify-between text-[#6A5B60]">
-                    <span>Packing Charge</span>
-                    <span>{liveTotals.packingCharge > 0 ? `₹${liveTotals.packingCharge}` : '₹0'}</span>
-                  </div>
-
-                  {liveTotals.workingCharge > 0 && (
-                    <div className="flex justify-between text-[#6A5B60]">
-                      <span>Working Charge</span>
-                      <span>₹{liveTotals.workingCharge}</span>
-                    </div>
-                  )}
-
-                  {liveTotals.hasConfirmedByGivento && (
-                    <p className="text-[11px] font-semibold text-[#7A1C3B] pt-1">
-                      Design charge confirmed by Givento.in
+                  {totals.needsConfirmation && (
+                    <p className="rounded-xl bg-[#FBF3E4] border border-[#C5A059]/40 px-2.5 py-1.5 text-[11px] font-bold text-[#7A1C3B]">
+                      Price to be confirmed by Givento.in.
                     </p>
                   )}
 
-                  <div className="pt-2 border-t border-[#EFE8E1] flex justify-between font-bold text-sm text-[#7A1C3B]">
-                    <span>Total</span>
-                    <span>₹{liveTotals.total.toLocaleString('en-IN')}</span>
+                  {/* Budget Comparison & Edit Budget */}
+                  <div className="pt-2 border-t border-[#EFE8E1] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#6A5B60]">Compare Budget (₹):</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={budgetText}
+                        onChange={(e) => setBudgetText(e.target.value)}
+                        placeholder="Optional"
+                        className="w-24 rounded-lg border border-[#EFE8E1] bg-[#FAF7F2] px-2 py-1 text-xs text-right tabular-nums"
+                      />
+                    </div>
+                    {effectiveSpec.budget && (
+                      <p
+                        className={`text-[11px] font-bold ${
+                          totals.exceedsBudget ? 'text-[#B3261E]' : 'text-emerald-700'
+                        }`}
+                      >
+                        {totals.exceedsBudget
+                          ? `Exceeds your ₹${effectiveSpec.budget} budget by ₹${totals.budgetDifference}`
+                          : `Within your ₹${effectiveSpec.budget} budget`}
+                      </p>
+                    )}
                   </div>
+
+                  <div className="pt-2 border-t border-[#EFE8E1] flex justify-between items-center text-sm font-bold text-[#7A1C3B]">
+                    <span>Final Estimated Total</span>
+                    <span>₹{totals.total.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+
+                {/* Required Final Summary Actions */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-white border border-[#EFE8E1] text-xs font-bold text-[#1C1917] cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Customization</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRestart}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-white border border-[#EFE8E1] text-xs font-bold text-[#1C1917] cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Restart Selection</span>
+                  </button>
                 </div>
 
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleAddToBag}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-full bg-[#7A1C3B] hover:bg-[#5A1230] text-white text-xs font-bold cursor-pointer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[#7A1C3B] hover:bg-[#5A1230] text-white text-xs font-bold cursor-pointer"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>{addedFeedback ? 'Added' : 'Add to Bag'}</span>
+                    <span>Add to Bag</span>
                   </button>
                   <a
-                    href={whatsappUrl}
+                    href={whatsappHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-full bg-[#FBF3E4] text-[#7A1C3B] border border-[#C5A059]/40 text-xs font-bold"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-[#FBF3E4] text-[#7A1C3B] border border-[#C5A059]/40 text-xs font-bold"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
-                    <span>WhatsApp</span>
+                    <span>Continue to WhatsApp</span>
                   </a>
                 </div>
               </div>
@@ -1252,49 +606,36 @@ export default function CustomGiftAiChat() {
           </div>
 
           {/* Step Footer Navigation */}
-          {step > 1 && (
+          {step > 1 && step < 5 && (
             <div className="px-4 py-2.5 bg-white border-t border-[#EFE8E1] flex items-center justify-between gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveCategorySlug(null);
-                  setStep((s) => Math.max(1, s - 1));
-                }}
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#EFE8E1] text-xs font-bold text-[#1C1917] cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>Back</span>
               </button>
 
-              {step < totalSteps ? (
-                <button
-                  type="button"
-                  disabled={!canProceedNext}
-                  onClick={() => {
-                    setActiveCategorySlug(null);
-                    setStep((s) => Math.min(totalSteps, s + 1));
-                  }}
-                  className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-[#7A1C3B] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
-                >
-                  <span>Next</span>
-                  <ArrowRight className="w-3 h-3" />
-                </button>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A1C3B]">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Ready</span>
-                </span>
-              )}
+              <button
+                type="button"
+                disabled={!canProceedNext}
+                onClick={() => setStep((s) => Math.min(5, s + 1))}
+                className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-[#7A1C3B] text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+              >
+                <span>{step === 4 ? 'View Summary' : 'Next'}</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Floating Bottom Corner AI Icon Button */}
+      {/* Floating Bottom Corner Custom Button (Exact icon kept, label changed to Custom) */}
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
-        aria-label={isOpen ? 'Close AI chat' : 'Open AI gift chat'}
+        aria-label={isOpen ? 'Close Custom studio' : 'Open Custom studio'}
         className="w-12 h-12 sm:w-auto sm:h-11 sm:px-4 rounded-full bg-[#7A1C3B] hover:bg-[#5A1230] text-white shadow-lg border border-white/25 flex items-center justify-center gap-2 transition-transform active:scale-95 cursor-pointer"
       >
         {isOpen ? (
@@ -1302,7 +643,7 @@ export default function CustomGiftAiChat() {
         ) : (
           <>
             <MessageCircle className="w-5 h-5" />
-            <span className="hidden sm:inline text-xs font-bold">Gift AI Chat</span>
+            <span className="hidden sm:inline text-xs font-bold">Custom</span>
           </>
         )}
       </button>

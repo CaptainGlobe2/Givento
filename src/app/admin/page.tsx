@@ -4416,6 +4416,152 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4 max-w-lg">
+              <h3 className="font-display text-lg text-[#1c1917]">
+                Custom Studio Configurable Pricing &amp; Links
+              </h3>
+              <p className="text-xs text-[#78716c]">
+                Configure variable prices and links used in the storefront Custom studio widget. Leave 0 where design-based confirmation from Givento.in applies.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Bouquet Wish Card Price (₹):
+                  </label>
+                  <input
+                    key={`wish-${settings?.customStudioConfig?.bouquetWishCardPrice ?? 0}`}
+                    type="number"
+                    min={0}
+                    defaultValue={settings?.customStudioConfig?.bouquetWishCardPrice ?? 0}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            bouquetWishCardPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Resin Paragraph Text (₹50–₹60):
+                  </label>
+                  <input
+                    key={`rpara-${settings?.customStudioConfig?.resinParagraphTextPrice ?? 50}`}
+                    type="number"
+                    min={50}
+                    max={60}
+                    defaultValue={settings?.customStudioConfig?.resinParagraphTextPrice ?? 50}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Number(e.target.value) || 50;
+                      const val = Math.min(60, Math.max(50, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            resinParagraphTextPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Resin Frame Stones (₹120–₹200, 0 = confirm):
+                  </label>
+                  <input
+                    key={`rstones-${settings?.customStudioConfig?.resinFrameStonesPrice ?? 0}`}
+                    type="number"
+                    min={0}
+                    max={200}
+                    defaultValue={settings?.customStudioConfig?.resinFrameStonesPrice ?? 0}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Math.max(0, Number(e.target.value) || 0);
+                      const val = raw === 0 ? 0 : Math.min(200, Math.max(120, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            resinFrameStonesPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Hamper Wish Paragraph (₹25–₹30):
+                  </label>
+                  <input
+                    key={`hpara-${settings?.customStudioConfig?.hamperWishParagraphPrice ?? 25}`}
+                    type="number"
+                    min={25}
+                    max={30}
+                    defaultValue={settings?.customStudioConfig?.hamperWishParagraphPrice ?? 25}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Number(e.target.value) || 25;
+                      const val = Math.min(30, Math.max(25, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            hamperWishParagraphPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                  Jewellery Category Link (for Jewellery Bouquet):
+                </label>
+                <input
+                  key={`jurl-${settings?.customStudioConfig?.jewelleryCategoryUrl ?? '/category/starlight-chains'}`}
+                  type="text"
+                  defaultValue={settings?.customStudioConfig?.jewelleryCategoryUrl ?? '/category/starlight-chains'}
+                  onBlur={async (e) => {
+                    if (!settings) return;
+                    const val = e.target.value.trim() || '/category/starlight-chains';
+                    await runAdminMutation(() =>
+                      db.updateSettings({
+                        ...settings,
+                        customStudioConfig: {
+                          ...settings.customStudioConfig,
+                          jewelleryCategoryUrl: val,
+                        },
+                      })
+                    );
+                  }}
+                  className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white"
+                />
+              </div>
+            </div>
           </div>
         )}
 
@@ -4429,6 +4575,7 @@ export default function AdminDashboard() {
             categories={realms}
             onSaveSiteImages={async (nextImages) => {
               const updated: SiteSettings = {
+                ...settings,
                 festivalBanner: settings?.festivalBanner ?? { enabled: true, text: '' },
                 deliveryFeeRules: settings?.deliveryFeeRules ?? {
                   freeDeliveryThreshold: 899,

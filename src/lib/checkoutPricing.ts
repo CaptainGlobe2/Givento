@@ -1,12 +1,8 @@
 import { serverStore } from './serverStore';
 import {
-  BOUQUET_WRAP_COLORS,
-  computeCustomGiftTotals,
-  HAMPER_CHOCOLATE_CHOICES,
-  OPTIONAL_DECOR_CHOICES,
-  RESIN_CLOCK_STYLES,
-  RESIN_KINDS,
-  RESIN_WEBSITE_COLORS,
+  computeCustomStudioTotals,
+  HAMPER_TYPES,
+  RESIN_MAIN_PRODUCTS,
 } from './customGiftConfig';
 import type {
   AdminOrderItem,
@@ -63,6 +59,7 @@ export async function computeAuthoritativeCheckout(params: {
     dbDecorations,
     dbShippingRules,
     dbCoupons,
+    dbSettings,
   ] = await Promise.all([
     serverStore.getProducts(),
     serverStore.getWrappingSheets(),
@@ -71,6 +68,7 @@ export async function computeAuthoritativeCheckout(params: {
     serverStore.getDecorations(),
     serverStore.getShippingRules(),
     serverStore.getCoupons(),
+    serverStore.getSettings(),
   ]);
 
   let calculatedSubtotal = 0;
@@ -84,10 +82,6 @@ export async function computeAuthoritativeCheckout(params: {
     catalogProductById.set(dp.id, dp);
     const unit = dp.price ?? dp.priceFrom ?? 0;
     catalogPriceById.set(dp.id, Number(unit) || 0);
-  }
-  const bouquetPriceById = new Map<string, number>();
-  for (const bi of dbBouquetItems) {
-    bouquetPriceById.set(bi.id, Number(bi.price) || 0);
   }
 
   for (const item of items) {
@@ -177,35 +171,6 @@ export async function computeAuthoritativeCheckout(params: {
       const spec = item.customGiftSpec;
       const chosenProductLabels: string[] = [];
 
-      if (spec.bouquetItems && spec.bouquetItems.length > 0) {
-        const decrementList: Array<{ id: string; quantity: number }> = [];
-        for (const bi of spec.bouquetItems) {
-          const matchedBi = dbBouquetItems.find((x) => x.id === bi.id);
-          const lineQty = Math.max(1, Number(bi.quantity) || 1);
-          const reqQty = lineQty * q;
-          if (!matchedBi) {
-            return {
-              ok: false,
-              status: 400,
-              error: 'One of the selected bouquet items is no longer available.',
-            };
-          }
-          if (matchedBi.stock < reqQty) {
-            return {
-              ok: false,
-              status: 400,
-              error: `Bouquet item "${matchedBi.name}" only has ${matchedBi.stock} left in stock (needed ${reqQty}).`,
-            };
-          }
-          chosenProductLabels.push(`${lineQty}x ${matchedBi.name}`);
-          decrementList.push({ id: matchedBi.id, quantity: reqQty });
-        }
-        const sheetIdToDecrement = spec.sheetId || dbSheets[0]?.id || 's1';
-        stockDecrements.push(async () => {
-          await serverStore.decrementBouquetStock(sheetIdToDecrement, decrementList);
-        });
-      }
-
       for (const sp of spec.selectedProducts || []) {
         const dp = catalogProductById.get(sp.productId);
         const lineQty = Math.max(1, Number(sp.quantity) || 1);
@@ -231,64 +196,49 @@ export async function computeAuthoritativeCheckout(params: {
         });
       }
 
-      const totals = computeCustomGiftTotals(spec, catalogPriceById, bouquetPriceById);
-      if (totals.hasConfirmedByGivento) {
+      const totals = computeCustomStudioTotals(
+        spec,
+        catalogPriceById,
+        dbSettings?.customStudioConfig,
+        dbShippingRules,
+        false
+      );
+      if (totals.needsConfirmation) {
         hasPriceOnRequest = true;
       }
 
-      const chocLabels = (spec.chocolates || [])
-        .map((c) => {
-          const ch = HAMPER_CHOCOLATE_CHOICES.find((x) => x.id === c.id);
-          return ch ? `${c.quantity}x ${ch.name}` : '';
-        })
-        .filter(Boolean);
-
-      const decorLabels = (spec.decorIds || [])
-        .map((id) => OPTIONAL_DECOR_CHOICES.find((d) => d.id === id)?.name || '')
-        .filter(Boolean);
-
       const giftTitle =
-        spec.giftType === 'bouquet'
-          ? `Custom Bouquet (${totals.sizeLabel})`
-          : spec.giftType === 'hamper'
-          ? `Custom Hamper (${totals.sizeLabel})`
-          : RESIN_KINDS.find((k) => k.id === spec.resinKindId)?.name || 'Custom Resin Gift';
+        spec.module === 'bouquet'
+          ? `Custom ${spec.bouquetCategory || ''} Bouquet`.replace(/\s+/g, ' ')
+          : spec.module === 'hamper'
+          ? HAMPER_TYPES.find((h) => h.id === spec.hamperType)?.name || 'Custom Gift Hamper'
+          : RESIN_MAIN_PRODUCTS.find((p) => p.id === spec.resinProduct)?.name || 'Custom Resin Art';
 
-      const sheetName = spec.sheetId
-        ? dbSheets.find((s) => s.id === spec.sheetId)?.name
-        : undefined;
-      const wrapName =
-        sheetName || BOUQUET_WRAP_COLORS.find((w) => w.id === spec.wrapColorId)?.name;
-      const resinColorName = RESIN_WEBSITE_COLORS.find((c) => c.id === spec.resinColorId)?.name;
-      const clockStyleName = RESIN_CLOCK_STYLES.find((c) => c.id === spec.resinClockStyleId)?.name;
-
-      const unitPrice = totals.total;
+      const unitPrice = totals.subtotalBeforeShipping;
       calculatedSubtotal += unitPrice * q;
+
+      const breakdownText = totals.lineItems
+        .map((li) => `${li.label}${li.amount > 0 ? `: ₹${li.amount}` : li.note ? ` (${li.note})` : ''}`)
+        .join(' | ');
 
       const personalisation: Record<string, string> = {
         Type: giftTitle,
-        ...(chosenProductLabels.length > 0 ? { Products: chosenProductLabels.join(', ') } : {}),
-        ...(chocLabels.length > 0 ? { Chocolates: chocLabels.join(', ') } : {}),
-        ...(decorLabels.length > 0 ? { Decorations: decorLabels.join(', ') } : {}),
-        ...(wrapName ? { 'Wrap Style': wrapName } : {}),
-        ...(clockStyleName ? { 'Clock Frame': clockStyleName } : {}),
-        ...(resinColorName ? { 'Resin Colour': resinColorName } : {}),
-        ...(spec.initialLetter ? { Initial: spec.initialLetter } : {}),
-        ...(totals.packingCharge > 0 ? { 'Packing Charge': `₹${totals.packingCharge}` } : {}),
-        ...(totals.workingCharge > 0 ? { 'Working Charge': `₹${totals.workingCharge}` } : {}),
-        ...(totals.hasConfirmedByGivento
-          ? { 'Design Charge': 'Confirmed by Givento.in' }
-          : {}),
-        ...(spec.customNote ? { Notes: spec.customNote } : {}),
+        ...(chosenProductLabels.length > 0 ? { 'Catalog Products': chosenProductLabels.join(', ') } : {}),
+        Breakdown: breakdownText,
+        ...(spec.resinCustomText ? { 'Custom Text': spec.resinCustomText } : {}),
+        ...(spec.customNameText ? { 'Custom Name': spec.customNameText } : {}),
+        ...(spec.wishCardMessage ? { 'Wish Card Message': spec.wishCardMessage } : {}),
+        ...(spec.hamperWishMessage ? { 'Wish Card Message': spec.hamperWishMessage } : {}),
+        ...(totals.needsConfirmation ? { 'Pricing Note': 'Price to be confirmed by Givento.in.' } : {}),
         ...(item.personalisationData || item.personalisation || {}),
       };
 
       validatedOrderItems.push({
         productName: giftTitle,
         category:
-          spec.giftType === 'bouquet'
+          spec.module === 'bouquet'
             ? 'Custom Bouquet'
-            : spec.giftType === 'hamper'
+            : spec.module === 'hamper'
             ? 'Custom Hamper'
             : 'Custom Resin Art',
         quantity: q,

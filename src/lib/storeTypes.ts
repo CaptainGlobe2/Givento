@@ -142,6 +142,13 @@ export interface SiteSettings {
   };
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
+  customStudioConfig?: {
+    bouquetWishCardPrice?: number;
+    resinParagraphTextPrice?: number;
+    resinFrameStonesPrice?: number;
+    hamperWishParagraphPrice?: number;
+    jewelleryCategoryUrl?: string;
+  };
   websiteImages?: Record<string, string>;
 }
 
@@ -177,7 +184,7 @@ export interface CheckoutItemInput {
     cardMessage?: string;
     hasPhotos?: boolean;
   };
-  customGiftSpec?: import('./customGiftConfig').CustomGiftSelectionSummary;
+  customGiftSpec?: import('./customGiftConfig').CustomStudioSelection;
 }
 
 export interface StoreSnapshot {

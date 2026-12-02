@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { BasketItem, Product } from '../types';
 import { CustomBouquetLine } from '../types/bouquet';
-import type { CustomGiftSelectionSummary } from '../lib/customGiftConfig';
+import type { CustomStudioSelection } from '../lib/customGiftConfig';
 import { useAuth } from './AuthContext';
 import { getAvailableStock, isProductOutOfStock } from '../lib/storeTypes';
 
@@ -35,7 +35,7 @@ interface BasketContextType {
     image?: string;
     totalPrice: number;
     hasConfirmedByGivento?: boolean;
-    spec: CustomGiftSelectionSummary;
+    spec: CustomStudioSelection;
     personalisation: Record<string, string>;
   }) => boolean;
   removeFromBasket: (itemId: string) => void;
@@ -253,7 +253,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     image?: string;
     totalPrice: number;
     hasConfirmedByGivento?: boolean;
-    spec: CustomGiftSelectionSummary;
+    spec: CustomStudioSelection;
     personalisation: Record<string, string>;
   }) => {
     setItems((prev) => {
@@ -268,11 +268,11 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
           id: `custom-gift-${payload.key}`,
           slug: 'custom-gift',
           name: payload.name,
-          realmId: payload.spec.giftType,
+          realmId: payload.spec.module,
           realmName:
-            payload.spec.giftType === 'bouquet'
+            payload.spec.module === 'bouquet'
               ? 'Custom Bouquet'
-              : payload.spec.giftType === 'hamper'
+              : payload.spec.module === 'hamper'
               ? 'Custom Hamper'
               : 'Custom Resin',
           priceType: payload.hasConfirmedByGivento ? 'on_request' : 'fixed',
@@ -310,7 +310,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     image?: string;
     totalPrice: number;
     hasConfirmedByGivento?: boolean;
-    spec: CustomGiftSelectionSummary;
+    spec: CustomStudioSelection;
     personalisation: Record<string, string>;
   }): boolean => {
     return requireAuth('Sign in with your email to add your custom gift to cart.', () => {
