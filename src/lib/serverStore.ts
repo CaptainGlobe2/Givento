@@ -16,6 +16,8 @@ import {
   Expense,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
+import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
+import { mergeAssistantConfig } from './assistantDefaults';
 import {
   AdminOrder,
   Coupon,
@@ -95,8 +97,11 @@ function createDefaultSnapshot(): StoreSnapshot {
       deliveryFeeRules: { ...INITIAL_SETTINGS.deliveryFeeRules },
       builderSettings: { ...INITIAL_SETTINGS.builderSettings },
       expos: INITIAL_EXPOS.map((e) => ({ ...e })),
+      websiteImages: {},
+      assistantConfig: mergeAssistantConfig(INITIAL_SETTINGS.assistantConfig),
     },
     users: [...INITIAL_USERS],
+    assistantSummaries: [],
   };
 }
 
@@ -162,9 +167,11 @@ function readSnapshotFromDisk(): StoreSnapshot | null {
             ...parsed.settings,
             festivalBanner: normalizeFestivalBanner(parsed.settings.festivalBanner),
             expos: Array.isArray(parsed.settings.expos) ? parsed.settings.expos : defaults.settings.expos,
+            assistantConfig: mergeAssistantConfig(parsed.settings.assistantConfig),
           }
         : defaults.settings,
       users: Array.isArray(parsed.users) ? parsed.users : defaults.users,
+      assistantSummaries: Array.isArray(parsed.assistantSummaries) ? parsed.assistantSummaries : [],
     };
     cachedSnapshot = merged;
     cachedMtimeMs = stat.mtimeMs;
@@ -228,6 +235,7 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       reqRes,
       settingsRes,
       histRes,
+      summariesRes,
     ] = await Promise.all([
       supabaseServer.from('products').select('*').order('created_at', { ascending: false }),
       supabaseServer.from('categories').select('*').order('sort_order', { ascending: true }),
@@ -246,6 +254,7 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       supabaseServer.from('custom_requests').select('*').order('created_at', { ascending: false }),
       supabaseServer.from('site_settings').select('*').eq('key', 'store_settings').maybeSingle(),
       supabaseServer.from('order_status_history').select('*').order('created_at', { ascending: false }),
+      supabaseServer.from('site_settings').select('*').eq('key', 'assistant_summaries').maybeSingle(),
     ]);
 
     if (!prodRes.error && Array.isArray(prodRes.data) && prodRes.data.length > 0) {
@@ -423,6 +432,9 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
         ...remoteSettings,
         festivalBanner: normalizeFestivalBanner(remoteSettings.festivalBanner ?? snap.settings.festivalBanner),
         expos: Array.isArray(remoteSettings.expos) ? remoteSettings.expos : snap.settings.expos,
+        assistantConfig: mergeAssistantConfig(
+          remoteSettings.assistantConfig ?? snap.settings.assistantConfig
+        ),
       };
     }
     const catDefaults = snap.settings.customStudioConfig;
@@ -448,6 +460,9 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
         changedBy: String(r.changed_by || 'Admin'),
         createdAt: String(r.created_at || new Date().toISOString()),
       }));
+    }
+    if (!summariesRes.error && Array.isArray(summariesRes.data?.value)) {
+      snap.assistantSummaries = summariesRes.data.value as AssistantOrderSummary[];
     }
 
     lastSupabaseRefreshAt = Date.now();
@@ -849,27 +864,27 @@ export const serverStore = {
           ...(snap.settings.customStudioConfig || {}),
           ...(cleanDefaultColors !== undefined
             ? {
-                categoryColors: {
-                  ...(snap.settings.customStudioConfig?.categoryColors || {}),
-                  [id]: cleanDefaultColors,
-                },
-              }
+              categoryColors: {
+                ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                [id]: cleanDefaultColors,
+              },
+            }
             : {}),
           ...(cleanDefaultVariants !== undefined
             ? {
-                categoryVariants: {
-                  ...(snap.settings.customStudioConfig?.categoryVariants || {}),
-                  [id]: cleanDefaultVariants,
-                },
-              }
+              categoryVariants: {
+                ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                [id]: cleanDefaultVariants,
+              },
+            }
             : {}),
           ...(cleanDefaultFields !== undefined
             ? {
-                categoryCustomFields: {
-                  ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
-                  [id]: cleanDefaultFields,
-                },
-              }
+              categoryCustomFields: {
+                ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                [id]: cleanDefaultFields,
+              },
+            }
             : {}),
         },
       };
@@ -932,27 +947,27 @@ export const serverStore = {
           ...(snap.settings.customStudioConfig || {}),
           ...(cleanDefaultColors !== undefined
             ? {
-                categoryColors: {
-                  ...(snap.settings.customStudioConfig?.categoryColors || {}),
-                  [id]: cleanDefaultColors,
-                },
-              }
+              categoryColors: {
+                ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                [id]: cleanDefaultColors,
+              },
+            }
             : {}),
           ...(cleanDefaultVariants !== undefined
             ? {
-                categoryVariants: {
-                  ...(snap.settings.customStudioConfig?.categoryVariants || {}),
-                  [id]: cleanDefaultVariants,
-                },
-              }
+              categoryVariants: {
+                ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                [id]: cleanDefaultVariants,
+              },
+            }
             : {}),
           ...(cleanDefaultFields !== undefined
             ? {
-                categoryCustomFields: {
-                  ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
-                  [id]: cleanDefaultFields,
-                },
-              }
+              categoryCustomFields: {
+                ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                [id]: cleanDefaultFields,
+              },
+            }
             : {}),
         },
       };
@@ -1185,19 +1200,19 @@ export const serverStore = {
         ),
         historyEntry
           ? runSupabaseSync(
-              'order_status_history.insert',
-              supabaseServer.from('order_status_history').insert([
-                {
-                  id: historyEntry.id,
-                  order_id: historyEntry.orderId,
-                  previous_status: historyEntry.previousStatus || null,
-                  new_status: historyEntry.newStatus,
-                  notes: historyEntry.notes || null,
-                  changed_by: historyEntry.changedBy || 'Admin',
-                  created_at: historyEntry.createdAt,
-                },
-              ])
-            )
+            'order_status_history.insert',
+            supabaseServer.from('order_status_history').insert([
+              {
+                id: historyEntry.id,
+                order_id: historyEntry.orderId,
+                previous_status: historyEntry.previousStatus || null,
+                new_status: historyEntry.newStatus,
+                notes: historyEntry.notes || null,
+                changed_by: historyEntry.changedBy || 'Admin',
+                created_at: historyEntry.createdAt,
+              },
+            ])
+          )
           : Promise.resolve(true),
       ]);
     }
@@ -1342,6 +1357,77 @@ export const serverStore = {
       );
     }
     return settings;
+  },
+
+  async updateAssistantConfig(assistantConfig: AssistantConfig): Promise<SiteSettings> {
+    const snap = await ensureStoreInitialized();
+    const updatedSettings: SiteSettings = {
+      ...snap.settings,
+      assistantConfig: mergeAssistantConfig(assistantConfig),
+    };
+    return this.updateSettings(updatedSettings);
+  },
+
+  async getAssistantSummaries(): Promise<AssistantOrderSummary[]> {
+    const snap = await ensureStoreInitialized();
+    return [...(snap.assistantSummaries || [])].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  },
+
+  async addAssistantSummary(summary: AssistantOrderSummary): Promise<AssistantOrderSummary> {
+    const snap = await ensureStoreInitialized();
+    const existing = Array.isArray(snap.assistantSummaries) ? snap.assistantSummaries : [];
+    const next = [summary, ...existing.filter((x) => x.id !== summary.id)].slice(0, 200);
+    snap.assistantSummaries = next;
+    writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'site_settings.assistant_summaries',
+        supabaseServer.from('site_settings').upsert(
+          [
+            {
+              key: 'assistant_summaries',
+              value: next,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: 'key' }
+        )
+      );
+    }
+    return summary;
+  },
+
+  async updateAssistantSummaryStatus(
+    id: string,
+    status: AssistantOrderSummary['status']
+  ): Promise<AssistantOrderSummary | null> {
+    const snap = await ensureStoreInitialized();
+    const list = Array.isArray(snap.assistantSummaries) ? [...snap.assistantSummaries] : [];
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    list[idx] = { ...list[idx], status };
+    snap.assistantSummaries = list;
+    writeSnapshotToDisk(snap);
+    lastSupabaseRefreshAt = Date.now();
+    if (supabaseServer) {
+      await runSupabaseSync(
+        'site_settings.assistant_summaries',
+        supabaseServer.from('site_settings').upsert(
+          [
+            {
+              key: 'assistant_summaries',
+              value: list,
+              updated_at: new Date().toISOString(),
+            },
+          ],
+          { onConflict: 'key' }
+        )
+      );
+    }
+    return list[idx];
   },
 
   // USERS

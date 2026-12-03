@@ -144,7 +144,20 @@ export default function Navbar({
   };
 
   const activeCategories = categories.filter((c) => c.isActive !== false);
-  const studioLinks: Array<{ href: string; label: string; icon: LucideIcon; iconClass: string }> = [
+  const studioLinks: Array<{
+    href: string;
+    label: string;
+    icon: LucideIcon;
+    iconClass: string;
+    highlight?: boolean;
+  }> = [
+    {
+      href: '/gift-assistant',
+      label: 'AI Gift Assistant',
+      icon: Sparkles,
+      iconClass: 'text-[#C5A059]',
+      highlight: true,
+    },
     {
       href: '/login',
       label: user ? 'My Account' : 'Customer Sign In / Register',
@@ -472,7 +485,11 @@ export default function Navbar({
                       <Link
                         href={item.href}
                         onClick={() => setIsMenuOpen(false)}
-                        className="group flex items-center justify-between p-2.5 rounded-xl text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B] transition-colors"
+                        className={`group flex items-center justify-between p-2.5 rounded-xl text-sm transition-colors ${
+                          item.highlight
+                            ? 'font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE]'
+                            : 'font-medium text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B]'
+                        }`}
                       >
                         <span className="flex items-center gap-2">
                           <IconComp
@@ -480,19 +497,24 @@ export default function Navbar({
                           />
                           <span>{item.label}</span>
                         </span>
-                        <ChevronRight className="w-4 h-4 text-[#9c8b91] group-hover:text-[#7A1C3B] group-hover:translate-x-0.5 transition-all" />
+                        <ChevronRight
+                          className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${
+                            item.highlight ? 'text-[#7A1C3B]' : 'text-[#9c8b91] group-hover:text-[#7A1C3B]'
+                          }`}
+                        />
                       </Link>
                     </motion.div>
                   );
                 })}
               </div>
 
-              {/* Footer */}
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.24, delay: 0.24 }}
-                className="p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
+    {/* Footer */ }
+    < motion.div
+  initial = {{ opacity: 0, y: 8 }
+}
+animate = {{ opacity: 1, y: 0 }}
+transition = {{ duration: 0.24, delay: 0.24 }}
+className = "p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
               >
                 <p className="text-[11px] text-[#78716C] text-center">
                   Handcrafted with love in Adirampattinam, Tamil Nadu
@@ -501,12 +523,12 @@ export default function Navbar({
             </motion.aside>
           </div>
         )}
-      </AnimatePresence>
+      </AnimatePresence >
 
-      {/* 4. Profile / Sign In Drawer */}
-      <ProfileDrawer
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
+  {/* 4. Profile / Sign In Drawer */ }
+  < ProfileDrawer
+isOpen = { isProfileOpen }
+onClose = {() => setIsProfileOpen(false)}
       />
     </>
   );

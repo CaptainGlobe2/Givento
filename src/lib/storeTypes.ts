@@ -15,6 +15,8 @@ import {
   Expense,
 } from '../types';
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
+import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
+import { DEFAULT_ASSISTANT_CONFIG } from './assistantDefaults';
 import {
   PRODUCTS as DEFAULT_PRODUCTS,
   CATEGORIES as DEFAULT_CATEGORIES,
@@ -170,6 +172,7 @@ export interface SiteSettings {
   };
   websiteImages?: Record<string, string>;
   expos?: ExpoItem[];
+  assistantConfig?: AssistantConfig;
 }
 
 export interface CheckoutCustomerInput {
@@ -226,6 +229,7 @@ export interface StoreSnapshot {
   customizationOptions: CustomizationOption[];
   settings: SiteSettings;
   users: CustomerUser[];
+  assistantSummaries?: AssistantOrderSummary[];
 }
 
 export const INITIAL_USERS: CustomerUser[] = [
@@ -703,6 +707,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
   },
   websiteImages: {},
   expos: INITIAL_EXPOS,
+  assistantConfig: DEFAULT_ASSISTANT_CONFIG,
 };
 
 export const INITIAL_PRODUCTS: Product[] = [...DEFAULT_PRODUCTS];
