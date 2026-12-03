@@ -239,7 +239,18 @@ export async function computeAuthoritativeCheckout(params: {
 
   if (couponCode) {
     const code = String(couponCode).trim().toUpperCase();
-    const matchedCoupon = dbCoupons.find((c) => c.code.toUpperCase() === code && c.isActive);
+    let matchedCoupon = dbCoupons.find((c) => c.code.toUpperCase() === code && c.isActive);
+
+    // Match built-in storefront fallback coupon codes when DB doesn't override them
+    if (!matchedCoupon) {
+      if (code === 'GIVENTO10' || code === 'SWEET10') {
+        matchedCoupon = { code, discountType: 'percentage', discountValue: 10, minOrder: 499, isActive: true };
+      } else if (code === 'FIRSTLOVE') {
+        matchedCoupon = { code, discountType: 'flat', discountValue: 50, minOrder: 299, isActive: true };
+      } else if (code === 'FESTIVEBOUQUET') {
+        matchedCoupon = { code, discountType: 'flat', discountValue: 100, minOrder: 899, isActive: true };
+      }
+    }
 
     if (matchedCoupon && calculatedSubtotal >= matchedCoupon.minOrder) {
       if (matchedCoupon.discountType === 'percentage') {

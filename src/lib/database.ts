@@ -100,6 +100,13 @@ const localAiMessages: AiMessage[] = [];
 let localSettings: SiteSettings = { ...INITIAL_SETTINGS };
 let localUsers: CustomerUser[] = [];
 let localAssistantSummaries: AssistantOrderSummary[] = [];
+let localRazorpayStatus: {
+  keyId: string;
+  mode: 'test' | 'live';
+  hasKeyId: boolean;
+  hasSecret: boolean;
+  ready: boolean;
+} | null = null;
 
 function persistLocalCache() {
   if (typeof window === 'undefined') return;
@@ -296,6 +303,9 @@ async function fetchAdminDataset(): Promise<boolean> {
       if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
       if (Array.isArray(data.users)) localUsers = data.users;
       if (Array.isArray(data.assistantSummaries)) localAssistantSummaries = data.assistantSummaries;
+      if (data.razorpayStatus && typeof data.razorpayStatus === 'object') {
+        localRazorpayStatus = data.razorpayStatus;
+      }
       if (data.settings) localSettings = data.settings;
       persistLocalCache();
       return true;
@@ -1534,5 +1544,22 @@ export const db = {
       localAssistantSummaries[idx] = { ...localAssistantSummaries[idx], status };
     }
     return res.result || localAssistantSummaries[idx] || null;
+  },
+
+  async getRazorpayStatus() {
+    if (!localRazorpayStatus) {
+      await fetchAdminDataset();
+    }
+    return (
+      localRazorpayStatus || {
+        keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '',
+        mode: (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').startsWith('rzp_live_')
+          ? ('live' as const)
+          : ('test' as const),
+        hasKeyId: Boolean(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID),
+        hasSecret: false,
+        ready: false,
+      }
+    );
   },
 };

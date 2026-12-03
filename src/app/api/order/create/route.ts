@@ -7,6 +7,12 @@ import {
   type CheckoutCustomerInput,
   type CheckoutItemInput,
 } from '../../../../lib/checkoutPricing';
+import {
+  extractRazorpayErrorMessage,
+  formatRazorpayAdminNotes,
+  getRazorpayModeFromKey,
+  getRazorpayServerStatus,
+} from '../../../../lib/razorpayMetadata';
 
 const checkoutRateLimitMap = new Map<string, number[]>();
 
@@ -123,6 +129,8 @@ export async function POST(request: Request) {
 
     let verifiedPaymentId = '';
     let verifiedRzpOrderId = '';
+    let verifiedPaymentMode: 'test' | 'live' | undefined;
+    let verifiedRzpMethod: string | undefined;
     const isRazorpayOrder = paymentMethod === 'razorpay';
 
     if (isRazorpayOrder) {
@@ -137,11 +145,42 @@ export async function POST(request: Request) {
         );
       }
 
-      const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-      const keySecret = process.env.RAZORPAY_KEY_SECRET;
-      if (!keyId || !keySecret || keyId.includes('yourkey') || keySecret.includes('your_secret')) {
+      const existingOrders = await serverStore.getOrders();
+      const duplicateOrder = existingOrders.find(
+        (o) =>
+          o.razorpayPaymentId === rzpPaymentId ||
+          (o.adminNotes && o.adminNotes.includes(rzpPaymentId))
+      );
+      if (duplicateOrder) {
+        return NextResponse.json({
+          success: true,
+          orderId: duplicateOrder.id,
+          order: duplicateOrder,
+          status: duplicateOrder.status,
+          subtotal: duplicateOrder.subtotal,
+          discount: duplicateOrder.discount || 0,
+          deliveryFee: duplicateOrder.deliveryFee,
+          deliveryRule: duplicateOrder.deliveryRule || deliveryRule,
+          total: duplicateOrder.total,
+          hasPriceOnRequest,
+          trackingUrl: `/order/${duplicateOrder.id}`,
+          razorpayPaymentId: rzpPaymentId,
+          razorpayOrderId: rzpOrderId,
+          paymentMode: duplicateOrder.paymentMode || verifiedPaymentMode,
+        });
+      }
+
+      const rzpStatus = getRazorpayServerStatus();
+      const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+      if (!rzpStatus.ready) {
+        if (rzpStatus.hasKeyId && !rzpStatus.hasSecret) {
+          console.warn('[Razorpay] Key ID is set, but RAZORPAY_KEY_SECRET is missing or placeholder.');
+        }
         return NextResponse.json(
-          { success: false, error: 'Razorpay payment verification is not configured on this server.' },
+          {
+            success: false,
+            error: 'Razorpay payment verification is not configured on this server.',
+          },
           { status: 503 }
         );
       }
@@ -153,7 +192,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const razorpay = new Razorpay({ key_id: keyId, key_secret: keySecret });
+      const razorpay = new Razorpay({ key_id: rzpStatus.keyId, key_secret: keySecret });
       const rzpOrder = await razorpay.orders.fetch(rzpOrderId);
       const expectedPaise = Math.round(grandTotal * 100);
       if (Number(rzpOrder.amount) !== expectedPaise || rzpOrder.currency !== 'INR') {
@@ -163,8 +202,18 @@ export async function POST(request: Request) {
         );
       }
 
+      try {
+        const paymentEntity = await razorpay.payments.fetch(rzpPaymentId);
+        if (paymentEntity && typeof paymentEntity.method === 'string') {
+          verifiedRzpMethod = paymentEntity.method;
+        }
+      } catch {
+        // Payment fetch metadata is best-effort; signature + order verification already succeeded.
+      }
+
       verifiedPaymentId = rzpPaymentId;
       verifiedRzpOrderId = rzpOrderId;
+      verifiedPaymentMode = getRazorpayModeFromKey(rzpStatus.keyId);
     }
 
     const orderId = `GVN-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -185,6 +234,10 @@ export async function POST(request: Request) {
       channel,
       paymentMethod: isRazorpayOrder ? 'razorpay' : 'whatsapp',
       paymentStatus: isRazorpayOrder ? 'Fully Paid' : 'Pending',
+      razorpayOrderId: verifiedRzpOrderId || undefined,
+      razorpayPaymentId: verifiedPaymentId || undefined,
+      paymentMode: verifiedPaymentMode,
+      razorpayMethod: verifiedRzpMethod,
       subtotal: calculatedSubtotal,
       discount: discountAmount,
       giftWrap: !!giftWrap,
@@ -196,7 +249,12 @@ export async function POST(request: Request) {
       deliveryRule,
       total: grandTotal,
       adminNotes: isRazorpayOrder
-        ? `Paid Online via Razorpay | Order: ${verifiedRzpOrderId} | Payment: ${verifiedPaymentId}`
+        ? formatRazorpayAdminNotes({
+            razorpayOrderId: verifiedRzpOrderId,
+            razorpayPaymentId: verifiedPaymentId,
+            paymentMode: verifiedPaymentMode,
+            razorpayMethod: verifiedRzpMethod,
+          })
         : undefined,
       items: validatedOrderItems,
       createdAt: new Date().toISOString(),
@@ -274,9 +332,11 @@ export async function POST(request: Request) {
       orderText: orderMsg,
       trackingUrl: `/order/${orderId}`,
       razorpayPaymentId: verifiedPaymentId || undefined,
+      razorpayOrderId: verifiedRzpOrderId || undefined,
+      paymentMode: verifiedPaymentMode,
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Server error processing order checkout.';
+    const msg = extractRazorpayErrorMessage(error, 'Server error processing order checkout.');
     console.error('Checkout error:', error);
     return NextResponse.json(
       { success: false, error: msg },
