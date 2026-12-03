@@ -20,6 +20,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { AdminOrder, db, notifyStoreUpdated } from '../lib/database';
+import { decryptApiResponse } from '../lib/networkCrypto';
 import { type ShippingRule } from '../types';
 import { type CheckoutItemInput } from '../lib/storeTypes';
 import { loadRazorpayCheckoutScript } from '../lib/razorpayClient';
@@ -182,7 +183,7 @@ export default function OrderInfoModal({
         }),
       });
 
-      const rzpOrderData = (await orderRes.json()) as {
+      const rzpOrderData = await decryptApiResponse<{
         success?: boolean;
         error?: string;
         orderId?: string;
@@ -195,7 +196,7 @@ export default function OrderInfoModal({
           deliveryFee: number;
           deliveryRule: string;
         };
-      };
+      }>(await orderRes.json());
 
       if (!orderRes.ok || !rzpOrderData.success || !rzpOrderData.orderId || !rzpOrderData.keyId) {
         setPaymentError(
@@ -270,13 +271,13 @@ export default function OrderInfoModal({
               }),
             });
 
-            const createData = (await createRes.json()) as {
+            const createData = await decryptApiResponse<{
               success?: boolean;
               error?: string;
               order?: AdminOrder;
               razorpayPaymentId?: string;
               paymentMode?: 'test' | 'live';
-            };
+            }>(await createRes.json());
 
             if (!createRes.ok || !createData.success || !createData.order) {
               setPaymentError(

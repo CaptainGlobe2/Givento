@@ -79,46 +79,28 @@ export default function OrdersTrackPage() {
     const cleanId = searchId.trim().toUpperCase().replace(/^#/, '');
     const cleanPhone = searchPhone.replace(/\D/g, '');
 
-    if (!cleanId && !cleanPhone) {
-      setSearchError('Please enter an Order Number or Mobile Number.');
+    if (!cleanId || cleanPhone.length < 10) {
+      setSearchError('Please enter both your Order Number and 10-digit WhatsApp Mobile Number to verify and view your order.');
       setIsSearching(false);
       return;
     }
 
     try {
-      let found: AdminOrder | null = null;
-      if (cleanId) {
-        found = await db.getOrderById(cleanId);
-      }
-
-      if (!found) {
-        const all = await db.getOrders();
-        found = all.find((o) => {
-          const matchId =
-            cleanId &&
-            (o.id.toUpperCase() === cleanId ||
-              o.id.toUpperCase() === `GVN-${cleanId}` ||
-              o.id.toUpperCase().replace(/^GVN-/, '') === cleanId.replace(/^GVN-/, ''));
-          const matchPhone = cleanPhone && o.customerPhone.replace(/\D/g, '').includes(cleanPhone);
-          if (cleanId && cleanPhone) return matchId && matchPhone;
-          return matchId || matchPhone;
-        }) || null;
-      }
-
-      if (found) {
-        // Add to orders list at the top if not already present
+      const found = await db.getOrderById(cleanId, cleanPhone);
+      if (found && !(found as { isMasked?: boolean }).isMasked) {
+        // Add verified order to list at the top
         setOrders((prev) => {
-          if (prev.some((o) => o.id === found!.id)) {
-            return prev.map((o) => (o.id === found!.id ? found! : o));
+          if (prev.some((o) => o.id === found.id)) {
+            return prev.map((o) => (o.id === found.id ? found : o));
           }
-          return [found!, ...prev];
+          return [found, ...prev];
         });
         setSearchId('');
         setSearchPhone('');
         setShowLookupBox(false);
       } else {
         setSearchError(
-          `No order found matching ${cleanId ? '#' + cleanId : ''} ${cleanPhone ? 'phone: ' + cleanPhone : ''}. Please verify the order number or WhatsApp mobile number.`
+          `No verified order found for #${cleanId} with mobile ${cleanPhone}. Check both details and try again.`
         );
       }
     } catch {
@@ -252,7 +234,7 @@ export default function OrdersTrackPage() {
                   Lookup Order from Another Phone / Device
                 </h3>
                 <p className="text-xs text-[#8C827A]">
-                  Enter your Order Number or WhatsApp Mobile Number.
+                  Enter your Order Number and WhatsApp Mobile Number to verify ownership.
                 </p>
               </div>
             </div>

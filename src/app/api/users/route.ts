@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequestAuthenticated } from '../../../lib/adminAuth';
+import { encryptApiPayload } from '../../../lib/networkCrypto';
 import { serverStore } from '../../../lib/serverStore';
+import { supabaseServer } from '../../../lib/supabaseAdmin';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +13,10 @@ export async function GET() {
   }
 
   const users = await serverStore.getUsers();
-  return NextResponse.json({ users }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(
+    await encryptApiPayload({ users }),
+    { headers: { 'Cache-Control': 'no-store' } }
+  );
 }
 
 export async function POST(request: Request) {
@@ -21,27 +26,39 @@ export async function POST(request: Request) {
       email?: string;
       fullName?: string;
       phone?: string;
-      role?: 'customer' | 'admin';
       cartCount?: number;
       wishlistCount?: number;
     };
 
-    const email = (body.email || '').trim().toLowerCase();
+    let email = (body.email || '').trim().toLowerCase();
+    let userId = (body.id || '').trim();
+
+    // If a Supabase Bearer token is provided, bind identity to verified JWT user
+    const authHeader = request.headers.get('authorization') || '';
+    const token = authHeader.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
+    if (token && supabaseServer) {
+      const { data } = await supabaseServer.auth.getUser(token);
+      if (data?.user?.email) {
+        email = data.user.email.trim().toLowerCase();
+        userId = data.user.id;
+      }
+    }
+
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: 'Valid email is required.' }, { status: 400 });
     }
 
-    const saved = await serverStore.upsertUser({
-      id: (body.id || '').trim() || `usr-${Date.now()}`,
+    await serverStore.upsertUser({
+      id: userId || `usr-${Date.now()}`,
       email,
       fullName: body.fullName,
       phone: body.phone,
-      role: body.role === 'admin' ? 'admin' : 'customer',
+      role: 'customer',
       cartCount: typeof body.cartCount === 'number' ? body.cartCount : undefined,
       wishlistCount: typeof body.wishlistCount === 'number' ? body.wishlistCount : undefined,
     });
 
-    return NextResponse.json({ user: saved });
+    return NextResponse.json(await encryptApiPayload({ ok: true }));
   } catch {
     return NextResponse.json({ error: 'Failed to record user.' }, { status: 500 });
   }

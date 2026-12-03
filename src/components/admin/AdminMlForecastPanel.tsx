@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { MlForecastResponse } from '../../lib/mlTypes';
+import { decryptApiResponse } from '../../lib/networkCrypto';
 
 interface AdminMlForecastPanelProps {
   compact?: boolean;
@@ -40,10 +41,12 @@ export default function AdminMlForecastPanel({
     fetch(`/api/admin/ml/predict?horizon=${horizonDays}`, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          const body = await decryptApiResponse<{ error?: string }>(
+            await res.json().catch(() => ({}))
+          );
           throw new Error(body.error || 'Could not run ML prediction');
         }
-        return (await res.json()) as MlForecastResponse;
+        return decryptApiResponse<MlForecastResponse>(await res.json());
       })
       .then((data) => {
         if (!active) return;

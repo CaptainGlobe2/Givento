@@ -9,6 +9,7 @@ import {
   extractRazorpayErrorMessage,
   getRazorpayServerStatus,
 } from '../../../../lib/razorpayMetadata';
+import { encryptApiPayload } from '../../../../lib/networkCrypto';
 
 export async function POST(request: Request) {
   try {
@@ -141,16 +142,18 @@ export async function POST(request: Request) {
       notes,
     });
 
-    return NextResponse.json({
-      success: true,
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: rzpStatus.keyId,
-      mode: rzpStatus.mode,
-      isMock: false,
-      pricing: pricingSummary,
-    });
+    return NextResponse.json(
+      await encryptApiPayload({
+        success: true,
+        orderId: order.id,
+        amount: order.amount,
+        currency: order.currency,
+        keyId: rzpStatus.keyId,
+        mode: rzpStatus.mode,
+        isMock: false,
+        pricing: pricingSummary,
+      })
+    );
   } catch (error: unknown) {
     const msg = extractRazorpayErrorMessage(error, 'Failed to create Razorpay order');
     return NextResponse.json(
