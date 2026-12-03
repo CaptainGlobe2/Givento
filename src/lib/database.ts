@@ -17,6 +17,8 @@ import {
 import { WrappingSheet, BouquetItem } from '../types/bouquet';
 import { AssistantConfig, AssistantOrderSummary } from '../types/assistant';
 import { DEFAULT_ASSISTANT_CONFIG, mergeAssistantConfig } from './assistantDefaults';
+import { decryptApiResponse } from './networkCrypto';
+import { supabase } from './supabase';
 import {
   type OrderChannel,
   type OrderStatus,
@@ -29,10 +31,6 @@ import {
   type SiteSettings,
   INITIAL_PRODUCTS,
   INITIAL_CATEGORIES,
-  INITIAL_REALMS,
-  INITIAL_ORDERS,
-  INITIAL_COUPONS,
-  INITIAL_REQUESTS,
   INITIAL_WRAPPING_SHEETS,
   INITIAL_BOUQUET_ITEMS,
   INITIAL_SUBCATEGORIES,
@@ -81,17 +79,17 @@ export {
 
 let localProducts: Product[] = [...INITIAL_PRODUCTS];
 let localCategories: Category[] = [...INITIAL_CATEGORIES];
-let localOrders: AdminOrder[] = [...INITIAL_ORDERS];
-let localCoupons: Coupon[] = [...INITIAL_COUPONS];
-let localRequests: CustomRequest[] = [...INITIAL_REQUESTS];
+let localOrders: AdminOrder[] = [];
+let localCoupons: Coupon[] = [];
+let localRequests: CustomRequest[] = [];
 let localWrappingSheets: WrappingSheet[] = [...INITIAL_WRAPPING_SHEETS];
 let localBouquetItems: BouquetItem[] = [...INITIAL_BOUQUET_ITEMS];
 let localSubcategories: Subcategory[] = [...INITIAL_SUBCATEGORIES];
 let localBouquetSizes: BouquetSize[] = [...INITIAL_BOUQUET_SIZES];
 let localDecorations: Decoration[] = [...INITIAL_DECORATIONS];
 let localShippingRules: ShippingRule[] = [...INITIAL_SHIPPING_RULES];
-let localExpenses: Expense[] = [...INITIAL_EXPENSES];
-let localInventoryTx: InventoryTransaction[] = [...INITIAL_INVENTORY_TRANSACTIONS];
+let localExpenses: Expense[] = [];
+let localInventoryTx: InventoryTransaction[] = [];
 let localCustomizationTypes: CustomizationType[] = [...INITIAL_CUSTOMIZATION_TYPES];
 let localCustomizationOptions: CustomizationOption[] = [...INITIAL_CUSTOMIZATION_OPTIONS];
 let localStatusHistory: OrderStatusHistory[] = [];
@@ -167,7 +165,7 @@ export function subscribeStoreUpdates(
   onUpdate: (scope: StoreUpdateScope) => void,
   options?: { pollMs?: number; minIntervalMs?: number }
 ): () => void {
-  if (typeof window === 'undefined') return () => {};
+  if (typeof window === 'undefined') return () => { };
   const minInterval = options?.minIntervalMs ?? 500;
   let lastRunAt = 0;
 
@@ -220,8 +218,8 @@ export function subscribeStoreUpdates(
   const pollTimer =
     options?.pollMs && options.pollMs > 0
       ? window.setInterval(() => {
-          if (!document.hidden) trigger('all');
-        }, options.pollMs)
+        if (!document.hidden) trigger('all');
+      }, options.pollMs)
       : null;
 
   return () => {
@@ -251,19 +249,19 @@ async function fetchPublicCatalog(): Promise<boolean> {
     try {
       const res = await fetch(`/api/store/catalog?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return false;
-      const data = await res.json();
-      if (Array.isArray(data.products)) localProducts = data.products;
-      if (Array.isArray(data.categories)) localCategories = data.categories;
-      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
-      if (Array.isArray(data.coupons)) localCoupons = data.coupons;
-      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
-      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
-      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
-      if (Array.isArray(data.decorations)) localDecorations = data.decorations;
-      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
-      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
-      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
-      if (data.settings) localSettings = data.settings;
+      const rawJson = await res.json();
+      const data = await decryptApiResponse<Record<string, unknown>>(rawJson);
+      if (Array.isArray(data.products)) localProducts = data.products as Product[];
+      if (Array.isArray(data.categories)) localCategories = data.categories as Category[];
+      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories as Subcategory[];
+      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets as WrappingSheet[];
+      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems as BouquetItem[];
+      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes as BouquetSize[];
+      if (Array.isArray(data.decorations)) localDecorations = data.decorations as Decoration[];
+      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules as ShippingRule[];
+      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes as CustomizationType[];
+      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions as CustomizationOption[];
+      if (data.settings) localSettings = data.settings as SiteSettings;
       persistLocalCache();
       return true;
     } catch {
@@ -284,29 +282,29 @@ async function fetchAdminDataset(): Promise<boolean> {
     try {
       const res = await fetch(`/api/store/admin?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return false;
-      const data = await res.json();
-      if (Array.isArray(data.products)) localProducts = data.products;
-      if (Array.isArray(data.categories)) localCategories = data.categories;
-      if (Array.isArray(data.orders)) localOrders = data.orders;
-      if (Array.isArray(data.coupons)) localCoupons = data.coupons;
-      if (Array.isArray(data.requests)) localRequests = data.requests;
-      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets;
-      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems;
-      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories;
-      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes;
-      if (Array.isArray(data.decorations)) localDecorations = data.decorations;
-      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules;
-      if (Array.isArray(data.expenses)) localExpenses = data.expenses;
-      if (Array.isArray(data.inventoryTx)) localInventoryTx = data.inventoryTx;
-      if (Array.isArray(data.statusHistory)) localStatusHistory = data.statusHistory;
-      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes;
-      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions;
-      if (Array.isArray(data.users)) localUsers = data.users;
-      if (Array.isArray(data.assistantSummaries)) localAssistantSummaries = data.assistantSummaries;
+      const data = await decryptApiResponse<Record<string, unknown>>(await res.json());
+      if (Array.isArray(data.products)) localProducts = data.products as Product[];
+      if (Array.isArray(data.categories)) localCategories = data.categories as Category[];
+      if (Array.isArray(data.orders)) localOrders = data.orders as AdminOrder[];
+      if (Array.isArray(data.coupons)) localCoupons = data.coupons as Coupon[];
+      if (Array.isArray(data.requests)) localRequests = data.requests as CustomRequest[];
+      if (Array.isArray(data.wrappingSheets)) localWrappingSheets = data.wrappingSheets as WrappingSheet[];
+      if (Array.isArray(data.bouquetItems)) localBouquetItems = data.bouquetItems as BouquetItem[];
+      if (Array.isArray(data.subcategories)) localSubcategories = data.subcategories as Subcategory[];
+      if (Array.isArray(data.bouquetSizes)) localBouquetSizes = data.bouquetSizes as BouquetSize[];
+      if (Array.isArray(data.decorations)) localDecorations = data.decorations as Decoration[];
+      if (Array.isArray(data.shippingRules)) localShippingRules = data.shippingRules as ShippingRule[];
+      if (Array.isArray(data.expenses)) localExpenses = data.expenses as Expense[];
+      if (Array.isArray(data.inventoryTx)) localInventoryTx = data.inventoryTx as InventoryTransaction[];
+      if (Array.isArray(data.statusHistory)) localStatusHistory = data.statusHistory as OrderStatusHistory[];
+      if (Array.isArray(data.customizationTypes)) localCustomizationTypes = data.customizationTypes as CustomizationType[];
+      if (Array.isArray(data.customizationOptions)) localCustomizationOptions = data.customizationOptions as CustomizationOption[];
+      if (Array.isArray(data.users)) localUsers = data.users as CustomerUser[];
+      if (Array.isArray(data.assistantSummaries)) localAssistantSummaries = data.assistantSummaries as AssistantOrderSummary[];
       if (data.razorpayStatus && typeof data.razorpayStatus === 'object') {
-        localRazorpayStatus = data.razorpayStatus;
+        localRazorpayStatus = data.razorpayStatus as typeof localRazorpayStatus;
       }
-      if (data.settings) localSettings = data.settings;
+      if (data.settings) localSettings = data.settings as SiteSettings;
       persistLocalCache();
       return true;
     } catch {
@@ -492,17 +490,29 @@ export const db = {
     return localOrders;
   },
 
-  async getOrderById(orderId: string): Promise<AdminOrder | null> {
+  async getOrderById(orderId: string, verifyPhone?: string): Promise<AdminOrder | null> {
     if (!orderId) return null;
     const clean = orderId.trim().toUpperCase().replace(/^#/, '');
 
     if (typeof window !== 'undefined') {
       try {
-        const res = await fetch(`/api/store/orders?id=${encodeURIComponent(clean)}`, {
+        const headers: Record<string, string> = {};
+        if (supabase) {
+          const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+          if (sessionData?.session?.access_token) {
+            headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+          }
+        }
+        const params = new URLSearchParams({ id: clean });
+        if (verifyPhone && verifyPhone.trim()) {
+          params.set('phone', verifyPhone.trim());
+        }
+        const res = await fetch(`/api/store/orders?${params.toString()}`, {
           cache: 'no-store',
+          headers,
         });
         if (res.ok) {
-          const data = (await res.json()) as { order?: AdminOrder | null };
+          const data = await decryptApiResponse<{ order?: AdminOrder | null }>(await res.json());
           if (data.order) return data.order;
         }
       } catch {
@@ -549,13 +559,25 @@ export const db = {
     let serverOrders: AdminOrder[] = [];
     if (typeof window !== 'undefined' && (email || phone)) {
       try {
-        const params = new URLSearchParams();
-        if (email) params.set('email', email);
-        if (phone) params.set('phone', phone);
-        const res = await fetch(`/api/store/orders?${params.toString()}`, { cache: 'no-store' });
-        if (res.ok) {
-          const data = (await res.json()) as { orders?: AdminOrder[] };
-          if (Array.isArray(data.orders)) serverOrders = data.orders;
+        const headers: Record<string, string> = {};
+        if (supabase) {
+          const { data: sessionData } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+          if (sessionData?.session?.access_token) {
+            headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+          }
+        }
+        if (headers.Authorization) {
+          const params = new URLSearchParams();
+          if (email) params.set('email', email);
+          if (phone) params.set('phone', phone);
+          const res = await fetch(`/api/store/orders?${params.toString()}`, {
+            cache: 'no-store',
+            headers,
+          });
+          if (res.ok) {
+            const data = await decryptApiResponse<{ orders?: AdminOrder[] }>(await res.json());
+            if (Array.isArray(data.orders)) serverOrders = data.orders;
+          }
         }
       } catch {
         // ignore
@@ -834,9 +856,36 @@ export const db = {
   },
 
   // COUPONS
+  async validateCoupon(
+    code: string,
+    subtotal: number
+  ): Promise<{
+    valid: boolean;
+    error?: string;
+    coupon?: {
+      code: string;
+      discountType: 'percentage' | 'flat';
+      discountValue: number;
+      minOrder: number;
+      discount: number;
+      label: string;
+    };
+  }> {
+    if (typeof window === 'undefined') return { valid: false, error: 'Unavailable' };
+    try {
+      const res = await fetch('/api/coupon/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      return await decryptApiResponse(await res.json());
+    } catch {
+      return { valid: false, error: 'Unable to validate coupon code. Please retry.' };
+    }
+  },
+
   async getCoupons(): Promise<Coupon[]> {
-    await fetchPublicCatalog();
-    return localCoupons;
+    return this.getAdminCoupons();
   },
 
   async getAdminCoupons(): Promise<Coupon[]> {

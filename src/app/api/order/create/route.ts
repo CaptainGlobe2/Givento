@@ -13,6 +13,7 @@ import {
   getRazorpayModeFromKey,
   getRazorpayServerStatus,
 } from '../../../../lib/razorpayMetadata';
+import { encryptApiPayload } from '../../../../lib/networkCrypto';
 
 const checkoutRateLimitMap = new Map<string, number[]>();
 
@@ -152,22 +153,24 @@ export async function POST(request: Request) {
           (o.adminNotes && o.adminNotes.includes(rzpPaymentId))
       );
       if (duplicateOrder) {
-        return NextResponse.json({
-          success: true,
-          orderId: duplicateOrder.id,
-          order: duplicateOrder,
-          status: duplicateOrder.status,
-          subtotal: duplicateOrder.subtotal,
-          discount: duplicateOrder.discount || 0,
-          deliveryFee: duplicateOrder.deliveryFee,
-          deliveryRule: duplicateOrder.deliveryRule || deliveryRule,
-          total: duplicateOrder.total,
-          hasPriceOnRequest,
-          trackingUrl: `/order/${duplicateOrder.id}`,
-          razorpayPaymentId: rzpPaymentId,
-          razorpayOrderId: rzpOrderId,
-          paymentMode: duplicateOrder.paymentMode || verifiedPaymentMode,
-        });
+        return NextResponse.json(
+          await encryptApiPayload({
+            success: true,
+            orderId: duplicateOrder.id,
+            order: duplicateOrder,
+            status: duplicateOrder.status,
+            subtotal: duplicateOrder.subtotal,
+            discount: duplicateOrder.discount || 0,
+            deliveryFee: duplicateOrder.deliveryFee,
+            deliveryRule: duplicateOrder.deliveryRule || deliveryRule,
+            total: duplicateOrder.total,
+            hasPriceOnRequest,
+            trackingUrl: `/order/${duplicateOrder.id}`,
+            razorpayPaymentId: rzpPaymentId,
+            razorpayOrderId: rzpOrderId,
+            paymentMode: duplicateOrder.paymentMode || verifiedPaymentMode,
+          })
+        );
       }
 
       const rzpStatus = getRazorpayServerStatus();
@@ -317,24 +320,26 @@ export async function POST(request: Request) {
 
     const whatsappUrl = `https://wa.me/${waPhone}?text=${encodeURIComponent(orderMsg)}`;
 
-    return NextResponse.json({
-      success: true,
-      orderId,
-      order: savedOrder,
-      status: initialStatus,
-      subtotal: calculatedSubtotal,
-      discount: discountAmount,
-      deliveryFee,
-      deliveryRule,
-      total: grandTotal,
-      hasPriceOnRequest,
-      whatsappUrl,
-      orderText: orderMsg,
-      trackingUrl: `/order/${orderId}`,
-      razorpayPaymentId: verifiedPaymentId || undefined,
-      razorpayOrderId: verifiedRzpOrderId || undefined,
-      paymentMode: verifiedPaymentMode,
-    });
+    return NextResponse.json(
+      await encryptApiPayload({
+        success: true,
+        orderId,
+        order: savedOrder,
+        status: initialStatus,
+        subtotal: calculatedSubtotal,
+        discount: discountAmount,
+        deliveryFee,
+        deliveryRule,
+        total: grandTotal,
+        hasPriceOnRequest,
+        whatsappUrl,
+        orderText: orderMsg,
+        trackingUrl: `/order/${orderId}`,
+        razorpayPaymentId: verifiedPaymentId || undefined,
+        razorpayOrderId: verifiedRzpOrderId || undefined,
+        paymentMode: verifiedPaymentMode,
+      })
+    );
   } catch (error: unknown) {
     const msg = extractRazorpayErrorMessage(error, 'Server error processing order checkout.');
     console.error('Checkout error:', error);

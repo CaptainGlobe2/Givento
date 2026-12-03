@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { isAdminRequestAuthenticated } from '../../../../lib/adminAuth';
+import { encryptApiPayload } from '../../../../lib/networkCrypto';
 import { getRazorpayServerStatus } from '../../../../lib/razorpayMetadata';
 import { serverStore } from '../../../../lib/serverStore';
 
@@ -13,7 +14,7 @@ export async function GET() {
 
   const snap = await serverStore.getSnapshot();
   return NextResponse.json(
-    {
+    await encryptApiPayload({
       products: snap.products,
       categories: [...snap.categories].sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99)),
       orders: [...snap.orders].sort(
@@ -47,7 +48,7 @@ export async function GET() {
       ),
       razorpayStatus: getRazorpayServerStatus(),
       syncStatus: serverStore.getSyncStatus(),
-    },
+    }),
     {
       headers: {
         'Cache-Control': 'no-store, max-age=0',

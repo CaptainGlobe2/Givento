@@ -123,6 +123,7 @@ import {
   IS_GIFT_ASSISTANT_LIVE,
   mergeAssistantConfig,
 } from '../../lib/assistantDefaults';
+import { decryptApiResponse } from '../../lib/networkCrypto';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -435,7 +436,9 @@ export default function AdminDashboard() {
       db.getShippingRules(),
       db.getCustomerUsers(),
       fetch('/api/users', { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : { users: [] }))
+        .then(async (res) =>
+          res.ok ? decryptApiResponse<{ users?: CustomerUser[] }>(await res.json()) : { users: [] }
+        )
         .catch(() => ({ users: [] })),
       db.getAssistantSummaries(),
       db.getRazorpayStatus(),

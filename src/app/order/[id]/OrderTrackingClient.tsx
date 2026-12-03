@@ -27,16 +27,33 @@ export default function OrderTrackingClient({
   const { id: orderId } = use(paramsPromise);
   const websiteImages = useWebsiteImages();
   const catalogFallback = resolveWebsiteImage(websiteImages, 'banner.catalogBackdrop');
-  const [order, setOrder] = useState<AdminOrder | null>(null);
+  const [order, setOrder] = useState<(AdminOrder & { isMasked?: boolean }) | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verifyPhone, setVerifyPhone] = useState('');
+  const [verifiedPhoneUsed, setVerifiedPhoneUsed] = useState('');
+  const [verifyError, setVerifyError] = useState('');
+  const [verifyingPhone, setVerifyingPhone] = useState(false);
 
   useEffect(() => {
     let active = true;
     async function fetchOrder() {
-      const found = await db.getOrderById(orderId);
+      let phoneHint = verifiedPhoneUsed;
+      if (!phoneHint && typeof window !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('givento_user_orders');
+          if (raw) {
+            const list = JSON.parse(raw) as AdminOrder[];
+            const match = Array.isArray(list) ? list.find((x) => x.id.toUpperCase() === orderId.toUpperCase()) : null;
+            if (match?.customerPhone) phoneHint = match.customerPhone;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      const found = await db.getOrderById(orderId, phoneHint || undefined);
       if (!active) return;
       if (found) {
-        setOrder(found);
+        setOrder(found as AdminOrder & { isMasked?: boolean });
       } else {
         setOrder(null);
       }
@@ -48,7 +65,30 @@ export default function OrderTrackingClient({
       active = false;
       unsub();
     };
-  }, [orderId]);
+  }, [orderId, verifiedPhoneUsed]);
+
+  const handleVerifyPhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVerifyError('');
+    const digits = verifyPhone.replace(/\D/g, '');
+    if (digits.length < 10) {
+      setVerifyError('Enter the 10-digit WhatsApp mobile number used on this order.');
+      return;
+    }
+    setVerifyingPhone(true);
+    try {
+      const updated = (await db.getOrderById(orderId, digits)) as (AdminOrder & { isMasked?: boolean }) | null;
+      if (updated && !updated.isMasked) {
+        setOrder(updated);
+        setVerifiedPhoneUsed(digits);
+        setVerifyPhone('');
+      } else {
+        setVerifyError('Mobile number did not match this order.');
+      }
+    } finally {
+      setVerifyingPhone(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -337,6 +377,31 @@ export default function OrderTrackingClient({
                   <div className="font-medium text-[#1C1917] mt-0.5">{order.address}</div>
                   <div className="text-[#78716C]">{order.city}, {order.state} - {order.pincode}</div>
                 </div>
+
+                {order.isMasked && (
+                  <form onSubmit={handleVerifyPhone} className="pt-2 border-t border-[#EFE8E1] space-y-2">
+                    <span className="text-[11px] font-semibold text-[#7A1C3B] block">
+                      Privacy Shield Active — verify WhatsApp phone to unlock full address &amp; custom notes:
+                    </span>
+                    <div className="flex gap-2">
+                      <input
+                        type="tel"
+                        value={verifyPhone}
+                        onChange={(e) => setVerifyPhone(e.target.value)}
+                        placeholder="10-digit WhatsApp mobile"
+                        className="flex-1 px-3 py-1.5 bg-white border border-[#EFE8E1] rounded-lg text-xs font-mono focus:outline-none focus:border-[#7A1C3B]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={verifyingPhone}
+                        className="px-3 py-1.5 bg-[#7A1C3B] hover:bg-[#5A1230] text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        {verifyingPhone ? '...' : 'Unlock'}
+                      </button>
+                    </div>
+                    {verifyError && <p className="text-[11px] text-[#B3261E]">{verifyError}</p>}
+                  </form>
+                )}
 
                 <div className="pt-2 border-t border-[#EFE8E1]">
                   <span className="text-[#8C827A] uppercase font-semibold text-[10px]">Method:</span>

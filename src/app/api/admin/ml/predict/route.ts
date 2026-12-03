@@ -7,6 +7,7 @@ import { isAdminRequestAuthenticated } from '../../../../../lib/adminAuth';
 import { serverStore } from '../../../../../lib/serverStore';
 import { MlForecastResponse } from '../../../../../lib/mlTypes';
 import { runTsForecastFallback } from '../../../../../lib/mlFallback';
+import { encryptApiPayload } from '../../../../../lib/networkCrypto';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -172,7 +173,7 @@ export async function GET(request: Request) {
     forecast = runTsForecastFallback(snap.products, snap.orders, snap.categories, horizonDays);
   }
 
-  return NextResponse.json(forecast, {
+  return NextResponse.json(await encryptApiPayload(forecast), {
     headers: {
       'Cache-Control': 'no-store, max-age=0',
     },

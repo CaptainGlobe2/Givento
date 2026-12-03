@@ -150,7 +150,7 @@ export default function CartPage() {
     setCouponCode('');
   };
 
-  // Apply Coupon Logic (Dynamic from Database)
+  // Apply Coupon Logic (Validated securely per-code on server)
   const handleApplyCoupon = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setCouponError('');
@@ -159,42 +159,17 @@ export default function CartPage() {
 
     if (!code) return;
 
-    // 1. Fetch live dynamic coupons from DB / localStorage
-    const allCoupons = await db.getCoupons();
-    const found = allCoupons.find((c) => c.code.trim().toUpperCase() === code);
-
-    if (found) {
-      applyCouponObject(found);
-      return;
-    }
-
-    // 2. Built-in fallback codes if DB hasn't populated them
-    if (code === 'GIVENTO10' || code === 'SWEET10') {
+    const result = await db.validateCoupon(code, liveSubtotal);
+    if (result.valid && result.coupon) {
       applyCouponObject({
-        code,
-        discountType: 'percentage',
-        discountValue: 10,
-        minOrder: 499,
-        isActive: true,
-      });
-    } else if (code === 'FIRSTLOVE') {
-      applyCouponObject({
-        code,
-        discountType: 'flat',
-        discountValue: 50,
-        minOrder: 299,
-        isActive: true,
-      });
-    } else if (code === 'FESTIVEBOUQUET') {
-      applyCouponObject({
-        code,
-        discountType: 'flat',
-        discountValue: 100,
-        minOrder: 899,
+        code: result.coupon.code,
+        discountType: result.coupon.discountType,
+        discountValue: result.coupon.discountValue,
+        minOrder: result.coupon.minOrder,
         isActive: true,
       });
     } else {
-      setCouponError('Invalid coupon code. Please verify and try again.');
+      setCouponError(result.error || 'Invalid coupon code. Please verify and try again.');
     }
   };
 
