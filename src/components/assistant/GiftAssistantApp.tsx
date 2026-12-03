@@ -157,6 +157,10 @@ export default function GiftAssistantApp({
   const [validationMsg, setValidationMsg] = useState<string>('');
   const [submittingSummary, setSubmittingSummary] = useState<boolean>(false);
   const [savedSummaryId, setSavedSummaryId] = useState<string | null>(null);
+  const [draftMeta, setDraftMeta] = useState<{ id: string; createdAt: string }>(() => ({
+    id: `AST-${Math.floor(100000 + Math.random() * 900000)}`,
+    createdAt: new Date().toISOString(),
+  }));
 
   // Live store & admin config sync (no manual refresh needed)
   useEffect(() => {
@@ -373,8 +377,8 @@ export default function GiftAssistantApp({
     }
 
     const baseSummary: Omit<AssistantOrderSummary, 'whatsappMessage'> = {
-      id: savedSummaryId || `AST-${Math.floor(100000 + Math.random() * 900000)}`,
-      createdAt: new Date().toISOString(),
+      id: savedSummaryId || draftMeta.id,
+      createdAt: draftMeta.createdAt,
       category: selectedCategory,
       budgetLabel: resolvedBudget.label,
       budgetMin: resolvedBudget.min,
@@ -457,6 +461,10 @@ export default function GiftAssistantApp({
       return;
     }
 
+    setDraftMeta({
+      id: `AST-${Math.floor(100000 + Math.random() * 900000)}`,
+      createdAt: new Date().toISOString(),
+    });
     setStep(6);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -492,6 +500,10 @@ export default function GiftAssistantApp({
     setCatalogState(INITIAL_CATALOG_STATE);
     setValidationMsg('');
     setSavedSummaryId(null);
+    setDraftMeta({
+      id: `AST-${Math.floor(100000 + Math.random() * 900000)}`,
+      createdAt: new Date().toISOString(),
+    });
   };
 
   const summaryPreview = step === 6 ? buildOrderSummaryObject() : null;

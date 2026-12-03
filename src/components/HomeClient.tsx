@@ -9,7 +9,6 @@ import HeroCarousel from './HeroCarousel';
 import CircularCategories from './CircularCategories';
 import NewArrivalsSection from './NewArrivalsSection';
 import CustomerReviewsSection from './CustomerReviewsSection';
-import ExpoSection from './ExpoSection';
 import HomeContactSection from './HomeContactSection';
 import Footer from './Footer';
 import { Category, Product } from '../types';
@@ -93,8 +92,6 @@ export default function HomeClient({
         )}
 
         <CustomerReviewsSection />
-
-        <ExpoSection />
 
         <HomeContactSection />
       </main>

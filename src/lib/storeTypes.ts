@@ -1,5 +1,7 @@
 import {
   Product,
+  ProductVariant,
+  PersonalisationField,
   Category,
   Realm,
   Subcategory,
@@ -133,6 +135,20 @@ export interface CustomerUser {
   createdAt: string;
 }
 
+export type ExpoStatus = 'upcoming' | 'attended';
+
+export interface ExpoItem {
+  id: string;
+  status: ExpoStatus;
+  title: string;
+  presentedBy: string;
+  date: string;
+  location: string;
+  stallNumber?: string;
+  description: string;
+  studioFeedback?: string;
+}
+
 export interface SiteSettings {
   festivalBanner: {
     enabled: boolean;
@@ -148,7 +164,18 @@ export interface SiteSettings {
   };
   aiAssistantInstructions?: string;
   aiAssistantGuidelines?: string;
+  customStudioConfig?: {
+    bouquetWishCardPrice?: number;
+    resinParagraphTextPrice?: number;
+    resinFrameStonesPrice?: number;
+    hamperWishParagraphPrice?: number;
+    jewelleryCategoryUrl?: string;
+    categoryColors?: Record<string, string[]>;
+    categoryVariants?: Record<string, ProductVariant[]>;
+    categoryCustomFields?: Record<string, PersonalisationField[]>;
+  };
   websiteImages?: Record<string, string>;
+  expos?: ExpoItem[];
   assistantConfig?: AssistantConfig;
 }
 
@@ -184,6 +211,7 @@ export interface CheckoutItemInput {
     cardMessage?: string;
     hasPhotos?: boolean;
   };
+  customGiftSpec?: import('./customGiftConfig').CustomStudioSelection;
 }
 
 export interface StoreSnapshot {
@@ -570,8 +598,9 @@ export const INITIAL_CUSTOMIZATION_OPTIONS: CustomizationOption[] = [
   { id: 'res-opt-pl', typeId: 'resin', groupName: 'product_type', name: 'Arabic Calligraphy Name Plaque', priceModifier: 499, stock: 15, isActive: true },
   { id: 'res-opt-pg', typeId: 'resin', groupName: 'product_type', name: 'Phone Grip Pop-Socket', priceModifier: 179, stock: 35, isActive: true },
   { id: 'res-shp-init', typeId: 'resin', groupName: 'shape', name: 'Letter Initial (A–Z)', priceModifier: 0, stock: 100, isActive: true },
-  { id: 'res-shp-hex', typeId: 'resin', groupName: 'shape', name: 'Geometric Hexagon', priceModifier: 0, stock: 100, isActive: true },
+  { id: 'res-shp-cir', typeId: 'resin', groupName: 'shape', name: 'Circle', priceModifier: 0, stock: 100, isActive: true },
   { id: 'res-shp-hrt', typeId: 'resin', groupName: 'shape', name: 'Heart', priceModifier: 0, stock: 100, isActive: true },
+  { id: 'res-shp-sqr', typeId: 'resin', groupName: 'shape', name: 'Square', priceModifier: 0, stock: 100, isActive: true },
   { id: 'res-shp-geo', typeId: 'resin', groupName: 'shape', name: 'Raw Geode Edge', priceModifier: 30, stock: 40, isActive: true },
   { id: 'res-shp-arch', typeId: 'resin', groupName: 'shape', name: 'Boutique Arch', priceModifier: 40, stock: 30, isActive: true },
   { id: 'res-col-clr', typeId: 'resin', groupName: 'color_tint', name: 'Crystal Clear (Glass Effect)', priceModifier: 0, stock: 100, isActive: true },
@@ -607,10 +636,70 @@ export const INITIAL_CUSTOMIZATION_OPTIONS: CustomizationOption[] = [
   { id: 'hmp-rb-emr', typeId: 'hamper', groupName: 'ribbon_color', name: 'Emerald Forest Green', priceModifier: 0, stock: 70, isActive: true },
 ];
 
+export const INITIAL_EXPOS: ExpoItem[] = [
+  {
+    id: 'expo-upcoming-1',
+    status: 'upcoming',
+    title: 'Saramandapam, Adirampattinam',
+    presentedBy: 'Givento Studio Showcase',
+    date: 'Upcoming · Dates soon',
+    location: 'Saramandapam, Adirampattinam, Tamil Nadu',
+    stallNumber: 'Stall No. 4',
+    description:
+      'Visit our live stall to explore handcrafted bouquets, Nikah frames, resin keepsakes, and stainless steel jewellery.',
+    studioFeedback:
+      'Preparing fresh custom gift assortments, new display setups, and live customisation samples.',
+  },
+  {
+    id: 'expo-attended-1',
+    status: 'attended',
+    title: 'Expo at Adirampattinam',
+    presentedBy: 'Adirampattinam Craft Pop-Up',
+    date: 'Nov 5, 2026',
+    location: 'Adirampattinam, Tamil Nadu',
+    stallNumber: 'Stall No. 2',
+    description:
+      'Showcased custom chocolate bouquets, personalised resin keychains, and waterproof jewellery.',
+    studioFeedback:
+      'Wonderful turnout and warm local response—custom bouquets and stainless steel chains received the most interest.',
+  },
+];
+
+export function resolveStoreExpos(expos?: ExpoItem[] | null): ExpoItem[] {
+  return Array.isArray(expos) ? expos : INITIAL_EXPOS;
+}
+
+export const LEGACY_FESTIVAL_BANNER_TEXT =
+  '🌸 Wedding & Surprise Season Orders are OPEN! Express handcrafted dispatch in 48 hours.';
+
+export const PREVIOUS_EXPO_BANNER_TEXT =
+  '✨ Upcoming Expo: Adirai Handcraft & Boutique Fair · Adirampattinam, Tamil Nadu — Tap for stall details →';
+
+export const DEFAULT_UPCOMING_EXPO_BANNER_TEXT =
+  '✨ Upcoming Expo: Saramandapam, Adirampattinam · Stall No. 4 — Tap for Expo details →';
+
+/**
+ * Upgrade legacy default banner copy to short Upcoming Expo text while preserving
+ * any custom banner message edited in Admin.
+ */
+export function normalizeFestivalBanner(
+  banner?: SiteSettings['festivalBanner'] | null
+): SiteSettings['festivalBanner'] {
+  const rawText = (banner?.text ?? '').trim();
+  const text =
+    !rawText || rawText === LEGACY_FESTIVAL_BANNER_TEXT || rawText === PREVIOUS_EXPO_BANNER_TEXT
+      ? DEFAULT_UPCOMING_EXPO_BANNER_TEXT
+      : rawText;
+  return {
+    enabled: banner?.enabled ?? true,
+    text,
+  };
+}
+
 export const INITIAL_SETTINGS: SiteSettings = {
   festivalBanner: {
     enabled: true,
-    text: '🌸 Wedding & Surprise Season Orders are OPEN! Express handcrafted dispatch in 48 hours.',
+    text: DEFAULT_UPCOMING_EXPO_BANNER_TEXT,
   },
   deliveryFeeRules: {
     freeDeliveryThreshold: 899,
@@ -621,6 +710,7 @@ export const INITIAL_SETTINGS: SiteSettings = {
     maxPieces: 12,
   },
   websiteImages: {},
+  expos: INITIAL_EXPOS,
   assistantConfig: DEFAULT_ASSISTANT_CONFIG,
 };
 
@@ -659,6 +749,18 @@ export function getStockCondition(product: Pick<Product, 'stockQuantity' | 'inSt
   return { status: 'in_stock', label: 'In Stock' };
 }
 
+export function mergeColourVariant(
+  variants: Product['variants'] | undefined,
+  customColors: string[] | undefined
+): NonNullable<Product['variants']> {
+  const cleanOthers = (variants || []).filter(
+    (v) => v.name.trim().toLowerCase() !== 'colour' && v.name.trim().toLowerCase() !== 'color'
+  );
+  const cleanColors = Array.from(new Set((customColors || []).map((c) => c.trim()).filter(Boolean)));
+  if (cleanColors.length === 0) return cleanOthers;
+  return [{ name: 'Colour', options: cleanColors }, ...cleanOthers];
+}
+
 export function mapRowToProduct(row: Record<string, unknown>): Product {
   const categoryId = String(row.category_id ?? row.categoryId ?? row.realmId ?? 'bouquets');
   const categoryName = String(row.category_name ?? row.categoryName ?? row.realmName ?? 'Bouquets');
@@ -667,6 +769,15 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
   const rawInStock = row.in_stock ?? row.inStock;
   const inStock = rawInStock === undefined ? stockQuantity > 0 : Boolean(rawInStock) && stockQuantity > 0;
   const priceType = String(row.price_type ?? row.priceType ?? 'fixed') as Product['priceType'];
+  const rawVariants = Array.isArray(row.variants) ? (row.variants as NonNullable<Product['variants']>) : [];
+  const colourVar = rawVariants.find((v) => {
+    const n = v.name.trim().toLowerCase();
+    return n === 'colour' || n === 'color';
+  });
+  const rawCustomColors = row.custom_colors ?? row.customColors;
+  const customColors = Array.isArray(rawCustomColors)
+    ? rawCustomColors.map(String).map((s) => s.trim()).filter(Boolean)
+    : (colourVar?.options || []).map(String).map((s) => s.trim()).filter(Boolean);
 
   return {
     id: String(row.id),
@@ -697,7 +808,7 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
     personalisationFields: Array.isArray(row.personalisation_fields ?? row.personalisationFields)
       ? ((row.personalisation_fields ?? row.personalisationFields) as Product['personalisationFields'])
       : [],
-    variants: Array.isArray(row.variants) ? (row.variants as Product['variants']) : [],
+    variants: customColors.length > 0 ? mergeColourVariant(rawVariants, customColors) : rawVariants,
     tiltDeg: row.tilt_deg != null ? Number(row.tilt_deg) : (row.tiltDeg != null ? Number(row.tiltDeg) : 0),
     tapeColor: (row.tape_color ?? row.tapeColor ?? 'yellow') as Product['tapeColor'],
     storySnippet: row.story_snippet != null ? String(row.story_snippet) : undefined,
@@ -708,11 +819,14 @@ export function mapRowToProduct(row: Record<string, unknown>): Product {
     stockQuantity,
     artCategory: String(row.art_category ?? row.artCategory ?? 'bouquet'),
     colors: Array.isArray(row.colors) && row.colors.length >= 3 ? (row.colors as [string, string, string]) : ['#e0a93a', '#7cc4a6', '#e0607e'],
+    customColors: customColors.length > 0 ? customColors : undefined,
   };
 }
 
 export function mapProductToRow(p: Product): Record<string, unknown> {
   const stock = getAvailableStock(p);
+  const syncedVariants =
+    p.customColors !== undefined ? mergeColourVariant(p.variants, p.customColors) : p.variants || [];
   return {
     id: p.id,
     slug: p.slug,
@@ -735,7 +849,7 @@ export function mapProductToRow(p: Product): Record<string, unknown> {
     is_new: !!p.isNew,
     is_personalised: !!p.isPersonalised,
     personalisation_fields: p.personalisationFields || [],
-    variants: p.variants || [],
+    variants: syncedVariants,
     tilt_deg: p.tiltDeg ?? 0,
     tape_color: p.tapeColor || 'yellow',
     story_snippet: p.storySnippet || null,

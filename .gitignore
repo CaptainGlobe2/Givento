@@ -51,3 +51,7 @@ cloudflared.exe
 # runtime local server store
 .givento-store.json
 
+# python bytecode
+__pycache__/
+*.py[cod]
+

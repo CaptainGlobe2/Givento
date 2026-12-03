@@ -29,6 +29,9 @@ export interface Category {
   tagColor?: 'peach' | 'rose' | 'mint' | 'sky' | 'gold' | 'lavender';
   tiltDeg?: number;
   highlightItem?: string;
+  defaultColors?: string[];
+  defaultVariants?: ProductVariant[];
+  defaultPersonalisationFields?: PersonalisationField[];
 }
 
 export type Realm = Category;
@@ -71,6 +74,7 @@ export interface Product {
   stockQuantity?: number;
   artCategory?: string;
   colors?: [string, string, string];
+  customColors?: string[];
 }
 
 export interface BasketItem {
@@ -84,6 +88,11 @@ export interface BasketItem {
   giftNote?: string;
   isCustomBouquet?: boolean;
   customBouquet?: import('./bouquet').CustomBouquetLine;
+  customGiftSpec?: import('../lib/customGiftConfig').CustomStudioSelection & {
+    key: string;
+    totalPrice: number;
+    hasConfirmedByGivento?: boolean;
+  };
 }
 
 export interface ExpoEvent {

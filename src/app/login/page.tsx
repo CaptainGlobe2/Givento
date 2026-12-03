@@ -16,6 +16,8 @@ import {
   EyeOff,
   ArrowLeft,
   ArrowRight,
+  Calendar,
+  ChevronRight,
   LogOut,
   ShoppingBag,
   Heart,
@@ -168,6 +170,22 @@ export default function CustomerLoginPage() {
               <span>Browse Crafts</span>
             </Link>
           </div>
+
+          <Link
+            href="/expos"
+            className="flex items-center justify-between p-3.5 rounded-2xl bg-white border border-[#EFE8E1] hover:border-[#DFD5CB] hover:shadow-xs transition-all group cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#FDF0F3] text-[#7A1C3B]">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div>
+                <b className="text-sm font-semibold text-[#1C1917] block">Expo</b>
+                <span className="text-xs text-[#78716C]">Upcoming &amp; attended stalls</span>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-[#A8A29E] group-hover:translate-x-0.5 transition-transform" />
+          </Link>
 
           <button
             type="button"

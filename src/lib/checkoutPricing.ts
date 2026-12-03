@@ -1,4 +1,9 @@
 import { serverStore } from './serverStore';
+import {
+  computeCustomStudioTotals,
+  HAMPER_TYPES,
+  RESIN_MAIN_PRODUCTS,
+} from './customGiftConfig';
 import type {
   AdminOrderItem,
   CheckoutCustomerInput,
@@ -54,6 +59,7 @@ export async function computeAuthoritativeCheckout(params: {
     dbDecorations,
     dbShippingRules,
     dbCoupons,
+    dbSettings,
   ] = await Promise.all([
     serverStore.getProducts(),
     serverStore.getWrappingSheets(),
@@ -62,12 +68,21 @@ export async function computeAuthoritativeCheckout(params: {
     serverStore.getDecorations(),
     serverStore.getShippingRules(),
     serverStore.getCoupons(),
+    serverStore.getSettings(),
   ]);
 
   let calculatedSubtotal = 0;
   let hasPriceOnRequest = false;
   const validatedOrderItems: AdminOrderItem[] = [];
   const stockDecrements: Array<() => Promise<unknown>> = [];
+
+  const catalogPriceById = new Map<string, number>();
+  const catalogProductById = new Map<string, (typeof dbProducts)[number]>();
+  for (const dp of dbProducts) {
+    catalogProductById.set(dp.id, dp);
+    const unit = dp.price ?? dp.priceFrom ?? 0;
+    catalogPriceById.set(dp.id, Number(unit) || 0);
+  }
 
   for (const item of items) {
     const q = Math.max(1, Number(item.quantity) || 1);
@@ -151,6 +166,84 @@ export async function computeAuthoritativeCheckout(params: {
             quantity: (Number(x.quantity) || 1) * q,
           }))
         );
+      });
+    } else if (item.customGiftSpec) {
+      const spec = item.customGiftSpec;
+      const chosenProductLabels: string[] = [];
+
+      for (const sp of spec.selectedProducts || []) {
+        const dp = catalogProductById.get(sp.productId);
+        const lineQty = Math.max(1, Number(sp.quantity) || 1);
+        const totalDecrement = lineQty * q;
+        if (!dp) {
+          return {
+            ok: false,
+            status: 400,
+            error: 'One of the selected custom craft products is no longer available.',
+          };
+        }
+        const avail = dp.stockQuantity ?? (dp.inStock ? 15 : 0);
+        if (avail < totalDecrement) {
+          return {
+            ok: false,
+            status: 400,
+            error: `"${dp.name}" only has ${avail} units left in stock (needed ${totalDecrement}).`,
+          };
+        }
+        chosenProductLabels.push(`${lineQty}x ${dp.name}`);
+        stockDecrements.push(async () => {
+          await serverStore.decrementProductStock(dp.id, totalDecrement);
+        });
+      }
+
+      const totals = computeCustomStudioTotals(
+        spec,
+        catalogPriceById,
+        dbSettings?.customStudioConfig,
+        dbShippingRules,
+        false
+      );
+      if (totals.needsConfirmation) {
+        hasPriceOnRequest = true;
+      }
+
+      const giftTitle =
+        spec.module === 'bouquet'
+          ? `Custom ${spec.bouquetCategory || ''} Bouquet`.replace(/\s+/g, ' ')
+          : spec.module === 'hamper'
+          ? HAMPER_TYPES.find((h) => h.id === spec.hamperType)?.name || 'Custom Gift Hamper'
+          : RESIN_MAIN_PRODUCTS.find((p) => p.id === spec.resinProduct)?.name || 'Custom Resin Art';
+
+      const unitPrice = totals.subtotalBeforeShipping;
+      calculatedSubtotal += unitPrice * q;
+
+      const breakdownText = totals.lineItems
+        .map((li) => `${li.label}${li.amount > 0 ? `: ₹${li.amount}` : li.note ? ` (${li.note})` : ''}`)
+        .join(' | ');
+
+      const personalisation: Record<string, string> = {
+        Type: giftTitle,
+        ...(chosenProductLabels.length > 0 ? { 'Catalog Products': chosenProductLabels.join(', ') } : {}),
+        Breakdown: breakdownText,
+        ...(spec.resinCustomText ? { 'Custom Text': spec.resinCustomText } : {}),
+        ...(spec.customNameText ? { 'Custom Name': spec.customNameText } : {}),
+        ...(spec.wishCardMessage ? { 'Wish Card Message': spec.wishCardMessage } : {}),
+        ...(spec.hamperWishMessage ? { 'Wish Card Message': spec.hamperWishMessage } : {}),
+        ...(totals.needsConfirmation ? { 'Pricing Note': 'Price to be confirmed by Givento.in.' } : {}),
+        ...(item.personalisationData || item.personalisation || {}),
+      };
+
+      validatedOrderItems.push({
+        productName: giftTitle,
+        category:
+          spec.module === 'bouquet'
+            ? 'Custom Bouquet'
+            : spec.module === 'hamper'
+            ? 'Custom Hamper'
+            : 'Custom Resin Art',
+        quantity: q,
+        price: unitPrice,
+        personalisation,
       });
     } else {
       const rawPid = String(item.productId || item.product?.id || '');

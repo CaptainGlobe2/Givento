@@ -48,6 +48,9 @@ export default function BasketDrawer() {
       const q = item.quantity;
       if (item.isCustomBouquet && item.customBouquet) {
         sum += item.customBouquet.totalPrice * q;
+      } else if (item.customGiftSpec) {
+        sum += (item.customGiftSpec.totalPrice || 0) * q;
+        if (item.customGiftSpec.hasConfirmedByGivento) isUnsure = true;
       } else {
         const p = item.product;
         if (p.price == null || p.priceType === 'on_request') {
@@ -130,6 +133,7 @@ export default function BasketDrawer() {
           quantity: i.quantity,
           isCustomBouquet: i.isCustomBouquet,
           customBouquet: i.customBouquet,
+          customGiftSpec: i.customGiftSpec,
           variants: i.selectedVariants,
           personalisation: i.personalisationData,
         })),
@@ -353,17 +357,24 @@ export default function BasketDrawer() {
                   </div>
                 ) : (
                   items.map((item) => {
-                    const isCustom = item.isCustomBouquet && item.customBouquet;
-                    const name = isCustom ? 'Your custom bouquet' : item.product.name;
-                    const desc = isCustom ? item.customBouquet?.description : item.product.shortDescription;
+                    const name =
+                      item.isCustomBouquet && item.customBouquet
+                        ? 'Your custom bouquet'
+                        : item.product.name;
+                    const desc =
+                      item.isCustomBouquet && item.customBouquet
+                        ? item.customBouquet.description
+                        : item.product.shortDescription;
                     const imageSrc =
                       item.product.images && item.product.images[0]
                         ? item.product.images[0]
                         : '/images/sunflower-bouquet.svg';
 
                     let amtDisplay = 'ask';
-                    if (isCustom) {
+                    if (item.isCustomBouquet) {
                       amtDisplay = `₹${((item.customBouquet?.totalPrice || 0) * item.quantity).toLocaleString('en-IN')}`;
+                    } else if (item.customGiftSpec) {
+                      amtDisplay = `₹${((item.customGiftSpec.totalPrice || 0) * item.quantity).toLocaleString('en-IN')}`;
                     } else if (item.product.price == null || item.product.priceType === 'on_request') {
                       amtDisplay = 'ask us 💌';
                     } else if (item.product.priceType === 'from') {

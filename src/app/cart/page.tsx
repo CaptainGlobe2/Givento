@@ -70,6 +70,13 @@ export default function CartPage() {
         sum += (item.customBouquet.totalPrice || 0) * item.quantity;
         continue;
       }
+      if (item.customGiftSpec) {
+        sum += (item.customGiftSpec.totalPrice || item.product.price || 0) * item.quantity;
+        if (item.customGiftSpec.hasConfirmedByGivento) {
+          quoteOnly = true;
+        }
+        continue;
+      }
       const lp =
         liveProducts.find((p) => p.id === item.product.id || p.slug === item.product.slug) ||
         item.product;
@@ -313,7 +320,8 @@ export default function CartPage() {
 
             {/* List of Item Cards - Matching Reference Layout Exactly */}
             {items.map((item, idx) => {
-              const isCustom = item.isCustomBouquet && item.customBouquet;
+              const isCustom =
+                (item.isCustomBouquet && item.customBouquet) || Boolean(item.customGiftSpec);
               const liveProduct = !isCustom
                 ? liveProducts.find((lp) => lp.id === item.product.id || lp.slug === item.product.slug) ||
                   item.product
@@ -321,8 +329,10 @@ export default function CartPage() {
               const liveStock = isCustom ? 99 : getAvailableStock(liveProduct);
               const itemOutOfStock = !isCustom && isProductOutOfStock(liveProduct);
               const atMaxStock = !isCustom && item.quantity >= liveStock;
-              const price = isCustom
+              const price = item.isCustomBouquet
                 ? item.customBouquet?.totalPrice || 0
+                : item.customGiftSpec
+                ? item.customGiftSpec.totalPrice || item.product.price || 0
                 : (liveProduct.price ?? liveProduct.priceFrom ?? 0);
 
               const imageSrc =
@@ -348,7 +358,7 @@ export default function CartPage() {
                   className="bg-white rounded-3xl p-3.5 sm:p-4 border border-[#EFE8E1] shadow-xs flex items-center gap-3.5 animate-card-rise"
                 >
                   {/* Left: Square/Rounded Thumbnail */}
-                  {item.isCustomBouquet ? (
+                  {item.isCustomBouquet || item.customGiftSpec ? (
                     <div className="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden bg-[#FAF7F2] shrink-0 border border-[#EFE8E1] flex items-center justify-center p-1">
                       <img
                         src={imageSrc}
@@ -381,9 +391,9 @@ export default function CartPage() {
 
                   {/* Middle Column: Name, Variant Subtitle, Bold Price */}
                   <div className="flex-1 min-w-0 pr-1 space-y-1">
-                    {item.isCustomBouquet ? (
+                    {item.isCustomBouquet || item.customGiftSpec ? (
                       <h3 className="font-heading font-medium text-sm sm:text-base text-[#1C1917] line-clamp-1 leading-snug">
-                        Custom Bouquet
+                        {item.customGiftSpec ? item.product.name : 'Custom Bouquet'}
                       </h3>
                     ) : (
                       <Link href={`/product/${item.product.slug}`} className="block group">
@@ -627,6 +637,7 @@ export default function CartPage() {
             photoUrl: it.photoUrl,
             isCustomBouquet: it.isCustomBouquet,
             customBouquet: it.customBouquet,
+            customGiftSpec: it.customGiftSpec,
           })),
         }}
         onOrderConfirmed={handleRazorpayOrderConfirmed}

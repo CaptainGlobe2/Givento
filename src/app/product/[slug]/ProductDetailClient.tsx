@@ -4,9 +4,15 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { notFound, useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Product } from '../../../types';
-import { PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
+import { Category, Product } from '../../../types';
+import { CATEGORIES as DEFAULT_CATEGORIES, PRODUCTS as DEFAULT_PRODUCTS } from '../../../data/sampleData';
 import { db, getAvailableStock, isProductOutOfStock, subscribeStoreUpdates } from '../../../lib/database';
+import { getEffectiveProductColors, parseColorToken } from '../../../lib/colorSwatches';
+import {
+  getEffectiveNonColourVariants,
+  getEffectivePersonalisationFields,
+} from '../../../lib/productCustomOptions';
+import { ColorSwatchRow } from '../../../components/ColorSwatchRow';
 import { useBasket } from '../../../context/BasketContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import Navbar from '../../../components/Navbar';
@@ -42,6 +48,7 @@ export default function ProductDetailClient({
   const [product, setProduct] = useState<Product | undefined>(() =>
     initialProduct ?? DEFAULT_PRODUCTS.find((p) => p.slug === slug)
   );
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
   const [loadingProduct, setLoadingProduct] = useState(!initialProduct);
 
   const [quantity, setQuantity] = useState(1);
@@ -71,24 +78,28 @@ export default function ProductDetailClient({
   useEffect(() => {
     let active = true;
     const syncProductDetail = () => {
-      db.getProducts().then((list) => {
+      Promise.all([db.getProducts(), db.getCategories()]).then(([list, cats]) => {
         if (!active) return;
+        if (cats && cats.length > 0) setCategories(cats);
         if (list && list.length > 0) {
           setAllProducts(list);
           const current = list.find((p) => p.slug === slug);
           if (current) {
             setProduct(current);
-            if (current.variants && current.variants.length > 0) {
-              setSelectedVariants((prev) => {
-                const next = { ...prev };
-                current.variants?.forEach((v) => {
-                  if (!next[v.name] && v.options && v.options.length > 0) {
-                    next[v.name] = v.options[0];
-                  }
-                });
-                return next;
+            const effColors = getEffectiveProductColors(current, cats);
+            const effVariants = getEffectiveNonColourVariants(current, cats);
+            setSelectedVariants((prev) => {
+              const next = { ...prev };
+              effVariants.forEach((v) => {
+                if (!next[v.name] && v.options && v.options.length > 0) {
+                  next[v.name] = v.options[0];
+                }
               });
-            }
+              if (effColors.length > 0 && !next.Colour && !next.Color) {
+                next.Colour = parseColorToken(effColors[0]).label;
+              }
+              return next;
+            });
           }
         }
         setLoadingProduct(false);
@@ -208,10 +219,21 @@ export default function ProductDetailClient({
         .map(([k, v]) => [k, v.trim()])
         .filter(([, v]) => v.length > 0)
     );
+    const effectiveColors = getEffectiveProductColors(product, categories);
+    const effectiveNonColour = getEffectiveNonColourVariants(product, categories);
+    const mergedVariants: Record<string, string> = { ...selectedVariants };
+    if (effectiveColors.length > 0 && !mergedVariants.Colour && !mergedVariants.Color) {
+      mergedVariants.Colour = parseColorToken(effectiveColors[0]).label;
+    }
+    effectiveNonColour.forEach((v) => {
+      if (!mergedVariants[v.name] && v.options.length > 0) {
+        mergedVariants[v.name] = v.options[0];
+      }
+    });
     const added = addToBasket(
       product,
       clampedQty,
-      selectedVariants,
+      mergedVariants,
       Object.keys(cleanedNotes).length > 0 ? cleanedNotes : undefined,
       photoUrl || undefined
     );
@@ -395,80 +417,106 @@ export default function ProductDetailClient({
             )}
           </div>
 
-          {/* Variant Option Pills (Matching Reference Image Pill Layout) */}
-          {product.variants && product.variants.length > 0 && (
-            <div className="space-y-3 pt-1">
-              {product.variants.map((variant) => (
-                <div key={variant.name} className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#1C1917] uppercase tracking-wider">
-                      {variant.name}:
-                    </span>
-                    <span className="text-[#7A1C3B] font-semibold">
-                      {selectedVariants[variant.name]}
-                    </span>
+          {/* Round Colour Swatches & Variant Option Pills */}
+          {(() => {
+            const effectiveColors = getEffectiveProductColors(product, categories);
+            const nonColourVariants = getEffectiveNonColourVariants(product, categories);
+            const activeColourSelection =
+              selectedVariants.Colour ||
+              selectedVariants.Color ||
+              (effectiveColors[0] ? parseColorToken(effectiveColors[0]).label : '');
+
+            if (nonColourVariants.length === 0 && effectiveColors.length === 0) {
+              return null;
+            }
+
+            return (
+              <div className="space-y-3 pt-1">
+                {effectiveColors.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#1C1917] uppercase tracking-wider">
+                        Colour:
+                      </span>
+                      <span className="text-[#7A1C3B] font-semibold">
+                        {activeColourSelection}
+                      </span>
+                    </div>
+                    <ColorSwatchRow
+                      colors={effectiveColors}
+                      selected={activeColourSelection}
+                      onSelect={(_, label) => handleVariantSelect('Colour', label)}
+                      size="md"
+                      maxVisible={18}
+                    />
                   </div>
+                )}
 
-                  <div className="flex flex-wrap gap-2.5">
-                    {variant.options.map((option, optIdx) => {
-                      const isSelected = selectedVariants[variant.name] === option;
-                      // Display dynamic price tag if it's size variant
-                      const optPrice =
-                        optIdx === 0
-                          ? product.price
-                          : product.price
-                          ? Math.round(product.price * (1 + optIdx * 0.3))
-                          : null;
+                {nonColourVariants.map((variant) => (
+                  <div key={variant.name} className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#1C1917] uppercase tracking-wider">
+                        {variant.name}:
+                      </span>
+                      <span className="text-[#7A1C3B] font-semibold">
+                        {selectedVariants[variant.name] || variant.options[0]}
+                      </span>
+                    </div>
 
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          onClick={() => handleVariantSelect(variant.name, option)}
-                          className={`flex-1 min-w-[120px] py-3 px-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center justify-between active:scale-95 transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#F6E9EE] border-[1.5px] border-[#7A1C3B] text-[#7A1C3B] shadow-xs'
-                              : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917] hover:border-[#DFD5CB]'
-                          }`}
-                        >
-                          <span>{option}</span>
-                          {optPrice && (
-                            <span className="font-bold tabular-nums">
-                              ₹{optPrice.toLocaleString('en-IN')}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                    <div className="flex flex-wrap gap-2">
+                      {variant.options.map((option) => {
+                        const isSelected =
+                          (selectedVariants[variant.name] || variant.options[0]) === option;
+
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => handleVariantSelect(variant.name, option)}
+                            className={`px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold active:scale-95 transition-all cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#F6E9EE] border-[1.5px] border-[#7A1C3B] text-[#7A1C3B] shadow-xs'
+                                : 'bg-[#FAF7F2] border border-[#EFE8E1] text-[#1C1917] hover:border-[#DFD5CB]'
+                            }`}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            );
+          })()}
 
-          {/* Custom Notes & Personalisation Section (Admin Controlled Enable/Disable) */}
-          {product.isPersonalised && (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setShowPersonalisation(!showPersonalisation)}
-                className="w-full py-3 px-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE8E1] flex items-center justify-between text-xs font-bold text-[#1C1917] hover:border-[#7A1C3B] transition cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#7A1C3B]" />
-                  <span>
-                    {product.personalisationFields && product.personalisationFields.length > 0
-                      ? 'Custom Notes & Personalisation'
-                      : 'Add Custom Notes (Optional)'}
+          {/* Custom Notes & Personalisation Section (Admin Controlled Enable/Disable + Category/Product Fields) */}
+          {(() => {
+            const effectiveCustomFields = getEffectivePersonalisationFields(product, categories);
+            if (!product.isPersonalised && effectiveCustomFields.length === 0) {
+              return null;
+            }
+            return (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPersonalisation(!showPersonalisation)}
+                  className="w-full py-3 px-4 rounded-2xl bg-[#FAF7F2] border border-[#EFE8E1] flex items-center justify-between text-xs font-bold text-[#1C1917] hover:border-[#7A1C3B] transition cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#7A1C3B]" />
+                    <span>
+                      {effectiveCustomFields.length > 0
+                        ? 'Custom Notes & Personalisation'
+                        : 'Add Custom Notes (Optional)'}
+                    </span>
                   </span>
-                </span>
-                <span className="text-[#7A1C3B] text-sm">{showPersonalisation ? '−' : '+'}</span>
-              </button>
+                  <span className="text-[#7A1C3B] text-sm">{showPersonalisation ? '−' : '+'}</span>
+                </button>
 
-              {showPersonalisation && (
-                <div className="mt-2.5 p-4 bg-[#FAF7F2]/80 border border-[#EFE8E1] rounded-2xl space-y-3 animate-in fade-in">
-                  {product.personalisationFields &&
-                    product.personalisationFields.map((field) => (
+                {showPersonalisation && (
+                  <div className="mt-2.5 p-4 bg-[#FAF7F2]/80 border border-[#EFE8E1] rounded-2xl space-y-3 animate-in fade-in">
+                    {effectiveCustomFields.map((field) => (
                       <div key={field.id} className="space-y-1">
                         <label className="block text-xs font-semibold text-[#1C1917]">
                           {field.label}{' '}
@@ -512,10 +560,11 @@ export default function ProductDetailClient({
                       </div>
                     ))}
 
-                  {/* General Custom Notes box when no dedicated notes field exists */}
-                  {!(product.personalisationFields || []).some((f) =>
-                    f.label.toLowerCase().includes('note')
-                  ) && (
+                    {/* General Custom Notes box when no dedicated notes field exists */}
+                    {product.isPersonalised &&
+                      !effectiveCustomFields.some((f) =>
+                        f.label.toLowerCase().includes('note')
+                      ) && (
                     <div className="space-y-1">
                       <label className="block text-xs font-semibold text-[#1C1917]">
                         Custom Notes <span className="text-xs font-normal text-[#8C827A]">(Optional)</span>
@@ -579,8 +628,9 @@ export default function ProductDetailClient({
                   </div>
                 </div>
               )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {/* Quantity Stepper */}
           <div className="flex items-center justify-between pt-1">

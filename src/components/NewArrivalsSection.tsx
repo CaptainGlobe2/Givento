@@ -4,9 +4,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Product } from '../types';
-import { PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
+import { Category, Product } from '../types';
+import { CATEGORIES as DEFAULT_CATEGORIES, PRODUCTS as DEFAULT_PRODUCTS } from '../data/sampleData';
 import { db, getStockCondition, isProductOutOfStock, subscribeStoreUpdates } from '../lib/database';
+import { getEffectiveProductColors, parseColorToken } from '../lib/colorSwatches';
+import { ColorSwatchRow } from './ColorSwatchRow';
 import { useWebsiteImages } from '../hooks/useWebsiteImages';
 import { resolveWebsiteImage } from '../lib/websiteImages';
 import { useBasket } from '../context/BasketContext';
@@ -21,6 +23,8 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   const [products, setProducts] = useState<Product[]>(
     initialProducts && initialProducts.length > 0 ? initialProducts : DEFAULT_PRODUCTS
   );
+  const [categories, setCategories] = useState<Category[]>(DEFAULT_CATEGORIES);
+  const [selectedColors, setSelectedColors] = useState<Record<string, string>>({});
   const [addedIds, setAddedIds] = useState<Record<string, boolean>>({});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -30,10 +34,10 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   useEffect(() => {
     let active = true;
     const syncProducts = () => {
-      db.getProducts().then((prods) => {
-        if (active && prods && prods.length > 0) {
-          setProducts(prods);
-        }
+      Promise.all([db.getProducts(), db.getCategories()]).then(([prods, cats]) => {
+        if (!active) return;
+        if (prods && prods.length > 0) setProducts(prods);
+        if (cats && cats.length > 0) setCategories(cats);
       });
     };
     syncProducts();
@@ -50,7 +54,10 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
     e.stopPropagation();
 
     if (isProductOutOfStock(product)) return;
-    const added = addToBasket(product, 1);
+    const cardColors = getEffectiveProductColors(product, categories);
+    const chosen = selectedColors[product.id] ?? cardColors[0];
+    const variants = chosen ? { Colour: parseColorToken(chosen).label } : undefined;
+    const added = addToBasket(product, 1, variants);
     if (!added) return;
     setAddedIds((prev) => ({ ...prev, [product.id]: true }));
 
@@ -68,17 +75,11 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
   };
 
   return (
-    <section className="pt-4 pb-10 sm:pb-14 bg-white border-b border-[#EFE8E1]">
+    <section id="shop" className="pt-4 pb-10 sm:pb-14 bg-white border-b border-[#EFE8E1]">
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6">
         {/* Section Header: "New Arrivals" on Left, "See all" on Right */}
         <div className="flex items-end justify-between gap-4 mb-5 sm:mb-7 pb-3 border-b border-[#EFE8E1]">
           <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
-                Fresh From Our Studio
-              </span>
-            </div>
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl tracking-tight text-[#1C1917]">
               New Arrivals
             </h2>
@@ -128,9 +129,11 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                 ? `${p.from ? 'from ' : ''}₹${p.price.toLocaleString('en-IN')}`
                 : typeof p.priceFrom === 'number'
                 ? `from ₹${p.priceFrom.toLocaleString('en-IN')}`
-                : 'Price on chat';
+                : null;
 
             const mainImage = p.images?.[0] || catalogFallbackImage;
+            const cardColors = getEffectiveProductColors(p, categories);
+            const activeColor = selectedColors[p.id] ?? cardColors[0];
 
             return (
               <motion.div
@@ -198,10 +201,22 @@ export default function NewArrivalsSection({ initialProducts }: NewArrivalsSecti
                   <h3 className="font-heading font-normal text-sm sm:text-[15px] text-[#1C1917] truncate leading-snug group-hover:text-[#7A1C3B] transition-colors">
                     {p.name}
                   </h3>
-                  <div className="font-body font-bold text-xs sm:text-sm text-[#7A1C3B] tabular-nums">
-                    {priceDisplay}
-                  </div>
+                  {priceDisplay && (
+                    <div className="font-body font-bold text-xs sm:text-sm text-[#7A1C3B] tabular-nums">
+                      {priceDisplay}
+                    </div>
+                  )}
                 </Link>
+                {cardColors.length > 0 && (
+                  <ColorSwatchRow
+                    colors={cardColors}
+                    selected={activeColor}
+                    onSelect={(token) => setSelectedColors((prev) => ({ ...prev, [p.id]: token }))}
+                    size="xs"
+                    maxVisible={6}
+                    className="mt-1.5"
+                  />
+                )}
               </motion.div>
             );
           })}

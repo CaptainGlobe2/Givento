@@ -6,25 +6,28 @@ import { useRouter, usePathname } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
-  Menu,
   X,
   Heart,
-  ShoppingBag,
   User,
-  Sparkles,
   ChevronRight,
   Package,
   SlidersHorizontal,
   HelpCircle,
   Truck,
   MessageCircle,
+  Calendar,
+  Sparkles,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useBasket } from '../context/BasketContext';
-import { useWishlist } from '../context/WishlistContext';
 import { Category } from '../types';
 import { CATEGORIES as DEFAULT_CATEGORIES } from '../data/sampleData';
 import { db, subscribeStoreUpdates } from '../lib/database';
+import {
+  DEFAULT_UPCOMING_EXPO_BANNER_TEXT,
+  normalizeFestivalBanner,
+  resolveStoreExpos,
+} from '../lib/storeTypes';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
 import { IS_GIFT_ASSISTANT_LIVE } from '../lib/assistantDefaults';
@@ -50,24 +53,23 @@ export default function Navbar({
   initialCategories,
   initialFestivalBanner = null,
 }: NavbarProps) {
+  void selectedGroup;
+  void onSelectGroup;
   const { user } = useAuth();
-  const { itemCount } = useBasket();
-  const { wishlistCount } = useWishlist();
   const router = useRouter();
   const pathname = usePathname();
 
-  // Only show search bar & quick category links on the Home storefront ('/') unless explicitly passed
+  // Only show search bar on the Home storefront ('/') unless explicitly passed
   const isHomePage = pathname === '/';
   const shouldShowSearch = showSearch !== undefined ? showSearch : isHomePage;
-  const shouldShowCategories = showSearch !== undefined ? showSearch : isHomePage;
 
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [prevSearchProp, setPrevSearchProp] = useState(searchQuery);
   const [categories, setCategories] = useState<Category[]>(
     initialCategories && initialCategories.length > 0 ? initialCategories : DEFAULT_CATEGORIES
   );
-  const [festivalBanner, setFestivalBanner] = useState<{ enabled: boolean; text: string } | null>(
-    initialFestivalBanner
+  const [festivalBanner, setFestivalBanner] = useState<{ enabled: boolean; text: string }>(() =>
+    normalizeFestivalBanner(initialFestivalBanner)
   );
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -86,7 +88,23 @@ export default function Navbar({
           setCategories(cats);
         }
         if (settings?.festivalBanner) {
-          setFestivalBanner(settings.festivalBanner);
+          const normalized = normalizeFestivalBanner(settings.festivalBanner);
+          const firstUpcoming = resolveStoreExpos(settings.expos).find(
+            (ex) => ex.status === 'upcoming'
+          );
+          if (normalized.text === DEFAULT_UPCOMING_EXPO_BANNER_TEXT && firstUpcoming) {
+            const parts = [
+              `✨ Upcoming Expo: ${firstUpcoming.title}`,
+              firstUpcoming.stallNumber,
+              firstUpcoming.date,
+            ].filter(Boolean);
+            setFestivalBanner({
+              enabled: normalized.enabled,
+              text: `${parts.join(' · ')} — Tap for Expo details →`,
+            });
+          } else {
+            setFestivalBanner(normalized);
+          }
         }
       });
     };
@@ -126,38 +144,142 @@ export default function Navbar({
     }
   };
 
-  const navCategories = categories.filter((c) => c.isActive !== false);
+  const activeCategories = categories.filter((c) => c.isActive !== false);
+  const studioLinks: Array<{
+    href: string;
+    label: string;
+    icon: LucideIcon;
+    iconClass: string;
+    highlight?: boolean;
+  }> = [
+      {
+        href: '/gift-assistant',
+        label: 'AI Gift Assistant',
+        icon: Sparkles,
+        iconClass: 'text-[#C5A059]',
+        highlight: true,
+      },
+      {
+        href: '/login',
+        label: user ? 'My Account' : 'Customer Sign In / Register',
+        icon: User,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/track',
+        label: 'Track Order',
+        icon: Package,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/expos',
+        label: 'Expo',
+        icon: Calendar,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/wishlist',
+        label: 'My Wishlist',
+        icon: Heart,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/delivery',
+        label: 'Delivery & Shipping',
+        icon: Truck,
+        iconClass: 'text-[#6a5b60]',
+      },
+      {
+        href: '/faq',
+        label: 'Help & FAQs',
+        icon: HelpCircle,
+        iconClass: 'text-[#6a5b60]',
+      },
+      {
+        href: '/about',
+        label: 'About Givento Studio',
+        icon: Sparkles,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/contact',
+        label: 'Contact & Support',
+        icon: MessageCircle,
+        iconClass: 'text-[#6a5b60]',
+      },
+    ];
 
   return (
     <>
-      {festivalBanner?.enabled && festivalBanner.text && isHomePage && (
-        <div className="bg-[#5A1230] text-[#FAF7F2] text-[11px] sm:text-xs font-medium text-center py-1.5 px-4 border-b border-[#7A1C3B]/60">
-          {festivalBanner.text}
-        </div>
+      {festivalBanner.enabled && festivalBanner.text && isHomePage && (
+        <Link
+          href="/expos"
+          aria-label={festivalBanner.text}
+          className="block bg-[#5A1230] text-[#FAF7F2] text-[11px] sm:text-xs font-medium py-1.5 border-b border-[#7A1C3B]/60 overflow-hidden givento-marquee-container no-underline"
+        >
+          <div className="givento-marquee-track">
+            {[0, 1].map((dupIdx) => (
+              <div
+                key={dupIdx}
+                aria-hidden={dupIdx === 1}
+                className="flex shrink-0 items-center"
+              >
+                {[0, 1].map((repeatIdx) => (
+                  <span
+                    key={repeatIdx}
+                    className="inline-flex items-center gap-3 pr-10 whitespace-nowrap"
+                  >
+                    <span>{festivalBanner.text}</span>
+                    <span aria-hidden="true" className="text-[#E5B842]">✦</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Link>
       )}
       {/* 2. Main Header: Signature Givento Boutique Wine Header */}
       <header className="sticky top-0 z-30 bg-[#7A1C3B] text-white border-b border-[#5E132C] shadow-sm transition-all">
         <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-2 sm:py-2.5">
           {/* Top Row: Hamburger on Left, Centered Brand Identity, Actions on Right */}
           <div className="relative flex items-center justify-between h-10 sm:h-12">
-            {/* Left: Clean Hamburger Menu Button */}
+            {/* Left: Animated Morphing Hamburger Menu Button */}
             <div className="flex items-center">
               <motion.button
                 type="button"
-                onClick={() => setIsMenuOpen(true)}
-                aria-label="Open main menu"
+                onClick={() => setIsMenuOpen((prev) => !prev)}
+                aria-label={isMenuOpen ? 'Close main menu' : 'Open main menu'}
                 aria-expanded={isMenuOpen}
-                whileHover={{ scale: 1.07 }}
-                whileTap={{ scale: 0.86 }}
+                whileHover={{ scale: 1.08 }}
+                whileTap={{ scale: 0.84 }}
                 animate={
                   isMenuOpen
-                    ? { scale: 0.94, backgroundColor: 'rgba(255,255,255,0.18)' }
+                    ? { scale: 0.94, backgroundColor: 'rgba(255,255,255,0.22)' }
                     : { scale: 1, backgroundColor: 'rgba(255,255,255,0)' }
                 }
-                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                transition={{ type: 'spring', stiffness: 440, damping: 24 }}
                 className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
-                <Menu className="w-5 h-5 stroke-[2]" />
+                <span
+                  className="relative w-5 h-4 flex flex-col justify-between items-center"
+                  aria-hidden="true"
+                >
+                  <motion.span
+                    animate={isMenuOpen ? { rotate: 45, y: 7 } : { rotate: 0, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                    className="block w-5 h-0.5 rounded-full bg-current origin-center"
+                  />
+                  <motion.span
+                    animate={isMenuOpen ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+                    transition={{ duration: 0.15 }}
+                    className="block w-5 h-0.5 rounded-full bg-current origin-center"
+                  />
+                  <motion.span
+                    animate={isMenuOpen ? { rotate: -45, y: -7 } : { rotate: 0, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                    className="block w-5 h-0.5 rounded-full bg-current origin-center"
+                  />
+                </span>
               </motion.button>
             </div>
 
@@ -242,30 +364,6 @@ export default function Navbar({
               </form>
             </div>
           )}
-
-          {/* Category Quick Links (Desktop & Tablet - Only shown on storefront / discovery pages) */}
-          {shouldShowCategories && (
-            <nav
-              aria-label="Desktop Categories"
-              className="hidden md:flex items-center justify-center gap-6 pt-3 overflow-x-auto scrollbar-none text-xs sm:text-sm font-semibold"
-            >
-              {navCategories.map((c) => {
-                const isSelected = selectedGroup === c.id || selectedGroup === c.groupKey || selectedGroup === c.slug;
-                return (
-                  <Link
-                    key={c.id}
-                    href={`/category/${c.slug}`}
-                    className={`py-1 border-b-2 transition-all whitespace-nowrap cursor-pointer ${isSelected
-                      ? 'text-white border-white font-bold'
-                      : 'border-transparent text-white/80 hover:text-white'
-                      }`}
-                  >
-                    {c.name}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
         </div>
       </header>
 
@@ -278,56 +376,35 @@ export default function Navbar({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+              transition={{ duration: 0.24 }}
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
               onClick={() => setIsMenuOpen(false)}
               aria-hidden="true"
             />
 
             {/* Drawer Panel */}
             <motion.aside
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: 'spring', damping: 32, stiffness: 360 }}
+              initial={{ x: '-100%', opacity: 0.92 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: '-100%', opacity: 0.88 }}
+              transition={{ type: 'spring', damping: 28, stiffness: 330, mass: 0.85 }}
               className="relative w-[85vw] sm:w-full max-w-xs rounded-r-3xl sm:rounded-none bg-white h-full shadow-2xl flex flex-col z-10 overflow-y-auto"
               aria-label="Navigation Menu"
             >
-            {/* Header */}
-            <div className="p-4 border-b border-[#EFE8E1] flex items-center justify-between bg-[#FAF7F2]">
-              <Link
-                href="/"
-                aria-label="Givento.in Home"
-                onClick={() => setIsMenuOpen(false)}
-                className="inline-flex items-center no-underline"
+              {/* Header */}
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: 0.04 }}
+                className="p-4 border-b border-[#EFE8E1] flex items-center justify-between bg-[#FAF7F2]"
               >
-                <BrandWordmark variant="dark" size="sm" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => setIsMenuOpen(false)}
-                className="w-8 h-8 rounded-full bg-white border border-[#EFE8E1] flex items-center justify-center text-[#1C1917] hover:bg-[#FAF7F2] cursor-pointer"
-                aria-label="Close menu"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Categories List */}
-            <div className="p-4 flex-1 space-y-1">
-              <span className="text-[11px] font-bold tracking-wider text-[#6a5b60] uppercase px-2 mb-2 block">
-                Shop by Category
-              </span>
-
-              {categories.map((c) => (
                 <Link
-                  key={c.id}
-                  href={`/category/${c.slug}`}
+                  href="/"
+                  aria-label="Givento.in Home"
                   onClick={() => setIsMenuOpen(false)}
-                  className="w-full flex items-center justify-between p-2.5 rounded-lg text-sm font-semibold text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B] transition-colors text-left cursor-pointer"
+                  className="inline-flex items-center no-underline"
                 >
-                  <span>{c.name}</span>
-                  <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+                  <BrandWordmark variant="dark" size="sm" />
                 </Link>
               ))}
 
@@ -420,25 +497,94 @@ export default function Navbar({
                 <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
               </Link>
 
-              <Link
-                href="/contact"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 text-[#6a5b60]" />
-                  Contact &amp; Support
-                </span>
-                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
-              </Link>
-            </div>
+                {activeCategories.map((c, idx) => (
+                  <motion.div
+                    key={c.id}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      duration: 0.24,
+                      delay: 0.06 + idx * 0.03,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    whileHover={{ x: 4 }}
+                    whileTap={{ scale: 0.97 }}
+                  >
+                    <Link
+                      href={`/category/${c.slug}`}
+                      onClick={() => setIsMenuOpen(false)}
+                      className="group w-full flex items-center justify-between p-2.5 rounded-xl text-sm font-semibold text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B] transition-colors text-left cursor-pointer"
+                    >
+                      <span>{c.name}</span>
+                      <ChevronRight className="w-4 h-4 text-[#9c8b91] group-hover:text-[#7A1C3B] group-hover:translate-x-0.5 transition-all" />
+                    </Link>
+                  </motion.div>
+                ))}
 
-            {/* Footer */}
-            <div className="p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]">
-              <p className="text-[11px] text-[#78716C] text-center">
-                Handcrafted with love in Adirampattinam, Tamil Nadu
-              </p>
-            </div>
+                <hr className="my-3 border-[#EFE8E1]" />
+
+                <motion.span
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.2,
+                    delay: 0.08 + activeCategories.length * 0.025,
+                  }}
+                  className="text-[11px] font-bold tracking-wider text-[#6a5b60] uppercase px-2 mb-2 block"
+                >
+                  Studio &amp; Orders
+                </motion.span>
+
+                {studioLinks.map((item, idx) => {
+                  const IconComp = item.icon;
+                  return (
+                    <motion.div
+                      key={item.href}
+                      initial={{ opacity: 0, x: -16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{
+                        duration: 0.24,
+                        delay: 0.09 + (activeCategories.length + idx) * 0.025,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      whileHover={{ x: 4 }}
+                      whileTap={{ scale: 0.97 }}
+                    >
+                      <Link
+                        href={item.href}
+                        onClick={() => setIsMenuOpen(false)}
+                        className={`group flex items-center justify-between p-2.5 rounded-xl text-sm transition-colors ${item.highlight
+                          ? 'font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE]'
+                          : 'font-medium text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B]'
+                          }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <IconComp
+                            className={`w-4 h-4 ${item.iconClass} group-hover:scale-110 transition-transform`}
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                        <ChevronRight
+                          className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${item.highlight ? 'text-[#7A1C3B]' : 'text-[#9c8b91] group-hover:text-[#7A1C3B]'
+                            }`}
+                        />
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </div>
+
+              {/* Footer */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.24 }}
+                className="p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
+              >
+                <p className="text-[11px] text-[#78716C] text-center">
+                  Handcrafted with love in Adirampattinam, Tamil Nadu
+                </p>
+              </motion.div>
             </motion.aside>
           </div>
         )}

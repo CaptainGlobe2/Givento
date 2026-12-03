@@ -9,6 +9,17 @@ import PrintablePackingSlipsModal, {
   isDeliverySlipEligible,
 } from '../../components/admin/PrintablePackingSlipsModal';
 import ManualOrderModal from '../../components/admin/ManualOrderModal';
+import AdminColorPicker from '../../components/admin/AdminColorPicker';
+import AdminCustomOptionsBuilder from '../../components/admin/AdminCustomOptionsBuilder';
+import AdminExposManager from '../../components/admin/AdminExposManager';
+import AdminMlForecastPanel from '../../components/admin/AdminMlForecastPanel';
+import { ColorSwatchRow } from '../../components/ColorSwatchRow';
+import { getEffectiveProductColors } from '../../lib/colorSwatches';
+import {
+  getEffectiveNonColourVariants,
+  getEffectivePersonalisationFields,
+  getNonColourVariants,
+} from '../../lib/productCustomOptions';
 import { computeDashboardTotals } from '../../lib/orderMetrics';
 import { resolveWebsiteImage } from '../../lib/websiteImages';
 import {
@@ -25,6 +36,8 @@ import {
 } from '../../lib/database';
 import {
   Product,
+  ProductVariant,
+  PersonalisationField,
   Category,
   Realm,
   Subcategory,
@@ -242,6 +255,7 @@ export default function AdminDashboard() {
   // Product Filter State
   const [productSearch, setProductSearch] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
+  const [productSubcatFilter, setProductSubcatFilter] = useState('all');
   const [productStockFilter, setProductStockFilter] = useState<'all' | 'in_stock' | 'low_stock' | 'out_of_stock'>('all');
 
   // New Product Modal State
@@ -256,6 +270,9 @@ export default function AdminDashboard() {
   const [newProductCustomNotesEnabled, setNewProductCustomNotesEnabled] = useState(false);
   const [newProductBadge, setNewProductBadge] = useState('New');
   const [newProductImage, setNewProductImage] = useState('');
+  const [newProductColors, setNewProductColors] = useState<string[]>([]);
+  const [newProductVariants, setNewProductVariants] = useState<ProductVariant[]>([]);
+  const [newProductCustomFields, setNewProductCustomFields] = useState<PersonalisationField[]>([]);
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -269,6 +286,9 @@ export default function AdminDashboard() {
   const [editProductCustomNotesEnabled, setEditProductCustomNotesEnabled] = useState(false);
   const [editProductBadge, setEditProductBadge] = useState('');
   const [editProductImage, setEditProductImage] = useState('');
+  const [editProductColors, setEditProductColors] = useState<string[]>([]);
+  const [editProductVariants, setEditProductVariants] = useState<ProductVariant[]>([]);
+  const [editProductCustomFields, setEditProductCustomFields] = useState<PersonalisationField[]>([]);
 
   // Category Management State
   const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
@@ -276,6 +296,9 @@ export default function AdminDashboard() {
   const [newCategorySlug, setNewCategorySlug] = useState('');
   const [newCategoryIcon, setNewCategoryIcon] = useState('🎀');
   const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [newCategoryColors, setNewCategoryColors] = useState<string[]>([]);
+  const [newCategoryVariants, setNewCategoryVariants] = useState<ProductVariant[]>([]);
+  const [newCategoryCustomFields, setNewCategoryCustomFields] = useState<PersonalisationField[]>([]);
 
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editCategoryName, setEditCategoryName] = useState('');
@@ -284,12 +307,21 @@ export default function AdminDashboard() {
   const [editCategoryDesc, setEditCategoryDesc] = useState('');
   const [editCategorySortOrder, setEditCategorySortOrder] = useState<number>(1);
   const [editCategoryIsActive, setEditCategoryIsActive] = useState<boolean>(true);
+  const [editCategoryColors, setEditCategoryColors] = useState<string[]>([]);
+  const [editCategoryVariants, setEditCategoryVariants] = useState<ProductVariant[]>([]);
+  const [editCategoryCustomFields, setEditCategoryCustomFields] = useState<PersonalisationField[]>([]);
 
   // Subcategory management state
   const [isNewSubcatOpen, setIsNewSubcatOpen] = useState(false);
   const [newSubcatRealm, setNewSubcatRealm] = useState('bouquets');
   const [newSubcatName, setNewSubcatName] = useState('');
   const [newSubcatSlug, setNewSubcatSlug] = useState('');
+
+  const [editingSubcat, setEditingSubcat] = useState<Subcategory | null>(null);
+  const [editSubcatRealm, setEditSubcatRealm] = useState('bouquets');
+  const [editSubcatName, setEditSubcatName] = useState('');
+  const [editSubcatSlug, setEditSubcatSlug] = useState('');
+  const [editSubcatIsActive, setEditSubcatIsActive] = useState(true);
 
   // Inventory adjustment state
   const [inventoryTypeFilter, setInventoryTypeFilter] = useState<'all' | 'product' | 'wrapping_sheet' | 'decoration'>('all');
@@ -518,10 +550,32 @@ export default function AdminDashboard() {
     }
   };
 
+  const openNewProductModal = (categoryId?: string, subcategoryId?: string) => {
+    const targetCatId = categoryId || (realms[0]?.id ?? 'bouquets');
+    const targetCat = realms.find((r) => r.id === targetCatId);
+    setNewProductRealm(targetCatId);
+    setNewProductSubcat(subcategoryId || '');
+    setNewProductColors(targetCat?.defaultColors || []);
+    setNewProductVariants(targetCat?.defaultVariants || []);
+    setNewProductCustomFields(targetCat?.defaultPersonalisationFields || []);
+    if ((targetCat?.defaultPersonalisationFields?.length || 0) > 0) {
+      setNewProductCustomNotesEnabled(true);
+    }
+    setIsNewProductOpen(true);
+  };
+
+  const openNewSubcatModal = (categoryId?: string) => {
+    setNewSubcatRealm(categoryId || (realms[0]?.id ?? 'bouquets'));
+    setNewSubcatName('');
+    setNewSubcatSlug('');
+    setIsNewSubcatOpen(true);
+  };
+
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const catObj = realms.find((r) => r.id === newProductRealm);
+      const subObj = subcategories.find((s) => s.id === newProductSubcat);
       const stock = Math.max(0, Number(newProductStock) || 0);
       const parsedSellingPrice = newProductPrice !== '' && Number(newProductPrice) > 0 ? Number(newProductPrice) : undefined;
       const parsedActualPrice =
@@ -535,6 +589,7 @@ export default function AdminDashboard() {
         realmId: newProductRealm,
         realmName: catObj?.name || 'Bouquets',
         subcategoryId: newProductSubcat || undefined,
+        subcategoryName: subObj?.name || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
         priceType: parsedSellingPrice ? 'fixed' : 'on_request',
@@ -542,9 +597,12 @@ export default function AdminDashboard() {
         originalPrice: parsedActualPrice,
         shortDescription: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
         description: newProductDesc.trim() || 'Handcrafted parcel from Givento.in',
-        isPersonalised: newProductCustomNotesEnabled,
+        isPersonalised: newProductCustomNotesEnabled || newProductCustomFields.length > 0,
+        personalisationFields: newProductCustomFields.length > 0 ? newProductCustomFields : undefined,
+        variants: newProductVariants.length > 0 ? newProductVariants : undefined,
         badge: newProductBadge.trim() || undefined,
         images: [newProductImage.trim() || '/images/sunflower-bouquet.svg'],
+        customColors: newProductColors.length > 0 ? newProductColors : undefined,
         featured: true,
       });
       setIsNewProductOpen(false);
@@ -557,6 +615,9 @@ export default function AdminDashboard() {
       setNewProductOriginalPrice('');
       setNewProductBadge('New');
       setNewProductImage('');
+      setNewProductColors([]);
+      setNewProductVariants([]);
+      setNewProductCustomFields([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create product.');
@@ -564,9 +625,11 @@ export default function AdminDashboard() {
   };
 
   const handleOpenEditProduct = (p: Product) => {
+    const catId = p.categoryId || p.realmId || (realms[0]?.id ?? 'bouquets');
+    const catObj = realms.find((r) => r.id === catId);
     setEditingProduct(p);
     setEditProductName(p.name);
-    setEditProductCategory(p.categoryId || p.realmId || (realms[0]?.id ?? 'bouquets'));
+    setEditProductCategory(catId);
     setEditProductSubcat(p.subcategoryId || '');
     setEditProductStock(p.stockQuantity ?? (p.inStock ? 15 : 0));
     setEditProductPrice(p.price ?? p.priceFrom ?? '');
@@ -575,6 +638,13 @@ export default function AdminDashboard() {
     setEditProductCustomNotesEnabled(Boolean(p.isPersonalised));
     setEditProductBadge(p.badge || '');
     setEditProductImage(p.images?.[0] || '/images/sunflower-bouquet.svg');
+    setEditProductColors(p.customColors ?? catObj?.defaultColors ?? []);
+    const ownVars = getNonColourVariants(p.variants);
+    setEditProductVariants(ownVars.length > 0 ? ownVars : (catObj?.defaultVariants || []));
+    const ownFields = p.personalisationFields || [];
+    setEditProductCustomFields(
+      ownFields.length > 0 ? ownFields : (catObj?.defaultPersonalisationFields || [])
+    );
   };
 
   const handleSaveEditProduct = async (e: React.FormEvent) => {
@@ -582,6 +652,7 @@ export default function AdminDashboard() {
     if (!editingProduct) return;
     try {
       const catObj = realms.find((r) => r.id === editProductCategory);
+      const subObj = subcategories.find((s) => s.id === editProductSubcat);
       const stock = Math.max(0, Number(editProductStock) || 0);
       const parsedSellingPrice = editProductPrice !== '' && Number(editProductPrice) > 0 ? Number(editProductPrice) : undefined;
       const parsedActualPrice =
@@ -595,6 +666,7 @@ export default function AdminDashboard() {
         realmId: editProductCategory,
         realmName: catObj?.name || 'Category',
         subcategoryId: editProductSubcat || undefined,
+        subcategoryName: subObj?.name || undefined,
         stockQuantity: stock,
         inStock: stock > 0,
         priceType: parsedSellingPrice ? 'fixed' : 'on_request',
@@ -602,9 +674,12 @@ export default function AdminDashboard() {
         originalPrice: parsedActualPrice,
         shortDescription: editProductDesc.trim(),
         description: editProductDesc.trim(),
-        isPersonalised: editProductCustomNotesEnabled,
+        isPersonalised: editProductCustomNotesEnabled || editProductCustomFields.length > 0,
+        personalisationFields: editProductCustomFields,
+        variants: editProductVariants,
         badge: editProductBadge.trim() || undefined,
         images: [editProductImage.trim()],
+        customColors: editProductColors,
       });
       setEditingProduct(null);
       await loadAllData();
@@ -626,6 +701,9 @@ export default function AdminDashboard() {
         slug,
         icon: newCategoryIcon.trim() || '🎀',
         description: newCategoryDesc.trim() || undefined,
+        defaultColors: newCategoryColors,
+        defaultVariants: newCategoryVariants,
+        defaultPersonalisationFields: newCategoryCustomFields,
         sortOrder: realms.length + 1,
         isActive: true,
         groupKey: 'more',
@@ -635,6 +713,9 @@ export default function AdminDashboard() {
       setNewCategorySlug('');
       setNewCategoryIcon('🎀');
       setNewCategoryDesc('');
+      setNewCategoryColors([]);
+      setNewCategoryVariants([]);
+      setNewCategoryCustomFields([]);
       await loadAllData();
     } catch (err) {
       alert(err instanceof Error ? err.message : 'Failed to create category.');
@@ -649,6 +730,9 @@ export default function AdminDashboard() {
     setEditCategoryDesc(cat.description || '');
     setEditCategorySortOrder(cat.sortOrder ?? 1);
     setEditCategoryIsActive(cat.isActive !== false);
+    setEditCategoryColors(cat.defaultColors || []);
+    setEditCategoryVariants(cat.defaultVariants || []);
+    setEditCategoryCustomFields(cat.defaultPersonalisationFields || []);
   };
 
   const handleSaveEditCategory = async (e: React.FormEvent) => {
@@ -660,6 +744,9 @@ export default function AdminDashboard() {
         slug: editCategorySlug.trim(),
         icon: editCategoryIcon.trim() || '🎀',
         description: editCategoryDesc.trim() || undefined,
+        defaultColors: editCategoryColors,
+        defaultVariants: editCategoryVariants,
+        defaultPersonalisationFields: editCategoryCustomFields,
         sortOrder: Number(editCategorySortOrder),
         isActive: editCategoryIsActive,
         fantasyName: editCategoryName.trim(),
@@ -699,6 +786,29 @@ export default function AdminDashboard() {
       setIsNewSubcatOpen(false);
       setNewSubcatName('');
       setNewSubcatSlug('');
+    });
+  };
+
+  const handleOpenEditSubcategory = (sub: Subcategory) => {
+    setEditingSubcat(sub);
+    setEditSubcatRealm(sub.categoryId);
+    setEditSubcatName(sub.name);
+    setEditSubcatSlug(sub.slug);
+    setEditSubcatIsActive(sub.isActive !== false);
+  };
+
+  const handleSaveEditSubcategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSubcat || !editSubcatName.trim()) return;
+    const slug = editSubcatSlug.trim() || editSubcatName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    await runAdminMutation(async () => {
+      await db.updateSubcategory(editingSubcat.id, {
+        categoryId: editSubcatRealm,
+        name: editSubcatName.trim(),
+        slug,
+        isActive: editSubcatIsActive,
+      });
+      setEditingSubcat(null);
     });
   };
 
@@ -1285,6 +1395,9 @@ export default function AdminDashboard() {
     if (productCategoryFilter !== 'all' && p.categoryId !== productCategoryFilter && p.realmId !== productCategoryFilter) {
       return false;
     }
+    if (productSubcatFilter !== 'all' && p.subcategoryId !== productSubcatFilter) {
+      return false;
+    }
     const stock = p.stockQuantity ?? (p.inStock ? 15 : 0);
     if (productStockFilter === 'in_stock' && stock <= 0) return false;
     if (productStockFilter === 'low_stock' && (stock > 5 || stock <= 0)) return false;
@@ -1375,7 +1488,7 @@ export default function AdminDashboard() {
                 </span>
               </div>
               <p className="font-sans text-xs text-[#78716C] hidden sm:block">
-                Centralised boutique management desk
+                Store Management
               </p>
             </div>
           </div>
@@ -1387,7 +1500,7 @@ export default function AdminDashboard() {
               className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#EFE8E1] bg-white hover:bg-[#FAF7F2] text-xs font-semibold text-[#1C1917] shadow-2xs transition"
             >
               <ExternalLink className="w-3.5 h-3.5 text-[#7A1C3B]" />
-              <span>View Live Store</span>
+              <span>View Store</span>
             </Link>
 
             <button
@@ -1438,7 +1551,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <ClipboardList className="w-4 h-4" />
-              <span>Orders &amp; WhatsApp</span>
+              <span>Orders</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'orders' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1455,7 +1568,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Package className="w-4 h-4" />
-              <span>Products &amp; Crafts</span>
+              <span>Products</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'products' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1483,7 +1596,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Boxes className="w-4 h-4" />
-              <span>Inventory &amp; Stock</span>
+              <span>Inventory</span>
               {products.filter((p) => (p.stockQuantity ?? 10) <= 5).length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">
                   {products.filter((p) => (p.stockQuantity ?? 10) <= 5).length} low
@@ -1499,7 +1612,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <Sparkles className="w-4 h-4 text-[#C5A059]" />
-              <span>Custom Studios</span>
+              <span>Custom Studio</span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'sheets' ? 'bg-[#FBF3E4] text-[#7A1C3B]' : 'bg-[#F3ECE2] text-[#6A5B60]'
                   }`}
@@ -1574,7 +1687,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <ImageIcon className="w-4 h-4" />
-              <span>Website Image Management</span>
+              <span>Website Images</span>
             </button>
 
             <button
@@ -1585,7 +1698,7 @@ export default function AdminDashboard() {
                 }`}
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Profit &amp; Analytics</span>
+              <span>Profit &amp; Reports</span>
             </button>
           </div>
 
@@ -1609,11 +1722,11 @@ export default function AdminDashboard() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <h1 className="font-heading font-normal text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                    Givento Workshop Desk
+                    Store Overview
                   </h1>
                 </div>
                 <p className="font-sans text-xs sm:text-sm text-[#78716C]">
-                  Live studio orders, fulfillment tracking, and inventory control · Adirampattinam
+                  Orders, sales, expenses, and stock at a glance
                 </p>
               </div>
 
@@ -1719,7 +1832,7 @@ export default function AdminDashboard() {
                 {/* Add Product Button */}
                 <button
                   type="button"
-                  onClick={() => setIsNewProductOpen(true)}
+                  onClick={() => openNewProductModal()}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-[#FAF7F2] text-[#1C1917] border border-[#EFE8E1] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5 text-[#7A1C3B]" />
@@ -1783,7 +1896,7 @@ export default function AdminDashboard() {
                   </div>
 
                   <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
-                    COGS Base
+                    Cost Price
                   </span>
                 </div>
 
@@ -1859,7 +1972,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center justify-between text-xs text-[#8C827A]">
-                  <span>Active Workshop &amp; Delivered</span>
+                  <span>All orders</span>
                   <button
                     type="button"
                     onClick={() => setActiveTab('orders')}
@@ -1900,7 +2013,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div className="mt-3 pt-3 border-t border-[#F5EFE8] flex items-center gap-1.5 text-xs text-[#8C827A]">
-                  <span>Distinct customer phone records</span>
+                  <span>Unique phone numbers</span>
                 </div>
               </div>
 
@@ -2260,7 +2373,7 @@ export default function AdminDashboard() {
               <div className="bg-white border border-[#EFE8E1] rounded-3xl p-6 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#F5EFE8] pb-3">
                   <h3 className="font-heading font-normal text-lg text-[#1C1917]">
-                    Top Selling Crafts
+                    Top Products
                   </h3>
                   <button
                     type="button"
@@ -2464,6 +2577,12 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            <AdminMlForecastPanel
+              compact
+              dataKey={`${orders.length}-${products.length}`}
+              onOpenFullForecast={() => setActiveTab('analytics')}
+            />
           </div>
         )}
 
@@ -2476,10 +2595,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display font-normal text-2xl sm:text-3xl text-[#1C1917] tracking-tight">
-                  Central Order Management ({filteredOrders.length} / {orders.length})
+                  Orders ({filteredOrders.length} / {orders.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Single source of truth for orders across Website (WhatsApp checkout), Direct WhatsApp, Instagram DMs, and Expo stalls.
+                  Manage Website, WhatsApp, Instagram, and Expo orders.
                 </p>
               </div>
 
@@ -2646,14 +2765,14 @@ export default function AdminDashboard() {
               </div>
 
               <div className="bg-[#FAF7F2] border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Pending WhatsApp</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800">Pending</span>
                 <div className="font-display text-2xl font-bold text-amber-900 mt-1 tabular-nums">
                   {orders.filter((o) => o.status === 'Pending WhatsApp Confirmation').length}
                 </div>
               </div>
 
               <div className="bg-[#FAF7F2] border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A1C3B]">On Workshop Desk</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7A1C3B]">Making</span>
                 <div className="font-display text-2xl font-bold text-[#7A1C3B] mt-1 tabular-nums">
                   {orders.filter((o) => o.status === 'Crafting' || o.status === 'Making').length}
                 </div>
@@ -3193,32 +3312,37 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Products &amp; Crafts Catalogue ({products.length})
+                  Products ({products.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage items, catalogue categories, pricing, bouquet availability, and inventory stock.
+                  Add, edit, and manage products, prices, colours, and stock.
                 </p>
               </div>
 
               <button
-                onClick={() => setIsNewProductOpen(true)}
+                onClick={() =>
+                  openNewProductModal(
+                    productCategoryFilter !== 'all' ? productCategoryFilter : undefined,
+                    productSubcatFilter !== 'all' ? productSubcatFilter : undefined
+                  )
+                }
                 className="px-3.5 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Craft</span>
+                <span>Add Product</span>
               </button>
             </div>
 
             {/* Filter and Search Bar */}
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-6 relative">
+                <div className="sm:col-span-5 relative">
                   <Search className="w-4 h-4 text-[#a8a29e] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Search crafts by title, slug, or keywords..."
+                    placeholder="Search products..."
                     className="w-full pl-9 pr-3.5 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs sm:text-sm font-sans focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   />
                 </div>
@@ -3226,7 +3350,10 @@ export default function AdminDashboard() {
                 <div className="sm:col-span-3">
                   <select
                     value={productCategoryFilter}
-                    onChange={(e) => setProductCategoryFilter(e.target.value)}
+                    onChange={(e) => {
+                      setProductCategoryFilter(e.target.value);
+                      setProductSubcatFilter('all');
+                    }}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   >
                     <option value="all">All Categories ({realms.length})</option>
@@ -3238,7 +3365,24 @@ export default function AdminDashboard() {
                   </select>
                 </div>
 
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-2">
+                  <select
+                    value={productSubcatFilter}
+                    onChange={(e) => setProductSubcatFilter(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-medium focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                  >
+                    <option value="all">All Subcategories</option>
+                    {subcategories
+                      .filter((s) => productCategoryFilter === 'all' || s.categoryId === productCategoryFilter)
+                      .map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
                   <select
                     value={productStockFilter}
                     onChange={(e) => setProductStockFilter(e.target.value as 'all' | 'in_stock' | 'low_stock' | 'out_of_stock')}
@@ -3275,6 +3419,8 @@ export default function AdminDashboard() {
                 const isLow = stock <= 5 && stock > 0;
                 const isOut = stock <= 0;
                 const catObj = realms.find((r) => r.id === p.categoryId || r.id === p.realmId);
+                const subObj = subcategories.find((s) => s.id === p.subcategoryId);
+                const effectiveColors = getEffectiveProductColors(p, realms);
 
                 return (
                   <div
@@ -3283,9 +3429,10 @@ export default function AdminDashboard() {
                   >
                     <div>
                       {/* Category and Stock Pill */}
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[11px] font-semibold text-[#7a1c3b] px-2 py-0.5 rounded bg-[#fbf3e4]/60 border border-[#c5a059]/30">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[11px] font-semibold text-[#7a1c3b] px-2 py-0.5 rounded bg-[#fbf3e4]/60 border border-[#c5a059]/30 truncate">
                           {catObj?.icon || '🎀'} {catObj?.name || p.categoryName || p.realmName || 'Craft'}
+                          {subObj ? ` › ${subObj.name}` : p.subcategoryName ? ` › ${p.subcategoryName}` : ''}
                         </span>
 
                         <button
@@ -3356,6 +3503,36 @@ export default function AdminDashboard() {
                           </span>
                         )}
                       </div>
+
+                      {effectiveColors.length > 0 && (
+                        <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold text-[#6A5B60] shrink-0">Colours</span>
+                          <ColorSwatchRow colors={effectiveColors} size="sm" maxVisible={8} />
+                        </div>
+                      )}
+
+                      {(() => {
+                        const effVars = getEffectiveNonColourVariants(p, realms);
+                        const effFields = getEffectivePersonalisationFields(p, realms);
+                        if (effVars.length === 0 && effFields.length === 0) return null;
+                        return (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {effVars.map((v) => (
+                              <span
+                                key={v.name}
+                                className="px-2 py-0.5 rounded bg-[#fbf3e4]/70 border border-[#c5a059]/30 text-[10px] font-semibold text-[#7a1c3b]"
+                              >
+                                {v.name}: {v.options.join(', ')}
+                              </span>
+                            ))}
+                            {effFields.length > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[10px] font-semibold text-[#6A5B60]">
+                                +{effFields.length} custom {effFields.length === 1 ? 'box' : 'boxes'}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
 
                       {/* Bouquet Studio Configuration */}
                       <div className="mt-3 p-2.5 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2 text-xs">
@@ -3462,10 +3639,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Product Categories &amp; Subcategories ({realms.length})
+                  Categories &amp; Subcategories ({realms.length})
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage the 14 master categories from Section 8, adjust active status, icons, and sub-collections.
+                  Manage main categories, subcategories, and default colours.
                 </p>
               </div>
 
@@ -3475,14 +3652,15 @@ export default function AdminDashboard() {
                 className="px-3.5 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add New Category</span>
+                <span>Add Category</span>
               </button>
             </div>
 
-            {/* Master Categories Grid */}
+            {/* Master Categories Grid (Category -> Subcategories -> Products Hierarchy) */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {realms.map((cat) => {
-                const count = products.filter((p) => p.categoryId === cat.id || p.realmId === cat.id).length;
+                const catProducts = products.filter((p) => p.categoryId === cat.id || p.realmId === cat.id);
+                const catSubcats = subcategories.filter((s) => s.categoryId === cat.id);
                 return (
                   <div
                     key={cat.id}
@@ -3510,32 +3688,118 @@ export default function AdminDashboard() {
                         </button>
                       </div>
 
-                      <p className="font-sans text-xs text-[#78716c] line-clamp-2 mb-2">
-                        {cat.description || 'Catalogue collection for Givento.in gifts.'}
-                      </p>
+                      {cat.description && (
+                        <p className="font-sans text-xs text-[#78716c] line-clamp-2 mb-2">
+                          {cat.description}
+                        </p>
+                      )}
+
+                      {/* Category-Wise Default Round Colors */}
+                      {cat.defaultColors && cat.defaultColors.length > 0 && (
+                        <div className="mb-2 flex items-center justify-between gap-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg px-2.5 py-1.5">
+                          <span className="text-[10px] font-semibold text-[#6A5B60]">Colours</span>
+                          <ColorSwatchRow colors={cat.defaultColors} size="xs" maxVisible={8} />
+                        </div>
+                      )}
+
+                      {/* Category-Wise Default Options */}
+                      {((cat.defaultVariants && cat.defaultVariants.length > 0) ||
+                        (cat.defaultPersonalisationFields && cat.defaultPersonalisationFields.length > 0)) && (
+                        <div className="mb-2.5 flex flex-wrap gap-1">
+                          {(cat.defaultVariants || []).map((v) => (
+                            <span
+                              key={v.name}
+                              className="px-2 py-0.5 rounded bg-[#fbf3e4]/70 border border-[#c5a059]/30 text-[10px] font-semibold text-[#7a1c3b]"
+                            >
+                              {v.name}: {v.options.join(', ')}
+                            </span>
+                          ))}
+                          {(cat.defaultPersonalisationFields || []).length > 0 && (
+                            <span className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[10px] font-semibold text-[#6A5B60]">
+                              +{cat.defaultPersonalisationFields?.length} custom boxes
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Nested Subcategories & Product Counts */}
+                      <div className="mb-2.5 p-2.5 rounded-lg bg-[#faf7f2] border border-[#EFE8E1] space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#6A5B60]">
+                          <span>Subcategories ({catSubcats.length})</span>
+                          <button
+                            type="button"
+                            onClick={() => openNewSubcatModal(cat.id)}
+                            className="text-[#7a1c3b] hover:underline cursor-pointer normal-case font-semibold"
+                          >
+                            + Subcategory
+                          </button>
+                        </div>
+
+                        {catSubcats.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {catSubcats.map((sub) => {
+                              const subCount = catProducts.filter((p) => p.subcategoryId === sub.id).length;
+                              return (
+                                <button
+                                  key={sub.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setProductCategoryFilter(cat.id);
+                                    setProductSubcatFilter(sub.id);
+                                    setActiveTab('products');
+                                  }}
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                                    sub.isActive
+                                      ? 'bg-white border-[#EFE8E1] text-[#1c1917] hover:border-[#7a1c3b] hover:text-[#7a1c3b]'
+                                      : 'bg-rose-50 border-rose-200 text-rose-700'
+                                  }`}
+                                  title={`View ${subCount} products in ${sub.name}`}
+                                >
+                                  {sub.name} ({subCount})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-[#a8a29e]">
+                            No subcategories yet.
+                          </p>
+                        )}
+                      </div>
 
                       <div className="flex items-center justify-between text-xs text-[#78716c] pt-2 border-t border-[#f5f5f4]">
-                        <span>Assigned items: <strong className="font-mono text-[#1c1917]">{count}</strong></span>
+                        <span>Assigned items: <strong className="font-mono text-[#1c1917]">{catProducts.length}</strong></span>
                         <span className="text-[11px] text-[#a8a29e]">Order: #{cat.sortOrder ?? 1}</span>
                       </div>
                     </div>
 
-                    <div className="mt-3 pt-2 border-t border-[#f5f5f4] flex items-center justify-end gap-2">
+                    <div className="mt-3 pt-2 border-t border-[#f5f5f4] flex items-center justify-between gap-2">
                       <button
-                        onClick={() => handleOpenEditCategory(cat)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#faf7f2] hover:bg-white border border-[#EFE8E1] text-xs font-medium text-[#1c1917] transition"
+                        type="button"
+                        onClick={() => openNewProductModal(cat.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#fbf3e4] hover:bg-[#f6ebd3] border border-[#c5a059]/40 text-xs font-semibold text-[#7a1c3b] transition cursor-pointer"
                       >
-                        <Edit2 className="w-3.5 h-3.5 text-[#7a1c3b]" />
-                        <span>Edit</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Product</span>
                       </button>
 
-                      <button
-                        onClick={() => handleDeleteCategory(cat.id)}
-                        className="p-1 text-rose-600 hover:bg-rose-50 rounded transition"
-                        title="Delete category"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEditCategory(cat)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#faf7f2] hover:bg-white border border-[#EFE8E1] text-xs font-medium text-[#1c1917] transition"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 text-[#7a1c3b]" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteCategory(cat.id)}
+                          className="p-1 text-rose-600 hover:bg-rose-50 rounded transition"
+                          title="Delete category"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -3547,15 +3811,15 @@ export default function AdminDashboard() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-display text-xl text-[#1c1917]">
-                    Subcategories &amp; Filter Collections ({subcategories.length})
+                    Subcategories ({subcategories.length})
                   </h3>
                   <p className="font-sans text-xs text-[#78716c]">
-                    Organise crafts into sub-collections shown as pill filters in shop navigation.
+                    Subcategories under each main category.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsNewSubcatOpen(true)}
+                  onClick={() => openNewSubcatModal()}
                   className="px-3 py-1.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 self-start sm:self-auto shadow-xs transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -3570,6 +3834,7 @@ export default function AdminDashboard() {
                       <tr>
                         <th className="p-3">Parent Category</th>
                         <th className="p-3">Subcategory Name</th>
+                        <th className="p-3">Products</th>
                         <th className="p-3">Slug</th>
                         <th className="p-3">Status</th>
                         <th className="p-3 text-right">Actions</th>
@@ -3578,12 +3843,26 @@ export default function AdminDashboard() {
                     <tbody className="divide-y divide-[#f5f5f4]">
                       {subcategories.map((sub) => {
                         const parent = realms.find((r) => r.id === sub.categoryId);
+                        const subCount = products.filter((p) => p.subcategoryId === sub.id).length;
                         return (
                           <tr key={sub.id} className="hover:bg-[#faf7f2]/50">
                             <td className="p-3 font-medium text-[#1c1917]">
                               {parent ? `${parent.icon || '🎀'} ${parent.name}` : sub.categoryId}
                             </td>
                             <td className="p-3 font-semibold text-[#7a1c3b]">{sub.name}</td>
+                            <td className="p-3">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProductCategoryFilter(sub.categoryId);
+                                  setProductSubcatFilter(sub.id);
+                                  setActiveTab('products');
+                                }}
+                                className="px-2 py-0.5 rounded bg-[#faf7f2] border border-[#EFE8E1] text-[11px] font-mono font-bold text-[#1c1917] hover:border-[#7a1c3b] cursor-pointer"
+                              >
+                                {subCount} items →
+                              </button>
+                            </td>
                             <td className="p-3 font-mono text-[11px] text-[#78716c]">{sub.slug}</td>
                             <td className="p-3">
                               <button
@@ -3597,7 +3876,22 @@ export default function AdminDashboard() {
                                 {sub.isActive ? 'Active' : 'Hidden'}
                               </button>
                             </td>
-                            <td className="p-3 text-right">
+                            <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => openNewProductModal(sub.categoryId, sub.id)}
+                                className="px-2 py-1 rounded bg-[#fbf3e4] border border-[#c5a059]/40 text-[11px] font-semibold text-[#7a1c3b] hover:bg-[#f6ebd3] cursor-pointer"
+                              >
+                                + Product
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditSubcategory(sub)}
+                                className="p-1 text-[#7a1c3b] hover:bg-[#faf7f2] rounded transition"
+                                title="Edit Subcategory"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteSubcategory(sub.id)}
@@ -3626,10 +3920,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Inventory Desk &amp; Stock Audit Trail
+                  Inventory &amp; Stock
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Monitor stock for crafts, wrapping sheets, and decorations. Log stock in/out, damage, and recounts.
+                  Track stock levels and stock changes.
                 </p>
               </div>
             </div>
@@ -3637,35 +3931,35 @@ export default function AdminDashboard() {
             {/* Inventory Metric Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Total Tracked SKUs</span>
+                <span className="font-sans text-xs text-[#78716c]">Total Items</span>
                 <div className="font-display text-2xl text-[#1c1917] mt-1 tabular-nums">
                   {allInventoryItems.length}
                 </div>
-                <span className="text-[10px] text-[#a8a29e]">Products + Sheets + Decorations</span>
+                <span className="text-[10px] text-[#a8a29e]">Products, Sheets &amp; Decor</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Low Stock Warnings (≤ 5)</span>
+                <span className="font-sans text-xs text-[#78716c]">Low Stock (≤ 5)</span>
                 <div className="font-display text-2xl text-amber-700 mt-1 tabular-nums">
                   {allInventoryItems.filter((i) => i.stock <= 5 && i.stock > 0).length}
                 </div>
-                <span className="text-[10px] text-amber-800 font-semibold">Requires replenishment</span>
+                <span className="text-[10px] text-amber-800 font-semibold">Needs restock</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Out of Stock (0 units)</span>
+                <span className="font-sans text-xs text-[#78716c]">Out of Stock</span>
                 <div className="font-display text-2xl text-rose-700 mt-1 tabular-nums">
                   {allInventoryItems.filter((i) => i.stock <= 0).length}
                 </div>
-                <span className="text-[10px] text-rose-800 font-semibold">Unavailable on store</span>
+                <span className="text-[10px] text-rose-800 font-semibold">0 left in store</span>
               </div>
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 shadow-xs">
-                <span className="font-sans text-xs text-[#78716c]">Audit Log Records</span>
+                <span className="font-sans text-xs text-[#78716c]">Stock History</span>
                 <div className="font-display text-2xl text-[#7a1c3b] mt-1 tabular-nums">
                   {inventoryTx.length}
                 </div>
-                <span className="text-[10px] text-[#78716c]">All-time stock changes</span>
+                <span className="text-[10px] text-[#78716c]">Total updates</span>
               </div>
             </div>
 
@@ -3673,7 +3967,7 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <h3 className="font-display text-lg text-[#1c1917]">
-                  Stock Quantities &amp; Adjustment Actions
+                  Stock List
                 </h3>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -3715,11 +4009,11 @@ export default function AdminDashboard() {
                 <table className="w-full text-left text-xs font-sans">
                   <thead className="bg-[#faf7f2] border-b border-[#EFE8E1] text-[#1c1917] font-semibold">
                     <tr>
-                      <th className="p-3">SKU Name</th>
-                      <th className="p-3">Type / Category</th>
+                      <th className="p-3">Item Name</th>
+                      <th className="p-3">Category</th>
                       <th className="p-3">Current Stock</th>
                       <th className="p-3">Status</th>
-                      <th className="p-3 text-right">Adjustment Action</th>
+                      <th className="p-3 text-right">Update</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5f5f4]">
@@ -3781,23 +4075,23 @@ export default function AdminDashboard() {
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4 text-[#7a1c3b]" />
                 <h3 className="font-display text-lg text-[#1c1917]">
-                  Stock Audit Trail Log ({inventoryTx.length})
+                  Stock History ({inventoryTx.length})
                 </h3>
               </div>
               <p className="font-sans text-xs text-[#78716c]">
-                Permanent historical record of manual restocks, order decrements, damage write-offs, and counts.
+                Record of stock added, sold, damaged, and updated.
               </p>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs font-sans">
                   <thead className="bg-[#faf7f2] border-b border-[#EFE8E1] text-[#1c1917] font-semibold">
                     <tr>
-                      <th className="p-3">Timestamp</th>
+                      <th className="p-3">Date &amp; Time</th>
                       <th className="p-3">Item Name</th>
                       <th className="p-3">Type</th>
-                      <th className="p-3">Quantity Delta</th>
-                      <th className="p-3">Audit Reason</th>
-                      <th className="p-3">Reference / Batch</th>
+                      <th className="p-3">Change</th>
+                      <th className="p-3">Reason</th>
+                      <th className="p-3">Note / Reference</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5f5f4]">
@@ -3857,7 +4151,7 @@ export default function AdminDashboard() {
                   </span>
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Customers who signed in or registered with their email (phone number optional).
+                  Customers who signed in on Givento.in.
                 </p>
               </div>
 
@@ -4030,13 +4324,13 @@ export default function AdminDashboard() {
               <div>
                 <h2 className="font-display font-normal text-2xl text-[#1C1917] tracking-tight flex items-center gap-2">
                   <Tag className="w-5 h-5 text-[#7A1C3B]" />
-                  <span>Coupons &amp; Promotional Codes</span>
+                  <span>Coupons</span>
                   <span className="px-2 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-xs font-bold">
                     {coupons.length}
                   </span>
                 </h2>
                 <p className="font-sans text-xs text-[#78716C] mt-0.5">
-                  Create discount codes for festive campaigns, WhatsApp broadcasts, and return gifts.
+                  Create and manage discount codes.
                 </p>
               </div>
 
@@ -4053,8 +4347,8 @@ export default function AdminDashboard() {
             {coupons.length === 0 ? (
               <div className="bg-white border border-dashed border-[#EFE8E1] rounded-2xl p-10 text-center space-y-3">
                 <Tag className="w-10 h-10 text-[#C5A059] mx-auto opacity-50" />
-                <h3 className="font-heading text-lg text-[#1C1917]">No active coupons found</h3>
-                <p className="text-xs text-[#78716C]">Create your first discount promo code to reward loyal customers.</p>
+                <h3 className="font-heading text-lg text-[#1C1917]">No coupons yet</h3>
+                <p className="text-xs text-[#78716C]">Add a discount code to share with customers.</p>
                 <button
                   type="button"
                   onClick={() => setIsNewCouponOpen(true)}
@@ -4233,10 +4527,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917]">
-                  Custom Studios &amp; Options Engine
+                  Custom Studio Options
                 </h2>
                 <p className="font-sans text-xs text-[#78716c]">
-                  Manage bouquet wrapping sheets, bouquet sizes, decorations, and options for Resin, Frames &amp; Hampers.
+                  Manage wrapping sheets, bouquet sizes, decorations, and custom add-ons.
                 </p>
               </div>
 
@@ -4361,7 +4655,7 @@ export default function AdminDashboard() {
             {(custStudioFilter === 'all' || custStudioFilter === 'bouquet') && (
               <div className="space-y-3">
                 <h3 className="font-display text-lg text-[#1c1917] flex items-center gap-2">
-                  <span>Bouquet Sizes &amp; Piece Ceilings</span>
+                  <span>Bouquet Sizes</span>
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {bouquetSizes.map((sz) => (
@@ -4458,10 +4752,10 @@ export default function AdminDashboard() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-lg text-[#1c1917]">
-                    Customization Options (Resin, Frames &amp; Hampers)
+                    Resin, Frame &amp; Hamper Options
                   </h3>
                   <span className="text-xs text-[#78716c]">
-                    {custOptions.filter((o) => custStudioFilter === 'all' || o.typeId === custStudioFilter).length} options configured
+                    {custOptions.filter((o) => custStudioFilter === 'all' || o.typeId === custStudioFilter).length} options
                   </span>
                 </div>
 
@@ -4473,7 +4767,7 @@ export default function AdminDashboard() {
                           <th className="py-2.5 px-3">Studio</th>
                           <th className="py-2.5 px-3">Group</th>
                           <th className="py-2.5 px-3">Option Name</th>
-                          <th className="py-2.5 px-3">Price Modifier</th>
+                          <th className="py-2.5 px-3">Extra Price</th>
                           <th className="py-2.5 px-3">Stock</th>
                           <th className="py-2.5 px-3">Status</th>
                           <th className="py-2.5 px-3 text-right">Action</th>
@@ -4555,10 +4849,10 @@ export default function AdminDashboard() {
           <div className="space-y-6">
             <div>
               <h2 className="font-display text-2xl text-[#1c1917]">
-                Bouquet Studio Rules &amp; Limits
+                Store Settings
               </h2>
               <p className="font-sans text-xs text-[#78716c]">
-                Configure builder limits, piece ceilings, and operational settings.
+                Manage bouquet limits, banner text, delivery fees, and custom prices.
               </p>
             </div>
 
@@ -4571,13 +4865,13 @@ export default function AdminDashboard() {
                   className="rounded text-[#7a1c3b]"
                 />
                 <span className="font-medium text-sm text-[#1c1917]">
-                  Enable Build Your Own Bouquet Studio
+                  Enable Custom Bouquet Builder
                 </span>
               </label>
 
               <div>
                 <label className="block text-xs font-semibold text-[#1c1917] mb-1">
-                  Default Maximum Pieces Limit:
+                  Max Bouquet Pieces:
                 </label>
                 <input
                   key={`maxPieces-${settings?.builderSettings?.maxPieces ?? 12}`}
@@ -4685,6 +4979,165 @@ export default function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            <AdminExposManager
+              expos={settings?.expos}
+              onSaveExpos={async (nextExpos) => {
+                if (!settings) return;
+                await runAdminMutation(() =>
+                  db.updateSettings({
+                    ...settings,
+                    expos: nextExpos,
+                  })
+                );
+              }}
+            />
+
+            <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4 max-w-lg">
+              <h3 className="font-display text-lg text-[#1c1917]">
+                Custom Studio Prices &amp; Links
+              </h3>
+              <p className="text-xs text-[#78716c]">
+                Leave 0 if price is confirmed on WhatsApp.
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Bouquet Wish Card Price (₹):
+                  </label>
+                  <input
+                    key={`wish-${settings?.customStudioConfig?.bouquetWishCardPrice ?? 0}`}
+                    type="number"
+                    min={0}
+                    defaultValue={settings?.customStudioConfig?.bouquetWishCardPrice ?? 0}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            bouquetWishCardPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Resin Paragraph Text (₹50–₹60):
+                  </label>
+                  <input
+                    key={`rpara-${settings?.customStudioConfig?.resinParagraphTextPrice ?? 50}`}
+                    type="number"
+                    min={50}
+                    max={60}
+                    defaultValue={settings?.customStudioConfig?.resinParagraphTextPrice ?? 50}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Number(e.target.value) || 50;
+                      const val = Math.min(60, Math.max(50, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            resinParagraphTextPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Resin Frame Stones (₹120–₹200, 0 = confirm):
+                  </label>
+                  <input
+                    key={`rstones-${settings?.customStudioConfig?.resinFrameStonesPrice ?? 0}`}
+                    type="number"
+                    min={0}
+                    max={200}
+                    defaultValue={settings?.customStudioConfig?.resinFrameStonesPrice ?? 0}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Math.max(0, Number(e.target.value) || 0);
+                      const val = raw === 0 ? 0 : Math.min(200, Math.max(120, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            resinFrameStonesPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                    Hamper Wish Paragraph (₹25–₹30):
+                  </label>
+                  <input
+                    key={`hpara-${settings?.customStudioConfig?.hamperWishParagraphPrice ?? 25}`}
+                    type="number"
+                    min={25}
+                    max={30}
+                    defaultValue={settings?.customStudioConfig?.hamperWishParagraphPrice ?? 25}
+                    onBlur={async (e) => {
+                      if (!settings) return;
+                      const raw = Number(e.target.value) || 25;
+                      const val = Math.min(30, Math.max(25, raw));
+                      await runAdminMutation(() =>
+                        db.updateSettings({
+                          ...settings,
+                          customStudioConfig: {
+                            ...settings.customStudioConfig,
+                            hamperWishParagraphPrice: val,
+                          },
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#1c1917] mb-1">
+                  Jewellery Category Link (for Jewellery Bouquet):
+                </label>
+                <input
+                  key={`jurl-${settings?.customStudioConfig?.jewelleryCategoryUrl ?? '/category/starlight-chains'}`}
+                  type="text"
+                  defaultValue={settings?.customStudioConfig?.jewelleryCategoryUrl ?? '/category/starlight-chains'}
+                  onBlur={async (e) => {
+                    if (!settings) return;
+                    const val = e.target.value.trim() || '/category/starlight-chains';
+                    await runAdminMutation(() =>
+                      db.updateSettings({
+                        ...settings,
+                        customStudioConfig: {
+                          ...settings.customStudioConfig,
+                          jewelleryCategoryUrl: val,
+                        },
+                      })
+                    );
+                  }}
+                  className="w-full px-3 py-1.5 border border-[#EFE8E1] rounded-lg text-sm bg-white"
+                />
+              </div>
+            </div>
           </div>
         )}
 
@@ -4698,6 +5151,7 @@ export default function AdminDashboard() {
             categories={realms}
             onSaveSiteImages={async (nextImages) => {
               const updated: SiteSettings = {
+                ...settings,
                 festivalBanner: settings?.festivalBanner ?? { enabled: true, text: '' },
                 deliveryFeeRules: settings?.deliveryFeeRules ?? {
                   freeDeliveryThreshold: 899,
@@ -4734,10 +5188,10 @@ export default function AdminDashboard() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-[#EFE8E1] rounded-2xl p-5 shadow-xs">
               <div>
                 <h2 className="font-display text-2xl text-[#1c1917] tracking-tight">
-                  Sales, COGS &amp; Artisan Profit Analytics
+                  Profit &amp; Reports
                 </h2>
                 <p className="font-sans text-xs text-[#78716c] mt-0.5">
-                  Studio financial accounting, raw materials COGS, omnichannel sales breakdown, and Excel / CSV exports.
+                  View sales, costs, net profit, and download Excel, PDF, or CSV files.
                 </p>
               </div>
 
@@ -4798,7 +5252,7 @@ export default function AdminDashboard() {
                   className="px-3.5 py-1.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-xs cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Log Studio Expense</span>
+                  <span>Add Expense</span>
                 </button>
               </div>
             </div>
@@ -4875,12 +5329,12 @@ export default function AdminDashboard() {
 
               {/* 2. COGS */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 shadow-xs">
-                <span className="text-[11px] font-medium text-[#78716c] block">COGS (Materials)</span>
+                <span className="text-[11px] font-medium text-[#78716c] block">Material Cost</span>
                 <div className="font-display text-2xl text-amber-800 mt-0.5 tabular-nums">
                   ₹{profitSummary?.cogs ?? 0}
                 </div>
                 <span className="text-[10px] text-[#78716c] mt-1 block">
-                  Paper, flowers, resin, boxes
+                  Materials &amp; supplies
                 </span>
               </div>
 
@@ -4891,29 +5345,29 @@ export default function AdminDashboard() {
                   ₹{profitSummary?.grossProfit ?? 0}
                 </div>
                 <span className="text-[10px] font-semibold text-emerald-700 mt-1 block">
-                  {profitSummary?.grossMarginPercentage ?? 0}% gross margin
+                  {profitSummary?.grossMarginPercentage ?? 0}% margin
                 </span>
               </div>
 
               {/* 4. Operating Expenses */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 shadow-xs">
-                <span className="text-[11px] font-medium text-[#78716c] block">Studio Overheads</span>
+                <span className="text-[11px] font-medium text-[#78716c] block">Total Expenses</span>
                 <div className="font-display text-2xl text-rose-700 mt-0.5 tabular-nums">
                   ₹{profitSummary?.operatingExpenses ?? 0}
                 </div>
                 <span className="text-[10px] text-[#78716c] mt-1 block">
-                  Tools, ads, expo stall fees
+                  Ads, tools &amp; stall fees
                 </span>
               </div>
 
               {/* 5. Net Artisan Profit */}
               <div className="bg-white border-2 border-emerald-600/30 rounded-xl p-3.5 shadow-xs bg-emerald-50/20">
-                <span className="text-[11px] font-bold text-emerald-900 block">Net Artisan Profit</span>
+                <span className="text-[11px] font-bold text-emerald-900 block">Net Profit</span>
                 <div className="font-display text-2xl text-emerald-700 mt-0.5 tabular-nums font-bold">
                   ₹{profitSummary?.netProfit ?? 0}
                 </div>
                 <span className="text-[10px] font-bold text-emerald-800 mt-1 block">
-                  {profitSummary?.profitMarginPercentage ?? 0}% net profit margin
+                  {profitSummary?.profitMarginPercentage ?? 0}% net margin
                 </span>
               </div>
 
@@ -4929,13 +5383,14 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            <AdminMlForecastPanel dataKey={`${orders.length}-${products.length}`} />
+
             {/* Top Performers & Omnichannel Performance Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {/* Top Products & Crafts */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#f0ece9] pb-3">
-                  <h3 className="font-display text-lg text-[#1c1917]">Top-Selling Crafts &amp; Add-ons</h3>
-                  <span className="text-xs text-[#78716c]">By units and revenue</span>
+                  <h3 className="font-display text-lg text-[#1c1917]">Best Selling Products</h3>
                 </div>
 
                 <div className="space-y-2.5">
@@ -4999,8 +5454,7 @@ export default function AdminDashboard() {
               {/* Omnichannel Performance */}
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
                 <div className="flex items-center justify-between border-b border-[#f0ece9] pb-3">
-                  <h3 className="font-display text-lg text-[#1c1917]">Omnichannel Sales Performance</h3>
-                  <span className="text-xs text-[#78716c]">Website, WhatsApp, Instagram, Expo</span>
+                  <h3 className="font-display text-lg text-[#1c1917]">Sales by Channel</h3>
                 </div>
 
                 <div className="space-y-4 pt-1">
@@ -5070,13 +5524,13 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#f0ece9] pb-3">
                 <div>
-                  <h3 className="font-display text-lg text-[#1c1917]">Per-Order Profitability Ledger</h3>
+                  <h3 className="font-display text-lg text-[#1c1917]">Order Profit List</h3>
                   <p className="text-xs text-[#78716c]">
-                    Unit economics per order: Sale price minus shipping cost, packing cost, materials COGS, and commission.
+                    Sale price minus shipping, packing, and material costs per order.
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-[#7a1c3b] bg-[#fbf3e4] px-2.5 py-1 rounded-full">
-                  {(profitSummary?.perOrderProfits || []).length} orders analyzed
+                  {(profitSummary?.perOrderProfits || []).length} orders
                 </span>
               </div>
 
@@ -5153,9 +5607,9 @@ export default function AdminDashboard() {
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-5 shadow-xs space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#f0ece9] pb-3">
                 <div>
-                  <h3 className="font-display text-lg text-[#1c1917]">Studio Operational Expenses Ledger</h3>
+                  <h3 className="font-display text-lg text-[#1c1917]">Expenses List</h3>
                   <p className="text-xs text-[#78716c]">
-                    Track purchases for raw materials, packaging, tools, marketing, and expo stall costs.
+                    Track materials, packaging, marketing, and other expenses.
                   </p>
                 </div>
 
@@ -5309,12 +5763,12 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-4">
-              Add New Handcrafted Product
+              Add Product
             </h3>
 
             <form onSubmit={handleCreateProduct} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Craft Title / Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Product Name:</label>
                 <input
                   type="text"
                   required
@@ -5327,12 +5781,17 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Catalogue Category:</label>
+                  <label className="block font-semibold text-[#1c1917]">Category:</label>
                   <select
                     value={newProductRealm}
                     onChange={(e) => {
-                      setNewProductRealm(e.target.value);
+                      const nextCatId = e.target.value;
+                      const nextCat = realms.find((r) => r.id === nextCatId);
+                      setNewProductRealm(nextCatId);
                       setNewProductSubcat('');
+                      setNewProductColors(nextCat?.defaultColors || []);
+                      setNewProductVariants(nextCat?.defaultVariants || []);
+                      setNewProductCustomFields(nextCat?.defaultPersonalisationFields || []);
                     }}
                     className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                   >
@@ -5414,7 +5873,7 @@ export default function AdminDashboard() {
               <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block font-semibold text-[#1c1917]">
-                    Custom Notes (Customer Input):
+                    Customer Note Option:
                   </label>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${newProductCustomNotesEnabled
@@ -5448,7 +5907,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-[#78716C]">
-                  When enabled, customers can add custom notes on this product&apos;s page.
+                  Allow customers to type custom text on this item.
                 </p>
               </div>
 
@@ -5463,6 +5922,31 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <AdminColorPicker
+                label="Product Colour Options (Round Swatches)"
+                value={newProductColors}
+                onChange={setNewProductColors}
+                inheritSource={realms.find((r) => r.id === newProductRealm)?.defaultColors}
+                onResetToInherit={() =>
+                  setNewProductColors(realms.find((r) => r.id === newProductRealm)?.defaultColors || [])
+                }
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Custom Options & Text Boxes (Size, Shape, Name, etc.)"
+                variants={newProductVariants}
+                onVariantsChange={setNewProductVariants}
+                customFields={newProductCustomFields}
+                onCustomFieldsChange={setNewProductCustomFields}
+                categoryDefaultVariants={realms.find((r) => r.id === newProductRealm)?.defaultVariants}
+                categoryDefaultFields={realms.find((r) => r.id === newProductRealm)?.defaultPersonalisationFields}
+                onCopyFromCategory={() => {
+                  const cat = realms.find((r) => r.id === newProductRealm);
+                  setNewProductVariants(cat?.defaultVariants || []);
+                  setNewProductCustomFields(cat?.defaultPersonalisationFields || []);
+                }}
+              />
+
               {/* Direct Image Upload Box */}
               <ImageUploader
                 value={newProductImage}
@@ -5474,7 +5958,7 @@ export default function AdminDashboard() {
                 type="submit"
                 className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-sm rounded-lg shadow-xs transition mt-4"
               >
-                Add to Storefront Catalogue ✨
+                Save Product
               </button>
             </form>
           </div>
@@ -5495,15 +5979,15 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-1">
-              Edit Handcrafted Product
+              Edit Product
             </h3>
             <p className="font-sans text-xs text-[#78716c] mb-4">
-              SKU: <strong className="font-mono text-[#7a1c3b]">{editingProduct.id}</strong> · {editingProduct.slug}
+              ID: <strong className="font-mono text-[#7a1c3b]">{editingProduct.id}</strong>
             </p>
 
             <form onSubmit={handleSaveEditProduct} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Craft Title / Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Product Name:</label>
                 <input
                   type="text"
                   required
@@ -5515,7 +5999,7 @@ export default function AdminDashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Catalogue Category:</label>
+                  <label className="block font-semibold text-[#1c1917]">Category:</label>
                   <select
                     value={editProductCategory}
                     onChange={(e) => {
@@ -5600,7 +6084,7 @@ export default function AdminDashboard() {
               <div className="p-3 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block font-semibold text-[#1c1917]">
-                    Custom Notes (Customer Input):
+                    Customer Note Option:
                   </label>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${editProductCustomNotesEnabled
@@ -5634,7 +6118,7 @@ export default function AdminDashboard() {
                   </button>
                 </div>
                 <p className="text-[11px] text-[#78716C]">
-                  When enabled, customers can add custom notes on this product&apos;s page.
+                  Allow customers to type custom text on this item.
                 </p>
               </div>
 
@@ -5648,6 +6132,31 @@ export default function AdminDashboard() {
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
+
+              <AdminColorPicker
+                label="Product Colour Options (Round Swatches)"
+                value={editProductColors}
+                onChange={setEditProductColors}
+                inheritSource={realms.find((r) => r.id === editProductCategory)?.defaultColors}
+                onResetToInherit={() =>
+                  setEditProductColors(realms.find((r) => r.id === editProductCategory)?.defaultColors || [])
+                }
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Custom Options & Text Boxes (Size, Shape, Name, etc.)"
+                variants={editProductVariants}
+                onVariantsChange={setEditProductVariants}
+                customFields={editProductCustomFields}
+                onCustomFieldsChange={setEditProductCustomFields}
+                categoryDefaultVariants={realms.find((r) => r.id === editProductCategory)?.defaultVariants}
+                categoryDefaultFields={realms.find((r) => r.id === editProductCategory)?.defaultPersonalisationFields}
+                onCopyFromCategory={() => {
+                  const cat = realms.find((r) => r.id === editProductCategory);
+                  setEditProductVariants(cat?.defaultVariants || []);
+                  setEditProductCustomFields(cat?.defaultPersonalisationFields || []);
+                }}
+              />
 
               {/* Direct Image Upload / Replace Box */}
               <ImageUploader
@@ -5681,7 +6190,7 @@ export default function AdminDashboard() {
       {/* ==================================================== */}
       {isNewCategoryOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-xl my-4">
             <button
               onClick={() => setIsNewCategoryOpen(false)}
               className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
@@ -5690,7 +6199,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Add Master Category
+              Add Category
             </h3>
 
             <form onSubmit={handleCreateCategory} className="space-y-4 text-xs font-sans">
@@ -5746,6 +6255,20 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              <AdminColorPicker
+                label="Category Default Round Colours"
+                value={newCategoryColors}
+                onChange={setNewCategoryColors}
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Category Default Options (Applies to Products in Category)"
+                variants={newCategoryVariants}
+                onVariantsChange={setNewCategoryVariants}
+                customFields={newCategoryCustomFields}
+                onCustomFieldsChange={setNewCategoryCustomFields}
+              />
+
               <button
                 type="submit"
                 className="w-full py-2.5 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition mt-2"
@@ -5762,7 +6285,7 @@ export default function AdminDashboard() {
       {/* ==================================================== */}
       {editingCategory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
-          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-xl my-4">
             <button
               onClick={() => setEditingCategory(null)}
               className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
@@ -5771,7 +6294,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Edit Master Category
+              Edit Category
             </h3>
 
             <form onSubmit={handleSaveEditCategory} className="space-y-4 text-xs font-sans">
@@ -5843,6 +6366,20 @@ export default function AdminDashboard() {
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
+
+              <AdminColorPicker
+                label="Category Default Round Colours"
+                value={editCategoryColors}
+                onChange={setEditCategoryColors}
+              />
+
+              <AdminCustomOptionsBuilder
+                title="Category Default Options (Applies to Products in Category)"
+                variants={editCategoryVariants}
+                onVariantsChange={setEditCategoryVariants}
+                customFields={editCategoryCustomFields}
+                onCustomFieldsChange={setEditCategoryCustomFields}
+              />
 
               <div className="flex gap-2 pt-2">
                 <button
@@ -5937,6 +6474,90 @@ export default function AdminDashboard() {
       )}
 
       {/* ==================================================== */}
+      {/* MODAL: EDIT SUBCATEGORY */}
+      {/* ==================================================== */}
+      {editingSubcat && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+          <div className="relative bg-white border border-[#EFE8E1] rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-xl my-4">
+            <button
+              onClick={() => setEditingSubcat(null)}
+              className="absolute top-4 right-4 p-1.5 rounded-full border border-[#EFE8E1] hover:bg-[#faf7f2] transition"
+            >
+              <X className="w-5 h-5 text-[#1c1917]" />
+            </button>
+
+            <h3 className="font-display text-2xl text-[#1c1917] mb-3">
+              Edit Subcategory
+            </h3>
+
+            <form onSubmit={handleSaveEditSubcategory} className="space-y-4 text-xs font-sans">
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Parent Category:</label>
+                <select
+                  value={editSubcatRealm}
+                  onChange={(e) => setEditSubcatRealm(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                >
+                  {realms.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.icon || '🎀'} {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Subcategory Name:</label>
+                <input
+                  type="text"
+                  required
+                  value={editSubcatName}
+                  onChange={(e) => setEditSubcatName(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-semibold text-[#1c1917]">Slug:</label>
+                <input
+                  type="text"
+                  value={editSubcatSlug}
+                  onChange={(e) => setEditSubcatSlug(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                <input
+                  type="checkbox"
+                  checked={editSubcatIsActive}
+                  onChange={(e) => setEditSubcatIsActive(e.target.checked)}
+                  className="rounded text-[#7a1c3b]"
+                />
+                <span>Active in Storefront Filters</span>
+              </label>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingSubcat(null)}
+                  className="flex-1 py-2 bg-white border border-[#EFE8E1] text-[#44403c] rounded-lg font-medium text-xs hover:bg-[#faf7f2] transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="flex-1 py-2 bg-[#7a1c3b] hover:bg-[#5a1230] text-white font-medium text-xs rounded-lg shadow-xs transition"
+                >
+                  Save Subcategory
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================================================== */}
       {/* MODAL: STOCK ADJUSTMENT WITH AUDIT REASON */}
       {/* ==================================================== */}
       {adjustItem && (
@@ -5950,7 +6571,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-1">
-              Adjust Stock &amp; Audit Trail
+              Update Stock
             </h3>
             <p className="font-sans text-xs text-[#78716c] mb-4">
               Item: <strong className="text-[#1c1917]">{adjustItem.name}</strong> · Current:{' '}
@@ -5959,7 +6580,7 @@ export default function AdminDashboard() {
 
             <form onSubmit={handleSubmitStockAdjust} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Quantity Adjustment Delta (+ or -):</label>
+                <label className="block font-semibold text-[#1c1917]">Change Quantity (+ or -):</label>
                 <div className="flex items-center gap-3">
                   <input
                     type="number"
@@ -5979,24 +6600,24 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Audit Reason:</label>
+                <label className="block font-semibold text-[#1c1917]">Reason:</label>
                 <select
                   value={adjustReason}
                   onChange={(e) => setAdjustReason(e.target.value as InventoryTransaction['reason'])}
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 >
-                  <option value="stock_in">Stock In / Supplier Restock (+)</option>
-                  <option value="stock_out">Stock Out / Internal Studio Transfer (-)</option>
-                  <option value="damage">Damage / Spoilage Write-Off (-)</option>
-                  <option value="restock">Customer Return / Restock (+)</option>
-                  <option value="inventory_count_correction">Physical Inventory Recount / Correction</option>
-                  <option value="manual_restock">Manual Studio Batch Addition</option>
-                  <option value="damage_adjustment">General Quality Spoilage</option>
+                  <option value="stock_in">Stock Added (+)</option>
+                  <option value="stock_out">Stock Removed (-)</option>
+                  <option value="damage">Damaged Item (-)</option>
+                  <option value="restock">Customer Return (+)</option>
+                  <option value="inventory_count_correction">Stock Recount / Fix</option>
+                  <option value="manual_restock">New Batch Added</option>
+                  <option value="damage_adjustment">Spoilage / Quality Issue</option>
                 </select>
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Reference / Batch / PO Note:</label>
+                <label className="block font-semibold text-[#1c1917]">Note / Batch ID (Optional):</label>
                 <input
                   type="text"
                   value={adjustRef}
@@ -6103,7 +6724,7 @@ export default function AdminDashboard() {
             {/* Quick Status Advance Pipeline */}
             <div className="bg-[#faf7f2] border border-[#EFE8E1] rounded-xl p-3.5 space-y-2">
               <span className="text-[11px] font-semibold text-[#1c1917] block">
-                Update Order Stage:
+                Order Status:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -6151,7 +6772,7 @@ export default function AdminDashboard() {
 
               <div className="bg-white border border-[#EFE8E1] rounded-xl p-3.5 space-y-1">
                 <span className="text-[#a8a29e] uppercase font-semibold text-[10px] tracking-wider block">
-                  Delivery Destination
+                  Delivery Address
                 </span>
                 <div className="text-[#1c1917] leading-relaxed">
                   {selectedOrderDetail.address}
@@ -6168,7 +6789,7 @@ export default function AdminDashboard() {
             {/* Items with Exact Saved Price & Customization Snapshot */}
             <div className="space-y-2">
               <span className="text-[#a8a29e] uppercase font-semibold text-[10px] tracking-wider block">
-                Ordered Items &amp; Customization Snapshot
+                Order Items
               </span>
               <div className="border border-[#EFE8E1] rounded-xl overflow-hidden divide-y divide-[#f5f5f4]">
                 {selectedOrderDetail.items.map((it, idx) => (
@@ -6387,12 +7008,12 @@ export default function AdminDashboard() {
 
             {/* Admin Internal Notes */}
             <div className="bg-white border border-[#EFE8E1] rounded-xl p-4 space-y-2.5 text-xs font-sans">
-              <label className="block font-semibold text-[#1c1917]">Admin Internal Notes:</label>
+              <label className="block font-semibold text-[#1c1917]">Private Notes:</label>
               <textarea
                 rows={2}
                 value={detailAdminNotes}
                 onChange={(e) => setDetailAdminNotes(e.target.value)}
-                placeholder="Private workshop notes (write 'received' if already handed over — no dispatch slip will be created)..."
+                placeholder="Notes for staff (write 'received' to skip packing slip)..."
                 className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -6667,12 +7288,12 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Log Studio Expense
+              Add Expense
             </h3>
 
             <form onSubmit={handleCreateExpense} className="space-y-4 text-xs font-sans">
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Expense Title / Description:</label>
+                <label className="block font-semibold text-[#1c1917]">Expense Name:</label>
                 <input
                   type="text"
                   required
@@ -6826,7 +7447,7 @@ export default function AdminDashboard() {
             </button>
 
             <h3 className="font-display text-2xl text-[#1c1917] mb-3">
-              Add Customization Option
+              Add Custom Option
             </h3>
 
             <form onSubmit={handleCreateCustOption} className="space-y-4 text-xs font-sans">
@@ -6858,20 +7479,20 @@ export default function AdminDashboard() {
               </div>
 
               <div className="space-y-1">
-                <label className="block font-semibold text-[#1c1917]">Option Display Name:</label>
+                <label className="block font-semibold text-[#1c1917]">Option Name:</label>
                 <input
                   type="text"
                   required
                   value={newOptionName}
                   onChange={(e) => setNewOptionName(e.target.value)}
-                  placeholder="e.g. Sunset Amber Tint or Rose Gold Frame"
+                  placeholder="e.g. Gold Flakes or Rose Frame"
                   className="w-full px-3 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="block font-semibold text-[#1c1917]">Price Modifier (₹):</label>
+                  <label className="block font-semibold text-[#1c1917]">Extra Price (₹):</label>
                   <input
                     type="number"
                     value={newOptionPrice}

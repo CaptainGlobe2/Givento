@@ -384,14 +384,11 @@ export default function WebsiteImageManager({
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <h2 className="font-heading text-2xl text-[#1C1917]">
-              Website Image Management
+              Website Images
             </h2>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F6E9EE] text-[#7A1C3B] text-[10px] font-bold uppercase tracking-wider">
-              Live CMS
-            </span>
           </div>
           <p className="font-body text-xs sm:text-sm text-[#78716C] max-w-2xl">
-            Upload and replace images across every section of Givento.in right here. Save Changes publishes directly to the live website without touching any code or URLs.
+            Upload or replace images shown across Givento.in and click Save Changes.
           </p>
         </div>
 

@@ -42,7 +42,9 @@ import {
   INITIAL_CUSTOMIZATION_TYPES,
   INITIAL_CUSTOMIZATION_OPTIONS,
   INITIAL_SETTINGS,
+  INITIAL_EXPOS,
   INITIAL_USERS,
+  normalizeFestivalBanner,
   getAvailableStock,
   mapRowToProduct,
   mapProductToRow,
@@ -50,6 +52,7 @@ import {
   mapCategoryToRow,
   mapRowToCoupon,
   mapCouponToRow,
+  mergeColourVariant,
 } from './storeTypes';
 
 const STORE_FILENAME = '.givento-store.json';
@@ -94,6 +97,7 @@ function createDefaultSnapshot(): StoreSnapshot {
       festivalBanner: { ...INITIAL_SETTINGS.festivalBanner },
       deliveryFeeRules: { ...INITIAL_SETTINGS.deliveryFeeRules },
       builderSettings: { ...INITIAL_SETTINGS.builderSettings },
+      expos: INITIAL_EXPOS.map((e) => ({ ...e })),
       websiteImages: {},
       assistantConfig: mergeAssistantConfig(INITIAL_SETTINGS.assistantConfig),
     },
@@ -160,10 +164,12 @@ function readSnapshotFromDisk(): StoreSnapshot | null {
       customizationOptions: Array.isArray(parsed.customizationOptions) && parsed.customizationOptions.length > 0 ? parsed.customizationOptions : defaults.customizationOptions,
       settings: parsed.settings
         ? {
-          ...defaults.settings,
-          ...parsed.settings,
-          assistantConfig: mergeAssistantConfig(parsed.settings.assistantConfig),
-        }
+            ...defaults.settings,
+            ...parsed.settings,
+            festivalBanner: normalizeFestivalBanner(parsed.settings.festivalBanner),
+            expos: Array.isArray(parsed.settings.expos) ? parsed.settings.expos : defaults.settings.expos,
+            assistantConfig: mergeAssistantConfig(parsed.settings.assistantConfig),
+          }
         : defaults.settings,
       users: Array.isArray(parsed.users) ? parsed.users : defaults.users,
       assistantSummaries: Array.isArray(parsed.assistantSummaries) ? parsed.assistantSummaries : [],
@@ -205,6 +211,9 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       deliveryFeeRules: { ...base.settings.deliveryFeeRules },
       builderSettings: { ...base.settings.builderSettings },
       websiteImages: base.settings.websiteImages ? { ...base.settings.websiteImages } : {},
+      expos: Array.isArray(base.settings.expos)
+        ? base.settings.expos.map((e) => ({ ...e }))
+        : INITIAL_EXPOS.map((e) => ({ ...e })),
     },
   };
 
@@ -426,15 +435,30 @@ async function hydrateSnapshotFromSupabase(base: StoreSnapshot): Promise<StoreSn
       }));
     }
     if (!settingsRes.error && settingsRes.data?.value && typeof settingsRes.data.value === 'object') {
-      const incomingSettings = settingsRes.data.value as Partial<SiteSettings>;
+      const remoteSettings = settingsRes.data.value as Partial<SiteSettings>;
       snap.settings = {
         ...snap.settings,
-        ...incomingSettings,
+        ...remoteSettings,
+        festivalBanner: normalizeFestivalBanner(remoteSettings.festivalBanner ?? snap.settings.festivalBanner),
+        expos: Array.isArray(remoteSettings.expos) ? remoteSettings.expos : snap.settings.expos,
         assistantConfig: mergeAssistantConfig(
-          incomingSettings.assistantConfig ?? snap.settings.assistantConfig
+          remoteSettings.assistantConfig ?? snap.settings.assistantConfig
         ),
       };
     }
+    const catDefaults = snap.settings.customStudioConfig;
+    const hydrateCat = (c: Category): Category => {
+      const savedColors = catDefaults?.categoryColors?.[c.id] || catDefaults?.categoryColors?.[c.slug];
+      const savedVariants = catDefaults?.categoryVariants?.[c.id] || catDefaults?.categoryVariants?.[c.slug];
+      const savedFields = catDefaults?.categoryCustomFields?.[c.id] || catDefaults?.categoryCustomFields?.[c.slug];
+      return {
+        ...c,
+        ...(savedColors ? { defaultColors: savedColors } : {}),
+        ...(savedVariants ? { defaultVariants: savedVariants } : {}),
+        ...(savedFields ? { defaultPersonalisationFields: savedFields } : {}),
+      };
+    };
+    snap.categories = snap.categories.map(hydrateCat);
     if (!histRes.error && Array.isArray(histRes.data) && histRes.data.length > 0) {
       snap.statusHistory = histRes.data.map((r: Record<string, unknown>) => ({
         id: String(r.id),
@@ -590,7 +614,7 @@ export const serverStore = {
       isNew: newProduct.isNew ?? true,
       isPersonalised: newProduct.isPersonalised ?? false,
       personalisationFields: newProduct.personalisationFields || [],
-      variants: newProduct.variants || [],
+      variants: mergeColourVariant(newProduct.variants, newProduct.customColors),
       tiltDeg: newProduct.tiltDeg ?? (Math.random() - 0.5) * 4,
       tapeColor: newProduct.tapeColor || 'yellow',
       isAiRecommendable: newProduct.isAiRecommendable ?? true,
@@ -600,6 +624,7 @@ export const serverStore = {
       stockQuantity: stock,
       artCategory: newProduct.artCategory || 'bouquet',
       colors: newProduct.colors || ['#e0a93a', '#7cc4a6', '#e0607e'],
+      customColors: newProduct.customColors,
     };
 
     snap.products = [product, ...snap.products];
@@ -658,6 +683,13 @@ export const serverStore = {
           : undefined
         : current.originalPrice;
 
+    const nextCustomColors =
+      updates.customColors !== undefined ? updates.customColors : current.customColors;
+    const nextVariants =
+      updates.customColors !== undefined || updates.variants !== undefined
+        ? mergeColourVariant(updates.variants ?? current.variants, nextCustomColors)
+        : current.variants;
+
     const updated: Product = {
       ...current,
       ...updates,
@@ -668,6 +700,8 @@ export const serverStore = {
       from: nextPriceType === 'from' ? true : undefined,
       stockQuantity: nextStock,
       inStock: nextInStock,
+      customColors: nextCustomColors,
+      variants: nextVariants,
     };
     snap.products[index] = updated;
     writeSnapshotToDisk(snap);
@@ -759,13 +793,28 @@ export const serverStore = {
   // CATEGORIES
   async getCategories(): Promise<Category[]> {
     const snap = await ensureStoreInitialized();
-    return [...snap.categories].sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+    const cfg = snap.settings.customStudioConfig;
+    return [...snap.categories]
+      .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99))
+      .map((c) => {
+        const savedColors = cfg?.categoryColors?.[c.id] || cfg?.categoryColors?.[c.slug];
+        const savedVariants = cfg?.categoryVariants?.[c.id] || cfg?.categoryVariants?.[c.slug];
+        const savedFields = cfg?.categoryCustomFields?.[c.id] || cfg?.categoryCustomFields?.[c.slug];
+        return {
+          ...c,
+          ...(c.defaultColors === undefined && savedColors ? { defaultColors: savedColors } : {}),
+          ...(c.defaultVariants === undefined && savedVariants ? { defaultVariants: savedVariants } : {}),
+          ...(c.defaultPersonalisationFields === undefined && savedFields
+            ? { defaultPersonalisationFields: savedFields }
+            : {}),
+        };
+      });
   },
 
   async getCategoryBySlug(slug: string): Promise<Category | null> {
-    const snap = await ensureStoreInitialized();
+    const list = await this.getCategories();
     return (
-      snap.categories.find(
+      list.find(
         (c) =>
           c.slug.toLowerCase() === slug.toLowerCase() ||
           c.id.toLowerCase() === slug.toLowerCase() ||
@@ -786,6 +835,15 @@ export const serverStore = {
     const id = snap.categories.some((c) => c.id === rawId) ? `${rawId}-${Date.now().toString().slice(-4)}` : rawId;
     const baseSlug = (newCategory.slug || id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || id;
     const slug = snap.categories.some((c) => c.slug === baseSlug) ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+    const cleanDefaultColors = Array.isArray(newCategory.defaultColors)
+      ? Array.from(new Set(newCategory.defaultColors.map((x) => x.trim()).filter(Boolean)))
+      : undefined;
+    const cleanDefaultVariants = Array.isArray(newCategory.defaultVariants)
+      ? newCategory.defaultVariants.filter((v) => v.name.trim() && v.options.length > 0)
+      : undefined;
+    const cleanDefaultFields = Array.isArray(newCategory.defaultPersonalisationFields)
+      ? newCategory.defaultPersonalisationFields.filter((f) => f.label.trim())
+      : undefined;
     const cat: Category = {
       id,
       slug,
@@ -798,9 +856,48 @@ export const serverStore = {
       plainName: newCategory.plainName || newCategory.name || 'New Category',
       fantasyName: newCategory.fantasyName || newCategory.name || 'New Category',
       tagColor: newCategory.tagColor || 'peach',
+      ...(cleanDefaultColors ? { defaultColors: cleanDefaultColors } : {}),
+      ...(cleanDefaultVariants ? { defaultVariants: cleanDefaultVariants } : {}),
+      ...(cleanDefaultFields ? { defaultPersonalisationFields: cleanDefaultFields } : {}),
     };
 
     snap.categories.push(cat);
+    const hasConfigChanges =
+      cleanDefaultColors !== undefined ||
+      cleanDefaultVariants !== undefined ||
+      cleanDefaultFields !== undefined;
+    if (hasConfigChanges) {
+      snap.settings = {
+        ...snap.settings,
+        customStudioConfig: {
+          ...(snap.settings.customStudioConfig || {}),
+          ...(cleanDefaultColors !== undefined
+            ? {
+              categoryColors: {
+                ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                [id]: cleanDefaultColors,
+              },
+            }
+            : {}),
+          ...(cleanDefaultVariants !== undefined
+            ? {
+              categoryVariants: {
+                ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                [id]: cleanDefaultVariants,
+              },
+            }
+            : {}),
+          ...(cleanDefaultFields !== undefined
+            ? {
+              categoryCustomFields: {
+                ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                [id]: cleanDefaultFields,
+              },
+            }
+            : {}),
+        },
+      };
+    }
     writeSnapshotToDisk(snap);
     lastSupabaseRefreshAt = Date.now();
 
@@ -809,6 +906,15 @@ export const serverStore = {
         'categories.upsert',
         supabaseServer.from('categories').upsert([mapCategoryToRow(cat)], { onConflict: 'id' })
       );
+      if (hasConfigChanges) {
+        await runSupabaseSync(
+          'site_settings.upsert',
+          supabaseServer.from('site_settings').upsert(
+            [{ key: 'store_settings', value: snap.settings, updated_at: new Date().toISOString() }],
+            { onConflict: 'key' }
+          )
+        );
+      }
     }
 
     return cat;
@@ -819,8 +925,62 @@ export const serverStore = {
     const idx = snap.categories.findIndex((c) => c.id === id);
     if (idx === -1) return null;
 
-    const updated: Category = { ...snap.categories[idx], ...updates };
+    const cleanDefaultColors =
+      updates.defaultColors !== undefined
+        ? Array.from(new Set(updates.defaultColors.map((x) => x.trim()).filter(Boolean)))
+        : undefined;
+    const cleanDefaultVariants =
+      updates.defaultVariants !== undefined
+        ? updates.defaultVariants.filter((v) => v.name.trim() && v.options.length > 0)
+        : undefined;
+    const cleanDefaultFields =
+      updates.defaultPersonalisationFields !== undefined
+        ? updates.defaultPersonalisationFields.filter((f) => f.label.trim())
+        : undefined;
+    const updated: Category = {
+      ...snap.categories[idx],
+      ...updates,
+      ...(cleanDefaultColors !== undefined ? { defaultColors: cleanDefaultColors } : {}),
+      ...(cleanDefaultVariants !== undefined ? { defaultVariants: cleanDefaultVariants } : {}),
+      ...(cleanDefaultFields !== undefined ? { defaultPersonalisationFields: cleanDefaultFields } : {}),
+    };
     snap.categories[idx] = updated;
+    const hasConfigChanges =
+      cleanDefaultColors !== undefined ||
+      cleanDefaultVariants !== undefined ||
+      cleanDefaultFields !== undefined;
+    if (hasConfigChanges) {
+      snap.settings = {
+        ...snap.settings,
+        customStudioConfig: {
+          ...(snap.settings.customStudioConfig || {}),
+          ...(cleanDefaultColors !== undefined
+            ? {
+              categoryColors: {
+                ...(snap.settings.customStudioConfig?.categoryColors || {}),
+                [id]: cleanDefaultColors,
+              },
+            }
+            : {}),
+          ...(cleanDefaultVariants !== undefined
+            ? {
+              categoryVariants: {
+                ...(snap.settings.customStudioConfig?.categoryVariants || {}),
+                [id]: cleanDefaultVariants,
+              },
+            }
+            : {}),
+          ...(cleanDefaultFields !== undefined
+            ? {
+              categoryCustomFields: {
+                ...(snap.settings.customStudioConfig?.categoryCustomFields || {}),
+                [id]: cleanDefaultFields,
+              },
+            }
+            : {}),
+        },
+      };
+    }
     writeSnapshotToDisk(snap);
     lastSupabaseRefreshAt = Date.now();
 
@@ -829,6 +989,15 @@ export const serverStore = {
         'categories.update',
         supabaseServer.from('categories').update(mapCategoryToRow(updated)).eq('id', id)
       );
+      if (hasConfigChanges) {
+        await runSupabaseSync(
+          'site_settings.upsert',
+          supabaseServer.from('site_settings').upsert(
+            [{ key: 'store_settings', value: snap.settings, updated_at: new Date().toISOString() }],
+            { onConflict: 'key' }
+          )
+        );
+      }
     }
 
     return updated;

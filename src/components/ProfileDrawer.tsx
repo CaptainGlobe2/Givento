@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   X,
+  Calendar,
   Package,
   Heart,
   ShoppingBag,
@@ -160,6 +161,14 @@ export default function ProfileDrawer({ isOpen, onClose }: ProfileDrawerProps) {
                   icon: MessageCircle,
                   iconBoxClass: 'bg-[#FDF0F3] text-[#7A1C3B]',
                   external: true,
+                },
+                {
+                  href: '/expos',
+                  title: 'Expo',
+                  subtitle: 'Upcoming & attended stalls',
+                  icon: Calendar,
+                  iconBoxClass: 'bg-[#FDF0F3] text-[#7A1C3B]',
+                  external: false,
                 },
               ].map((item, idx) => {
                 const IconComp = item.icon;

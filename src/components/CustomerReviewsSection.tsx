@@ -105,14 +105,8 @@ export default function CustomerReviewsSection() {
       <div className="max-w-[1180px] mx-auto px-4 sm:px-6 mb-6 sm:mb-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#7A1C3B]" />
-              <span className="font-body text-[11px] font-bold tracking-[0.22em] text-[#7A1C3B] uppercase">
-                Verified Happy Customers
-              </span>
-            </div>
             <h2 className="font-heading font-normal text-2xl sm:text-3xl md:text-4xl text-[#1C1917] tracking-tight">
-              Loved Across India
+              Verified Happy Customers
             </h2>
           </div>
 
