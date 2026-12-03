@@ -30,6 +30,7 @@ import {
 } from '../lib/storeTypes';
 import ProfileDrawer from './ProfileDrawer';
 import BrandWordmark from './BrandWordmark';
+import { IS_GIFT_ASSISTANT_LIVE } from '../lib/assistantDefaults';
 
 interface NavbarProps {
   searchQuery?: string;
@@ -405,29 +406,96 @@ export default function Navbar({
                 >
                   <BrandWordmark variant="dark" size="sm" />
                 </Link>
-                <motion.button
-                  type="button"
-                  onClick={() => setIsMenuOpen(false)}
-                  whileHover={{ rotate: 90, scale: 1.06 }}
-                  whileTap={{ scale: 0.86 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                  className="w-8 h-8 rounded-full bg-white border border-[#EFE8E1] flex items-center justify-center text-[#1C1917] hover:bg-[#F6E9EE] hover:border-[#7A1C3B]/30 cursor-pointer transition-colors"
-                  aria-label="Close menu"
-                >
-                  <X className="w-4 h-4" />
-                </motion.button>
-              </motion.div>
+              ))}
 
-              {/* Categories List */}
-              <div className="p-4 flex-1 space-y-1">
-                <motion.span
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.2, delay: 0.05 }}
-                  className="text-[11px] font-bold tracking-wider text-[#6a5b60] uppercase px-2 mb-2 block"
+              <hr className="my-3 border-[#EFE8E1]" />
+
+              <span className="text-[11px] font-bold tracking-wider text-[#6a5b60] uppercase px-2 mb-2 block">
+                Studio &amp; Orders
+              </span>
+
+              {IS_GIFT_ASSISTANT_LIVE && (
+                <Link
+                  href="/gift-assistant"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex items-center justify-between p-2.5 rounded-lg text-sm font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE] transition-colors"
                 >
-                  Shop by Category
-                </motion.span>
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#C5A059]" />
+                    AI Gift Assistant
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-[#7A1C3B]" />
+                </Link>
+              )}
+
+              <Link
+                href="/login"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <User className="w-4 h-4 text-[#7A1C3B]" />
+                  {user ? 'My Account' : 'Customer Sign In / Register'}
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
+
+              <Link
+                href="/track"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Package className="w-4 h-4 text-[#7A1C3B]" />
+                  Track Order
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
+
+              <Link
+                href="/wishlist"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-[#7A1C3B]" />
+                  My Wishlist
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
+
+              <Link
+                href="/delivery"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <Truck className="w-4 h-4 text-[#6a5b60]" />
+                  Delivery &amp; Shipping
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
+
+              <Link
+                href="/faq"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4 text-[#6a5b60]" />
+                  Help &amp; FAQs
+                </span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
+
+              <Link
+                href="/about"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex items-center justify-between p-2.5 rounded-lg text-sm font-medium text-[#231a1d] hover:bg-[#FAF7F2] transition-colors"
+              >
+                <span>About Givento Studio</span>
+                <ChevronRight className="w-4 h-4 text-[#9c8b91]" />
+              </Link>
 
                 {activeCategories.map((c, idx) => (
                   <motion.div

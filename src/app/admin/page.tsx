@@ -105,6 +105,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
+  CreditCard,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   generateOrdersCsv,
@@ -116,7 +118,11 @@ import {
 import { exportWorkshopReportPdf } from '../../lib/pdfExport';
 import AssistantConfigPanel from '../../components/admin/AssistantConfigPanel';
 import { AssistantConfig, AssistantOrderSummary } from '../../types/assistant';
-import { DEFAULT_ASSISTANT_CONFIG, mergeAssistantConfig } from '../../lib/assistantDefaults';
+import {
+  DEFAULT_ASSISTANT_CONFIG,
+  IS_GIFT_ASSISTANT_LIVE,
+  mergeAssistantConfig,
+} from '../../lib/assistantDefaults';
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -157,6 +163,13 @@ export default function AdminDashboard() {
   const [shippingRules, setShippingRules] = useState<ShippingRule[]>([]);
   const [profitSummary, setProfitSummary] = useState<ProfitSummary | null>(null);
   const [assistantSummaries, setAssistantSummaries] = useState<AssistantOrderSummary[]>([]);
+  const [razorpayStatus, setRazorpayStatus] = useState<{
+    keyId: string;
+    mode: 'test' | 'live';
+    hasKeyId: boolean;
+    hasSecret: boolean;
+    ready: boolean;
+  } | null>(null);
 
   // New Decoration Modal State
   const [isNewDecOpen, setIsNewDecOpen] = useState(false);
@@ -220,6 +233,9 @@ export default function AdminDashboard() {
   const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
   const [orderChannelFilter, setOrderChannelFilter] = useState<
     'all' | OrderChannel
+  >('all');
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState<
+    'all' | 'razorpay' | 'razorpay_test' | 'whatsapp_manual' | 'paid' | 'unpaid'
   >('all');
   const [isManualOrderOpen, setIsManualOrderOpen] = useState(false);
   const [isPackingSummaryOpen, setIsPackingSummaryOpen] = useState(false);
@@ -401,7 +417,7 @@ export default function AdminDashboard() {
   const [dashCategoryPeriod, setDashCategoryPeriod] = useState<'this_week' | 'this_month' | 'all'>('this_week');
 
   const loadAllData = async (opts?: { silentAi?: boolean }) => {
-    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, shipRules, localUsersList, apiUsersRes, aiSummaries] = await Promise.all([
+    const [p, r, o, c, sh, bi, s, sub, tx, bSizes, decs, aiConvs, exps, cOpts, shipRules, localUsersList, apiUsersRes, aiSummaries, rzpStat] = await Promise.all([
       db.getProducts(),
       db.getCategories(),
       db.getOrders(),
@@ -422,6 +438,7 @@ export default function AdminDashboard() {
         .then((res) => (res.ok ? res.json() : { users: [] }))
         .catch(() => ({ users: [] })),
       db.getAssistantSummaries(),
+      db.getRazorpayStatus(),
     ]);
     const [an, prof] = await Promise.all([db.getSalesSummary(), db.getProfitSummary()]);
     const mergedUsersMap = new Map<string, CustomerUser>();
@@ -459,6 +476,7 @@ export default function AdminDashboard() {
     setCustOptions(cOpts);
     setShippingRules(shipRules);
     setAssistantSummaries(aiSummaries);
+    setRazorpayStatus(rzpStat);
   };
 
   const runAdminMutation = async (fn: () => Promise<unknown>, fallbackErr = 'Failed to save changes.') => {
@@ -1329,13 +1347,46 @@ export default function AdminDashboard() {
         return false;
       }
     }
+    if (orderPaymentFilter !== 'all') {
+      const isPaid =
+        o.paymentStatus === 'Fully Paid' ||
+        o.paymentStatus === 'Paid' ||
+        o.paymentStatus === 'Expo Cash / UPI';
+      if (orderPaymentFilter === 'razorpay' && o.paymentMethod !== 'razorpay') return false;
+      if (
+        orderPaymentFilter === 'razorpay_test' &&
+        !(o.paymentMethod === 'razorpay' && (o.paymentMode === 'test' || (o.adminNotes || '').includes('[TEST]')))
+      ) {
+        return false;
+      }
+      if (orderPaymentFilter === 'whatsapp_manual' && o.paymentMethod === 'razorpay') return false;
+      if (orderPaymentFilter === 'paid' && !isPaid) return false;
+      if (orderPaymentFilter === 'unpaid' && isPaid) return false;
+    }
     if (orderSearch.trim()) {
       const q = orderSearch.toLowerCase();
       const matchId = o.id.toLowerCase().includes(q);
       const matchName = o.customerName.toLowerCase().includes(q);
       const matchPhone = o.customerPhone.includes(q);
       const matchCity = o.city.toLowerCase().includes(q);
-      if (!matchId && !matchName && !matchPhone && !matchCity) return false;
+      const matchRzpPay = (o.razorpayPaymentId || '').toLowerCase().includes(q);
+      const matchRzpOrd = (o.razorpayOrderId || '').toLowerCase().includes(q);
+      const matchNotes = (o.adminNotes || '').toLowerCase().includes(q);
+      const matchItem = (o.items || []).some((it) =>
+        (it.productName || '').toLowerCase().includes(q)
+      );
+      if (
+        !matchId &&
+        !matchName &&
+        !matchPhone &&
+        !matchCity &&
+        !matchRzpPay &&
+        !matchRzpOrd &&
+        !matchNotes &&
+        !matchItem
+      ) {
+        return false;
+      }
     }
     return true;
   });
@@ -1570,22 +1621,24 @@ export default function AdminDashboard() {
               </span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('assistant')}
-              className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'assistant'
-                ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
-                : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
-                }`}
-            >
-              <Sparkles className="w-4 h-4 text-[#C5A059]" />
-              <span>AI Gift Assistant</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'assistant' ? 'bg-[#C5A059] text-[#141110]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+            {IS_GIFT_ASSISTANT_LIVE && (
+              <button
+                onClick={() => setActiveTab('assistant')}
+                className={`flex-shrink-0 whitespace-nowrap px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer ${activeTab === 'assistant'
+                  ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
+                  : 'bg-white text-[#6A5B60] border border-[#EFE8E1] hover:bg-[#FAF7F2] hover:text-[#1C1917]'
                   }`}
               >
-                {assistantSummaries.length}
-              </span>
-            </button>
+                <Sparkles className="w-4 h-4 text-[#C5A059]" />
+                <span>AI Gift Assistant</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeTab === 'assistant' ? 'bg-[#C5A059] text-[#141110]' : 'bg-[#F3ECE2] text-[#6A5B60]'
+                    }`}
+                >
+                  {assistantSummaries.length}
+                </span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('users')}
@@ -2617,6 +2670,91 @@ export default function AdminDashboard() {
               </div>
             )}
 
+            {/* Razorpay Gateway & Online Payments Live Strip */}
+            {(() => {
+              const rzpOrders = orders.filter((o) => o.paymentMethod === 'razorpay');
+              const rzpTestOrders = rzpOrders.filter(
+                (o) => o.paymentMode === 'test' || (o.adminNotes || '').includes('[TEST]')
+              );
+              const rzpTotal = rzpOrders.reduce((s, o) => s + (o.total || 0), 0);
+              return (
+                <div className="bg-white border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+                  <div className="flex items-start sm:items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#FDF6F8] border border-[#FADDE3] flex items-center justify-center text-[#7A1C3B] shrink-0">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong className="text-sm text-[#1C1917]">
+                          Razorpay Gateway
+                        </strong>
+                        {razorpayStatus?.hasKeyId ? (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                              razorpayStatus.mode === 'test'
+                                ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                            }`}
+                          >
+                            {razorpayStatus.mode === 'test' ? 'Test Mode' : 'Live Mode'} · {razorpayStatus.keyId}
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-50 text-rose-700 border border-rose-200">
+                            Not Configured
+                          </span>
+                        )}
+                        {razorpayStatus?.ready ? (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            ✓ Ready
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                            Add RAZORPAY_KEY_SECRET in .env
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[#78716C]">
+                        Razorpay Online Orders: <strong>{rzpOrders.length}</strong> (Test: <strong>{rzpTestOrders.length}</strong>) · Total Online Collected: <strong className="text-[#7A1C3B]">₹{rzpTotal.toLocaleString('en-IN')}</strong>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOrderPaymentFilter((prev) =>
+                          prev === 'razorpay' ? 'all' : 'razorpay'
+                        )
+                      }
+                      className={`px-3 py-1.5 rounded-xl font-semibold border transition cursor-pointer ${
+                        orderPaymentFilter === 'razorpay'
+                          ? 'bg-[#7A1C3B] text-white border-[#7A1C3B]'
+                          : 'bg-[#FAF7F2] hover:bg-white text-[#1C1917] border-[#EFE8E1]'
+                      }`}
+                    >
+                      💳 Show Razorpay ({rzpOrders.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOrderPaymentFilter((prev) =>
+                          prev === 'razorpay_test' ? 'all' : 'razorpay_test'
+                        )
+                      }
+                      className={`px-3 py-1.5 rounded-xl font-semibold border transition cursor-pointer ${
+                        orderPaymentFilter === 'razorpay_test'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                      }`}
+                    >
+                      🧪 Test Payments ({rzpTestOrders.length})
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Quick Metrics Bar */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div className="bg-white border border-[#EFE8E1] rounded-2xl p-4 shadow-2xs">
@@ -2670,7 +2808,7 @@ export default function AdminDashboard() {
                   type="text"
                   value={orderSearch}
                   onChange={(e) => setOrderSearch(e.target.value)}
-                  placeholder="Search by Order ID, name, phone, or city..."
+                  placeholder="Search by Order ID, Razorpay Payment ID (pay_...), Customer, Phone, City, or Product..."
                   className="w-full pl-9 pr-3.5 py-2 bg-[#faf7f2] border border-[#EFE8E1] rounded-lg text-xs sm:text-sm font-sans focus:outline-none focus:ring-1 focus:ring-[#7a1c3b] focus:bg-white"
                 />
               </div>
@@ -2721,6 +2859,36 @@ export default function AdminDashboard() {
                       }`}
                   >
                     {st.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Payment Method / Status Filter Chips */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#f5f5f4] text-xs">
+                <span className="text-[#78716c] font-medium mr-1">Payment:</span>
+                {[
+                  { key: 'all', label: 'All Payments' },
+                  { key: 'razorpay', label: '💳 Razorpay Online' },
+                  { key: 'razorpay_test', label: '🧪 Test Payments' },
+                  { key: 'whatsapp_manual', label: '💬 WhatsApp / Manual' },
+                  { key: 'paid', label: '✅ Paid' },
+                  { key: 'unpaid', label: '⏳ Unpaid / Pending' },
+                ].map((pf) => (
+                  <button
+                    key={pf.key}
+                    type="button"
+                    onClick={() =>
+                      setOrderPaymentFilter(
+                        pf.key as 'all' | 'razorpay' | 'razorpay_test' | 'whatsapp_manual' | 'paid' | 'unpaid'
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition cursor-pointer ${
+                      orderPaymentFilter === pf.key
+                        ? 'bg-[#1C1917] text-[#F7D983] shadow-xs'
+                        : 'bg-[#faf7f2] hover:bg-[#f5f5f4] text-[#44403c] border border-[#EFE8E1]'
+                    }`}
+                  >
+                    {pf.label}
                   </button>
                 ))}
               </div>
@@ -2784,6 +2952,32 @@ export default function AdminDashboard() {
                             </span>
                           )}
 
+                          {/* Payment Method Pill */}
+                          {order.paymentMethod === 'razorpay' ? (
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                order.paymentMode === 'test' ||
+                                (order.adminNotes || '').includes('[TEST]')
+                                  ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                  : 'bg-indigo-50 text-indigo-800 border-indigo-300'
+                              }`}
+                            >
+                              <CreditCard className="w-3 h-3" />
+                              <span>
+                                Razorpay
+                                {order.paymentMode === 'test' ||
+                                (order.adminNotes || '').includes('[TEST]')
+                                  ? ' · Test'
+                                  : ' · Live'}
+                                {order.razorpayMethod ? ` (${order.razorpayMethod.toUpperCase()})` : ''}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FAF7F2] text-[#78716C] border border-[#EFE8E1] uppercase">
+                              {order.paymentMethod || 'whatsapp'}
+                            </span>
+                          )}
+
                           {/* Payment Status Pill */}
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${order.paymentStatus === 'Fully Paid' || order.paymentStatus === 'Paid'
@@ -2843,6 +3037,20 @@ export default function AdminDashboard() {
                           <div className="text-[#78716c] mt-1 leading-relaxed">
                             {order.address}, {order.city} - {order.pincode}
                           </div>
+                          {(order.razorpayPaymentId || order.razorpayOrderId) && (
+                            <div className="mt-1.5 p-2 rounded-lg bg-[#FAF7F2] border border-[#EFE8E1] text-[10px] font-mono text-[#1C1917] space-y-0.5">
+                              {order.razorpayPaymentId && (
+                                <div className="truncate">
+                                  <strong className="text-[#7A1C3B]">Pay ID:</strong> {order.razorpayPaymentId}
+                                </div>
+                              )}
+                              {order.razorpayOrderId && (
+                                <div className="truncate text-[#78716C]">
+                                  <strong>RZP Order:</strong> {order.razorpayOrderId}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {order.adminNotes && (
                             <div className="mt-1 text-[11px] text-[#853648] bg-[#fbf0f3] p-1.5 rounded border border-[#f5d0dc]">
                               <strong>Note:</strong> {order.adminNotes}
@@ -2953,11 +3161,31 @@ export default function AdminDashboard() {
                                   )}
                                   {it.personalisation && Object.keys(it.personalisation).length > 0 && (
                                     <div className="text-[11px] text-[#78716c] bg-[#faf7f2] p-1.5 rounded-md mt-1 space-y-0.5 border border-[#EFE8E1]/60">
-                                      {Object.entries(it.personalisation).map(([k, v]) => (
-                                        <div key={k}>
-                                          <strong className="text-[#1c1917]">{k}:</strong> {String(v)}
-                                        </div>
-                                      ))}
+                                      {Object.entries(it.personalisation).map(([k, v]) => {
+                                        const valStr = String(v);
+                                        const isUrl =
+                                          valStr.startsWith('/uploads/') ||
+                                          valStr.startsWith('http://') ||
+                                          valStr.startsWith('https://');
+                                        return (
+                                          <div key={k} className="flex items-center gap-1.5 flex-wrap">
+                                            <strong className="text-[#1c1917]">{k}:</strong>
+                                            {isUrl ? (
+                                              <a
+                                                href={valStr}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-[#7A1C3B] underline font-semibold inline-flex items-center gap-1"
+                                              >
+                                                <span>View Uploaded Photo</span>
+                                                <ExternalLink className="w-3 h-3" />
+                                              </a>
+                                            ) : (
+                                              <span>{valStr}</span>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
                                     </div>
                                   )}
                                 </div>
@@ -4600,7 +4828,7 @@ export default function AdminDashboard() {
         {/* ==================================================== */}
         {/* TAB 7B: AI GIFT ASSISTANT CONFIG & ORDER SUMMARIES */}
         {/* ==================================================== */}
-        {activeTab === 'assistant' && (
+        {IS_GIFT_ASSISTANT_LIVE && activeTab === 'assistant' && (
           <AssistantConfigPanel
             config={mergeAssistantConfig(settings?.assistantConfig || DEFAULT_ASSISTANT_CONFIG)}
             summaries={assistantSummaries}
@@ -6463,6 +6691,26 @@ export default function AdminDashboard() {
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#fbf3e4] text-[#7a1c3b] border border-[#c5a059]/30">
                   {selectedOrderDetail.status}
                 </span>
+
+                {selectedOrderDetail.paymentMethod === 'razorpay' && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                      selectedOrderDetail.paymentMode === 'test' ||
+                      (selectedOrderDetail.adminNotes || '').includes('[TEST]')
+                        ? 'bg-amber-50 text-amber-900 border-amber-300'
+                        : 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>
+                      Razorpay
+                      {selectedOrderDetail.paymentMode === 'test' ||
+                      (selectedOrderDetail.adminNotes || '').includes('[TEST]')
+                        ? ' Test Mode'
+                        : ' Live'}
+                    </span>
+                  </span>
+                )}
               </div>
 
               <p className="font-sans text-xs text-[#78716c]">
@@ -6603,6 +6851,16 @@ export default function AdminDashboard() {
                 {selectedOrderDetail.discount ? (
                   <div className="text-emerald-700">Discount: <strong className="font-mono">-₹{selectedOrderDetail.discount}</strong></div>
                 ) : null}
+                {(selectedOrderDetail.razorpayPaymentId || selectedOrderDetail.razorpayOrderId) && (
+                  <div className="pt-1 text-[11px] font-mono text-[#1C1917]">
+                    {selectedOrderDetail.razorpayPaymentId && (
+                      <div>Razorpay Payment ID: <strong className="text-[#7A1C3B]">{selectedOrderDetail.razorpayPaymentId}</strong></div>
+                    )}
+                    {selectedOrderDetail.razorpayOrderId && (
+                      <div className="text-[#78716c]">Razorpay Order ID: {selectedOrderDetail.razorpayOrderId}</div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="text-right">

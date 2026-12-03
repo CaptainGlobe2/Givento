@@ -56,6 +56,7 @@
     --color-blue-900: oklch(37.9% 0.146 265.522);
     --color-indigo-50: oklch(96.2% 0.018 272.314);
     --color-indigo-200: oklch(87% 0.065 274.039);
+    --color-indigo-300: oklch(78.5% 0.115 274.713);
     --color-indigo-600: oklch(51.1% 0.262 276.966);
     --color-indigo-800: oklch(39.8% 0.195 277.366);
     --color-indigo-900: oklch(35.9% 0.144 278.697);
@@ -1970,6 +1971,9 @@
   .border-amber-300 {
     border-color: var(--color-amber-300);
   }
+  .border-amber-600 {
+    border-color: var(--color-amber-600);
+  }
   .border-black\/10 {
     border-color: color-mix(in srgb, #000 10%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -2038,6 +2042,9 @@
   }
   .border-indigo-200 {
     border-color: var(--color-indigo-200);
+  }
+  .border-indigo-300 {
+    border-color: var(--color-indigo-300);
   }
   .border-orange-100 {
     border-color: var(--color-orange-100);
@@ -2401,6 +2408,9 @@
   }
   .bg-amber-500 {
     background-color: var(--color-amber-500);
+  }
+  .bg-amber-600 {
+    background-color: var(--color-amber-600);
   }
   .bg-amber-950\/60 {
     background-color: color-mix(in srgb, oklch(27.9% 0.077 45.635) 60%, transparent);
@@ -3692,6 +3702,9 @@
   }
   .placeholder-\[\#A39992\]::placeholder {
     color: #A39992;
+  }
+  .accent-\[\#7A1C3B\] {
+    accent-color: #7A1C3B;
   }
   .accent-\[\#7a1c3b\] {
     accent-color: #7a1c3b;
