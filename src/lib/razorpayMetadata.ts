@@ -21,9 +21,17 @@ export function getRazorpayModeFromKey(keyId?: string | null): RazorpayMode {
   return (keyId || '').trim().startsWith('rzp_live_') ? 'live' : 'test';
 }
 
+const PUBLIC_KEY_ENV = 'NEXT_PUBLIC_RAZORPAY_KEY_ID';
+const SERVER_KEY_ENV = 'RAZORPAY_KEY_ID';
+const SERVER_SECRET_ENV = 'RAZORPAY_KEY_SECRET';
+
 export function getRazorpayServerStatus() {
-  const keyId = (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const keyId = (
+    process.env[SERVER_KEY_ENV] ||
+    process.env[PUBLIC_KEY_ENV] ||
+    ''
+  ).trim();
+  const keySecret = (process.env[SERVER_SECRET_ENV] || '').trim();
   const hasKeyId = !isRazorpayPlaceholderKey(keyId);
   const hasSecret = !isRazorpayPlaceholderSecret(keySecret);
   return {
