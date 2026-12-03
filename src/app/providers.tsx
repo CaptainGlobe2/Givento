@@ -9,6 +9,7 @@ import ProfileDrawer from '../components/ProfileDrawer';
 import BottomNav from '../components/BottomNav';
 import AuthPromptModal from '../components/AuthPromptModal';
 import CustomGiftAiChat from '../components/CustomGiftAiChat';
+import CapacitorAppBridge from '../components/CapacitorAppBridge';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -18,6 +19,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       <AuthProvider>
         <BasketProvider>
           <WishlistProvider>
+            <CapacitorAppBridge />
             {children}
             <ProfileDrawer
               isOpen={isProfileOpen}

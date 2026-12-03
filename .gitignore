@@ -55,3 +55,14 @@ cloudflared.exe
 __pycache__/
 *.py[cod]
 
+# mobile app (Capacitor) build artifacts
+/mobile-app/node_modules/
+/mobile-app/android/.gradle/
+/mobile-app/android/build/
+/mobile-app/android/app/build/
+/mobile-app/android/captures/
+/mobile-app/android/*.apk
+/mobile-app/android/*.aab
+/mobile-app/ios/App/Pods/
+/mobile-app/ios/App/build/
+

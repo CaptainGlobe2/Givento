@@ -1,0 +1,61 @@
+name: Build Givento Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: "Live HTTPS URL loaded inside the app"
+        required: false
+        default: "https://givento.in"
+  push:
+    paths:
+      - "mobile-app/**"
+      - ".github/workflows/build-mobile-apk.yml"
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Capacitor dependencies & sync Android
+        working-directory: mobile-app
+        env:
+          CAPACITOR_SERVER_URL: ${{ github.event.inputs.server_url || 'https://givento.in' }}
+        run: |
+          npm install
+          npx cap sync android
+
+      - name: Build installable Android APK
+        working-directory: mobile-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Copy & rename APK
+        run: |
+          mkdir -p mobile-app/dist
+          cp mobile-app/android/app/build/outputs/apk/debug/app-debug.apk mobile-app/dist/Givento-Android-App.apk
+
+      - name: Upload Givento Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Givento-Android-APK
+          path: mobile-app/dist/Givento-Android-App.apk
+          retention-days: 30
