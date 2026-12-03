@@ -72,7 +72,7 @@ function runPythonPredictor(payloadJson: string): Promise<MlForecastResponse> {
     }
 
     return new Promise((resolve, reject) => {
-      const child = spawn(binaries[idx], [scriptPath], {
+      const child = spawn(binaries[idx], ['-B', scriptPath], {
         stdio: ['pipe', 'pipe', 'pipe'],
         timeout: 10000,
       });

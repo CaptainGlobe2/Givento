@@ -151,62 +151,62 @@ export default function Navbar({
     iconClass: string;
     highlight?: boolean;
   }> = [
-    {
-      href: '/gift-assistant',
-      label: 'AI Gift Assistant',
-      icon: Sparkles,
-      iconClass: 'text-[#C5A059]',
-      highlight: true,
-    },
-    {
-      href: '/login',
-      label: user ? 'My Account' : 'Customer Sign In / Register',
-      icon: User,
-      iconClass: 'text-[#7A1C3B]',
-    },
-    {
-      href: '/track',
-      label: 'Track Order',
-      icon: Package,
-      iconClass: 'text-[#7A1C3B]',
-    },
-    {
-      href: '/expos',
-      label: 'Expo',
-      icon: Calendar,
-      iconClass: 'text-[#7A1C3B]',
-    },
-    {
-      href: '/wishlist',
-      label: 'My Wishlist',
-      icon: Heart,
-      iconClass: 'text-[#7A1C3B]',
-    },
-    {
-      href: '/delivery',
-      label: 'Delivery & Shipping',
-      icon: Truck,
-      iconClass: 'text-[#6a5b60]',
-    },
-    {
-      href: '/faq',
-      label: 'Help & FAQs',
-      icon: HelpCircle,
-      iconClass: 'text-[#6a5b60]',
-    },
-    {
-      href: '/about',
-      label: 'About Givento Studio',
-      icon: Sparkles,
-      iconClass: 'text-[#7A1C3B]',
-    },
-    {
-      href: '/contact',
-      label: 'Contact & Support',
-      icon: MessageCircle,
-      iconClass: 'text-[#6a5b60]',
-    },
-  ];
+      {
+        href: '/gift-assistant',
+        label: 'AI Gift Assistant',
+        icon: Sparkles,
+        iconClass: 'text-[#C5A059]',
+        highlight: true,
+      },
+      {
+        href: '/login',
+        label: user ? 'My Account' : 'Customer Sign In / Register',
+        icon: User,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/track',
+        label: 'Track Order',
+        icon: Package,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/expos',
+        label: 'Expo',
+        icon: Calendar,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/wishlist',
+        label: 'My Wishlist',
+        icon: Heart,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/delivery',
+        label: 'Delivery & Shipping',
+        icon: Truck,
+        iconClass: 'text-[#6a5b60]',
+      },
+      {
+        href: '/faq',
+        label: 'Help & FAQs',
+        icon: HelpCircle,
+        iconClass: 'text-[#6a5b60]',
+      },
+      {
+        href: '/about',
+        label: 'About Givento Studio',
+        icon: Sparkles,
+        iconClass: 'text-[#7A1C3B]',
+      },
+      {
+        href: '/contact',
+        label: 'Contact & Support',
+        icon: MessageCircle,
+        iconClass: 'text-[#6a5b60]',
+      },
+    ];
 
   return (
     <>
@@ -485,11 +485,10 @@ export default function Navbar({
                       <Link
                         href={item.href}
                         onClick={() => setIsMenuOpen(false)}
-                        className={`group flex items-center justify-between p-2.5 rounded-xl text-sm transition-colors ${
-                          item.highlight
-                            ? 'font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE]'
-                            : 'font-medium text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B]'
-                        }`}
+                        className={`group flex items-center justify-between p-2.5 rounded-xl text-sm transition-colors ${item.highlight
+                          ? 'font-semibold text-[#7A1C3B] bg-[#FDF6F8] hover:bg-[#F6E9EE]'
+                          : 'font-medium text-[#231a1d] hover:bg-[#FAF7F2] hover:text-[#7A1C3B]'
+                          }`}
                       >
                         <span className="flex items-center gap-2">
                           <IconComp
@@ -498,9 +497,8 @@ export default function Navbar({
                           <span>{item.label}</span>
                         </span>
                         <ChevronRight
-                          className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${
-                            item.highlight ? 'text-[#7A1C3B]' : 'text-[#9c8b91] group-hover:text-[#7A1C3B]'
-                          }`}
+                          className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${item.highlight ? 'text-[#7A1C3B]' : 'text-[#9c8b91] group-hover:text-[#7A1C3B]'
+                            }`}
                         />
                       </Link>
                     </motion.div>
@@ -508,13 +506,12 @@ export default function Navbar({
                 })}
               </div>
 
-    {/* Footer */ }
-    < motion.div
-  initial = {{ opacity: 0, y: 8 }
-}
-animate = {{ opacity: 1, y: 0 }}
-transition = {{ duration: 0.24, delay: 0.24 }}
-className = "p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
+              {/* Footer */}
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.24 }}
+                className="p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
               >
                 <p className="text-[11px] text-[#78716C] text-center">
                   Handcrafted with love in Adirampattinam, Tamil Nadu
@@ -523,12 +520,12 @@ className = "p-4 border-t border-[#EFE8E1] bg-[#FAF7F2]"
             </motion.aside>
           </div>
         )}
-      </AnimatePresence >
+      </AnimatePresence>
 
-  {/* 4. Profile / Sign In Drawer */ }
-  < ProfileDrawer
-isOpen = { isProfileOpen }
-onClose = {() => setIsProfileOpen(false)}
+      {/* 4. Profile / Sign In Drawer */}
+      <ProfileDrawer
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
       />
     </>
   );
